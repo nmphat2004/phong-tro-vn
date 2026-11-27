@@ -1,8 +1,5 @@
 /* eslint-disable @typescript-eslint/no-floating-promises */
-/* eslint-disable @typescript-eslint/no-unsafe-argument */
-/* eslint-disable @typescript-eslint/no-unsafe-member-access */
-/* eslint-disable @typescript-eslint/require-await */
-/* eslint-disable @typescript-eslint/no-unsafe-assignment */
+
 import {
   WebSocketGateway,
   WebSocketServer,
@@ -95,10 +92,19 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
 
   // Vào phòng chat (join conversation room)
   @SubscribeMessage('join_conversation')
-  handleJoin(
+  async handleJoin(
     @MessageBody() conversationId: string,
     @ConnectedSocket() client: Socket,
   ) {
+    if (
+      typeof conversationId !== 'string' ||
+      !(await this.chatService.canAccessConversation(
+        conversationId,
+        client.data.userId,
+      ))
+    ) {
+      return { success: false, error: 'Not your conversation' };
+    }
     client.join(conversationId);
     console.log(
       `User ${client.data.userId} joined conversation ${conversationId}`,

@@ -1,0 +1,19 @@
+---
+description: Luật chung Phòng Trọ VN (NestJS backend + Next.js frontend), bản rút gọn của AGENTS.md
+alwaysApply: true
+---
+
+# Luật Phòng Trọ VN cho Cursor
+
+Bản rút gọn của [AGENTS.md](../../AGENTS.md). Đọc đầy đủ `AGENTS.md` gốc, `AGENTS.md` con của thư mục đang sửa (`backend/`, `frontend/`, `packages/`), `docs/conventions/coding-rules.md`, `docs/progress/update-rules.md`.
+
+## Luật tối thiểu
+
+- Sản phẩm thật, sắp có người thuê dùng. Không có SRS: nguồn sự thật là `docs/architecture/decisions.md`, `docs/domains/<module>/domain.md`, `docs/business-rules.md`.
+- Trước khi sửa: đọc file todo của khu vực ở `docs/progress/todo/` (việc đang ưu tiên, việc agent khác đang làm).
+- Giới hạn code: file ≤ 500 dòng (test ≤ 800), hàm ≤ 60, component React ≤ 200, ≤ 5 tham số, lồng ≤ 4, dòng ≤ 100 ký tự. Không thêm code vào file đã vượt trần.
+- Backend: Prisma là đường CSDL duy nhất, không ghép chuỗi SQL; DTO kiểm bằng `class-validator` ở controller; controller không nghiệp vụ; tiền `Decimal` trả ra API dạng chuỗi; giờ UTC, hiển thị `Asia/Ho_Chi_Minh`.
+- Frontend: không nghiệp vụ ở web; dữ liệu qua `src/lib/api/*.api.ts` + TanStack Query; tiền qua `formatCurrency`; không chữ tiếng Việt viết cứng trong component mới.
+- Không đọc, không in, không commit `.env`, `.env.local`. Hỏi người dùng trước khi thêm gói; cập nhật `docs/tech-stack.md`.
+- Xong việc: cập nhật `docs/progress/` theo `docs/progress/update-rules.md` trước khi báo xong.
+- Lệnh kiểm có thật: `backend/` → `npm run build`, `npm run lint`, `npm test`, `npm run test:e2e`; `frontend/` → `npm run build`, `npm run lint`. Chưa có CI, chưa có test web.

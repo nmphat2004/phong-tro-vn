@@ -1,0 +1,78 @@
+# Bản đồ màn hình
+
+> **Tóm tắt:** Bảng màn ↔ route Next.js ↔ module backend phục vụ ↔ mã `SCR-<MODULE>-NN`, lấy từ cây `frontend/src/app` và các controller trong `backend/src`. Có ghi chú màn nào đang thiếu (trang lỗi, trang 403) và màn nào thuộc roadmap chưa có.
+> **Đọc khi:** Thêm màn mới, sửa route, cập nhật mục done của một màn, hoặc cần biết màn X gọi API nào.
+> **Không cần đọc nếu:** Chỉ sửa service backend không chạm route.
+
+Mã `SCR` cấp theo module, đánh tuần tự sẵn có; không đánh lại. Mã module theo [naming.md](../conventions/naming.md) mục 4. Quy ước giao diện ở [conventions.md](conventions.md).
+
+## 1. Màn đang có
+
+Cột "Trạng thái" chú thích file đã có nhãn `// SCR:` đầu chưa; đợt tài liệu này **không sửa** `frontend/src`, nên phần lớn còn thiếu nhãn (việc của `WEB-001` khi chạm màn).
+
+| Mã | Màn | Route | Nhóm route | Module backend | Ghi chú |
+|---|---|---|---|---|---|
+| SCR-ROOM-01 | Trang chủ | `/` | `(main)` | `rooms` (`GET /rooms`, `GET /rooms/amenities`), `recommendation` (`GET /recommendations`, `/popular`) | dùng `src/lib/catalog/` (`WEB-008`) |
+| SCR-ROOM-02 | Tìm phòng | `/rooms` | `(main)` | `rooms` (`GET /rooms` với bộ lọc giá/diện tích/quận/phường/tiện ích/sắp xếp) | đã tách `_components/` (`WEB-002`, `WEB-008`) |
+| SCR-ROOM-03 | Chi tiết phòng | `/rooms/[id]` | `(main)` | `rooms` (`GET /rooms/:id`), `reviews` (`GET /rooms/:roomId/reviews`, `/eligibility`), `analytics` (`GET /analytics/geocode`, `/neighborhood`, `/price-estimate`), `users` (`saved-rooms`) | 847 dòng, `WEB-002` |
+| SCR-ROOM-04 | Đăng tin | `/post` | `(main)` | `rooms` (`POST /rooms`), `upload` (`POST /upload/images`), `analytics` (`GET /analytics/price-estimate`, `/geocode`) | 1.076 dòng, `WEB-002` |
+| SCR-ROOM-05 | Sửa tin | `/post/[id]` | `(main)` | `rooms` (`GET /rooms/:id`, `PUT /rooms/:id`) | 889 dòng, `WEB-002` |
+| SCR-ROOM-06 | Bảng điều khiển chủ phòng | `/dashboard` | `(main)` | `rooms` (`GET /rooms/my-rooms`, `PUT /rooms/:id`), `chat` (`GET /chat/conversations`) | nút đổi trạng thái không có tác dụng (`PIT-104` database / `ENG-010`) |
+| SCR-CHAT-01 | Hộp thư và cửa sổ chat | `/chat` | `(main)` | `chat` (REST `/chat/*` + Socket.io namespace `chat`) | 576 dòng, `WEB-002` |
+| SCR-USER-01 | Trang cá nhân | `/profile` | `(main)` | `users` (`GET/PUT/DELETE /users/me`, saved-rooms), `notifications`, `auth` (`change-password`) | gồm tab hồ sơ, phòng đã lưu, thông báo, bảo mật (`components/profiles/*`) |
+| SCR-AUTH-01 | Đăng nhập | `/login` | `(auth)` | `auth` (`POST /auth/login`, `/google`) | chuyển `ADMIN` sang `/admin/dashboard` |
+| SCR-AUTH-02 | Đăng ký | `/register` | `(auth)` | `auth` (`POST /auth/register`) | chọn vai trò `RENTER`/`LANDLORD` ngay khi đăng ký |
+| SCR-AUTH-03 | Quên mật khẩu | `/forgot-password` | `(auth)` | `auth` (`POST /auth/forgot-password`, `/verify-reset-code`, `/reset-password`) | ba bước trong một màn |
+| SCR-ADMIN-01 | Số liệu quản trị | `/admin/dashboard` | `(admin)` | `admin` (`GET /admin/stats`, `GET /admin/rooms?status=PENDING`) | |
+| SCR-ADMIN-02 | Quản lý người dùng | `/admin/users` | `(admin)` | `admin` (`GET /admin/users`, `PUT /admin/users/:id/ban`, `/verify`) | |
+| SCR-ADMIN-03 | Quản lý tin đăng | `/admin/rooms` | `(admin)` | `admin` (`GET /admin/rooms`, `PUT /admin/rooms/:id/status`, `GET /admin/rooms/:id/fraud`, `DELETE /admin/rooms/:id`) | 366 dòng, lớn nhất trong `(admin)` |
+| SCR-ADMIN-04 | Kiểm duyệt đánh giá | `/admin/reviews` | `(admin)` | `admin` (`GET /admin/reviews`, `GET /admin/reviews/:id/fraud`, `PUT /admin/reviews/:id/status`, `DELETE`) | |
+| SCR-ADMIN-05 | Xử lý báo cáo | `/admin/reports` | `(admin)` | `admin` (`GET /admin/reports`, `PUT /admin/reports/:id/status`, `PUT /admin/rooms/:id/status`) | |
+
+## 2. Layout, màn thiếu và màn đề xuất
+
+| Mã | Loại | Nội dung | Trạng thái |
+|---|---|---|---|
+| SCR-COMMON-01 | Layout gốc | `src/app/layout.tsx` (font, providers, theme) | có |
+| SCR-COMMON-02 | Layout người dùng | `src/app/(main)/layout.tsx` (Header, Footer) | có |
+| SCR-COMMON-03 | Layout quản trị | `src/app/(admin)/layout.tsx` (chặn `ADMIN`) | có |
+| SCR-COMMON-04 | Trang lỗi và trang 404 | `error.tsx`, `not-found.tsx`, `loading.tsx` ở gốc `src/app` | có (`WEB-004`, `PIT-210`) |
+| SCR-COMMON-05 | Trang 403 | Người dùng có tài khoản nhưng không đủ quyền | **thiếu** |
+| SCR-ROOM-07 | Cây sổ xác minh | `/rooms/[id]` khối "đã thuê" | đề xuất đợt 1 (`FR-TRUST-002`) |
+| SCR-DASH-01 | Hàng chờ xác nhận đã thuê của chủ phòng | `/dashboard` | đề xuất đợt 1 (`FR-TRUST-002`) |
+| SCR-ADMIN-06 | Hàng chờ khiếu nại + SLA | `/admin/complaints` | đề xuất đợt 1 (`FR-TRUST-001`) |
+| SCR-USER-02 | Uy tín chủ phòng | `/profile`, khối trên `/rooms/[id]` | đề xuất đợt 1 (`FR-TRUST-003`) |
+| SCR-USER-03 | Mở và theo dõi khiếu nại | `/profile` | đề xuất đợt 1 (`FR-TRUST-001`) |
+| SCR-ROOM-08 | Tổng chi phí tháng | khối trên `/rooms/[id]` | đề xuất đợt 2 (`FR-MONEY-001`) |
+| SCR-ROOM-10 | Gần trường | khối trên `/rooms`, `/rooms/[id]` | đề xuất đợt 4 (`FR-SEARCH-002`) |
+| SCR-ANALYTICS-04 | Mặt bằng giá và điện nước theo quận | `/prices/[district]` | đề xuất đợt 2 (`FR-MONEY-003`) |
+| SCR-MONEY-01 | Biểu mẫu hợp đồng, biên bản | `/lease/[contractId]` | đề xuất đợt 3 (`FR-LEASE-001`) |
+| SCR-MONEY-02 | Ghi nhận cọc | `/lease/[contractId]` | đề xuất đợt 2 (`FR-MONEY-006`) |
+| SCR-MONEY-03 | Biên bản nhận phòng | `/lease/[contractId]` | đề xuất đợt 3 (`FR-LEASE-002`) |
+| SCR-MONEY-04 | Ghi số điện nước | `/lease/[contractId]/meters` | đề xuất đợt 3 (`FR-LEASE-003`) |
+| SCR-MONEY-05 | Tất toán trả phòng | `/lease/[contractId]/settlement` | đề xuất đợt 3 (`FR-LEASE-005`) |
+| SCR-LEASE-01 | Phiếu sửa chữa | `/lease/[contractId]/tickets` | đề xuất đợt 3 (`FR-LEASE-004`) |
+| SCR-DASH-02 | Hàng chờ phiếu sửa chữa của chủ | `/dashboard` | đề xuất đợt 3 (`FR-LEASE-004`) |
+| SCR-REC-03 | Ghép người ở ghép | `/roommates` | đề xuất đợt 4 (`FR-REC-007`) |
+| SCR-ROOM-09 | So sánh phòng | `/compare` | đề xuất đợt 4 (`FR-REC-009`) |
+
+Mã `SCR-…` của màn đề xuất chỉ có hiệu lực khi tính năng vào code; đợt nào làm thì đổi thành màn thật trong bảng mục 1 cùng commit.
+
+## 3. Ghép route ↔ API ↔ bảng dữ liệu
+
+| Nhóm route | API chủ yếu | Bảng Prisma chạm |
+|---|---|---|
+| `/`, `/rooms`, `/rooms/[id]` | `GET /rooms`, `GET /rooms/:id`, `GET /recommendations` | `rooms`, `room_images`, `amenities`, `room_amenities` |
+| `/rooms/[id]` (khối đánh giá) | `GET /rooms/:roomId/reviews`, `POST /rooms/:roomId/reviews` | `reviews`, `rooms` (cập nhật `avgRating`) |
+| `/post`, `/post/[id]` | `POST/PUT /rooms`, `POST /upload/images` | `rooms`, `room_images`, `room_amenities` |
+| `/chat` | `/chat/conversations*` + Socket.io | `conversations`, `messages`, `conversation_reads` |
+| `/dashboard` | `GET /rooms/my-rooms` | `rooms`, `reviews` |
+| `/profile` | `/users/me`, `saved-rooms`, `/notifications` | `users`, `saved_rooms`, `notifications`, `notification_preferences` |
+| `/login`, `/register`, `/forgot-password` | `/auth/*` | `users`, `password_reset_codes` |
+| `/admin/*` | `/admin/*` | tất cả + `reports` |
+
+## 4. Quy ước
+
+- Đầu mỗi `page.tsx` có `// SCR:<MODULE>-NN` và `// REQ: <BR/FR/ADR>` (luật ở [frontend/AGENTS.md](../../frontend/AGENTS.md)).
+- Màn mới: cấp mã trong bảng mục 1 **trước** khi code; mã không đánh lại dù màn bị đổi tên.
+- Tên file bảng không chứa dấu ngoặc của route group: `/rooms/[id]` viết trong backtick, không thành link.

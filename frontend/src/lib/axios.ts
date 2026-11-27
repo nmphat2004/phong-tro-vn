@@ -22,11 +22,15 @@ const processQueue = (error: any, token: string | null = null) => {
 
 // Set JSON content-type for non-FormData requests
 api.interceptors.request.use((config) => {
-	const token = localStorage.getItem('accessToken');
+	const token =
+		typeof window !== 'undefined' ? localStorage.getItem('accessToken') : null;
 	if (token) config.headers.Authorization = `Bearer ${token}`;
 
 	// Only set Content-Type for JSON if data is not FormData
-	if (config.data && !(config.data instanceof FormData)) {
+	if (
+		config.data &&
+		(typeof FormData === 'undefined' || !(config.data instanceof FormData))
+	) {
 		config.headers['Content-Type'] = 'application/json';
 	}
 

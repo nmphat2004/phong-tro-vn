@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { Room, RoomStatus } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { NotificationsService } from '../notifications/notifications.service';
 
@@ -66,7 +67,7 @@ export class FakeListingService {
     if (priceAnomaly.score > 0) reasons.push(priceAnomaly.reason); // Nếu có lỗi giá, thêm lý do tương ứng vào danh sách
     score += priceAnomaly.score; // Cộng điểm phạt của Rule 2 vào tổng điểm
 
-    // ── Rule 3: Thiếu thông tin hoặc hình ảnh xác thực quan trọng (0–20 điểm) ──
+    // ── Rule 3: Thiếu thông tin hoặc hình ảnh xác thực quan trọng (0–35 điểm; docs/business-rules.md mục 5) ──
     let missingScore = 0; // Biến tạm tính tổng điểm phạt thiếu thông tin
     if (!room.description || room.description.length < 50) {
       missingScore += 10; // Phạt 10 điểm nếu thiếu mô tả hoặc mô tả quá sơ sài
@@ -134,7 +135,7 @@ export class FakeListingService {
     }
     score += details.bulkPosting; // Cộng điểm phạt của Rule 5 vào tổng điểm
 
-    // ── Rule 6: Ảnh trùng lặp với phòng khác trong hệ thống (0–20 điểm) ──
+    // ── Rule 6: Ảnh trùng lặp với phòng khác trong hệ thống (0–60 điểm; docs/business-rules.md mục 5) ──
     // Lọc lấy danh sách các mã băm ảnh (image hashes) hợp lệ từ các ảnh của phòng hiện tại
     const imageHashes = room.images
       .map((img) => img.hash)
@@ -205,7 +206,7 @@ export class FakeListingService {
     score = Math.min(100, score);
 
     // Xác định trạng thái phòng trọ mong muốn dựa trên điểm phạt:
-    let expectedStatus =
+    let expectedStatus: RoomStatus =
       score >= 80 ? 'HIDDEN' : score >= 60 ? 'PENDING' : 'AVAILABLE';
 
     // Nếu phòng đang ở trạng thái RENTED, và dự kiến là AVAILABLE, giữ nguyên RENTED
@@ -217,7 +218,7 @@ export class FakeListingService {
     if (persist && room.status !== expectedStatus) {
       await this.prisma.room.update({
         where: { id: roomId },
-        data: { status: expectedStatus as any },
+        data: { status: expectedStatus },
       });
 
       const targetType =
@@ -282,7 +283,7 @@ export class FakeListingService {
 
   // Hàm phụ kiểm tra giá bất thường so với giá trung bình thị trường cùng quận/huyện VÀ cùng loại phòng
   private async checkPriceAnomaly(
-    room: any,
+    room: Pick<Room, 'id' | 'address' | 'type' | 'area' | 'price'>,
   ): Promise<{ score: number; reason: string }> {
     // Trích xuất quận/huyện từ chuỗi địa chỉ đầy đủ của phòng trọ
     const district = this.extractDistrict(room.address);

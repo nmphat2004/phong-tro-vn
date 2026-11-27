@@ -91,7 +91,9 @@ export class RoomsService {
   }
 
   async update(id: string, ownerId: string, dto: UpdateRoomDto) {
-    const { amenityIds, imageUrls, ...rest } = dto;
+    // Listing owners cannot bypass moderation by changing status themselves.
+    const { amenityIds, imageUrls, status: _status, ...rest } = dto;
+    void _status;
     const { lat, lng } = rest;
 
     const room = await this.prisma.room.findUnique({ where: { id } });
@@ -282,18 +284,16 @@ export class RoomsService {
       };
     };
 
-    const where: any = {
-      status: 'AVAILABLE',
-      ...(roomType && {
-        type: { equals: roomType, mode: 'insensitive' },
-      }),
-      ...(selectedDistrict &&
-        selectedDistrict !== 'all' && {
-          OR: this.getDistrictSearchTerms(selectedDistrict).map((term) =>
-            buildSearchCondition(term),
-          ),
-        }),
-      ...(keyword && {
+    const andConditions: any[] = [];
+    if (selectedDistrict && selectedDistrict !== 'all') {
+      andConditions.push({
+        OR: this.getDistrictSearchTerms(selectedDistrict).map((term) =>
+          buildSearchCondition(term),
+        ),
+      });
+    }
+    if (keyword) {
+      andConditions.push({
         OR: [
           { title: { contains: keyword, mode: 'insensitive' } },
           { description: { contains: keyword, mode: 'insensitive' } },
@@ -301,7 +301,26 @@ export class RoomsService {
             buildSearchCondition(term),
           ),
         ],
+      });
+    }
+    if (amenities?.length) {
+      andConditions.push(
+        ...amenities.map((value) => ({
+          amenities: {
+            some: {
+              amenity: { value: { equals: value, mode: 'insensitive' } },
+            },
+          },
+        })),
+      );
+    }
+
+    const where: any = {
+      status: 'AVAILABLE',
+      ...(roomType && {
+        type: { equals: roomType, mode: 'insensitive' },
       }),
+      ...(andConditions.length > 0 && { AND: andConditions }),
       ...(minPrice || maxPrice
         ? {
             price: {
@@ -320,18 +339,6 @@ export class RoomsService {
           }
         : {}),
       ...(minRating && { avgRating: { gte: minRating } }),
-      ...(amenities &&
-        amenities.length > 0 && {
-          AND: amenities.map((value) => ({
-            amenities: {
-              some: {
-                amenity: {
-                  value: { equals: value, mode: 'insensitive' },
-                },
-              },
-            },
-          })),
-        }),
     };
 
     const orderBy: any = {

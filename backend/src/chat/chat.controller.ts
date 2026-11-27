@@ -1,5 +1,3 @@
-/* eslint-disable @typescript-eslint/no-unsafe-argument */
-/* eslint-disable @typescript-eslint/no-unsafe-member-access */
 import {
   Patch,
   Controller,
@@ -43,7 +41,7 @@ export class ChatController {
   @ApiOperation({ summary: 'Get message in a conversation' })
   getMessage(
     @Query('page') page: number = 1,
-    @Query('limit') limit: number = 1,
+    @Query('limit') limit: number = 20,
     @Param('id') id: string,
     @Req() req: any,
   ) {

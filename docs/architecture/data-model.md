@@ -1,0 +1,155 @@
+# Mô hình dữ liệu
+
+> **Tóm tắt:** 14 model Prisma (12 bảng nghiệp vụ + 2 bảng phụ trợ) trong một CSDL PostgreSQL `phong_tro_vn`. Mọi đường ghi đi qua `backend/prisma/schema.prisma`; không service nào chép sang kho khác. Trạng thái phòng, số dẫn xuất `avgRating`/`reviewCount`, và các khóa chống trùng là bất biến phải giữ.
+> **Đọc khi:** Thêm/sửa model, viết migration, viết truy vấn Prisma, hoặc cần biết bảng nào chịu ràng buộc gì.
+> **Không cần đọc nếu:** Chỉ sửa giao diện tĩnh hoặc tài liệu không chạm CSDL.
+
+Nguồn duy nhất: `backend/prisma/schema.prisma` (251 dòng) cùng 5 thư mục migration ở `backend/prisma/migrations/`. Chuỗi kiểu dữ liệu nói ở đây là kiểu Postgres thật trong `migration.sql`, không phải kiểu Prisma.
+
+## 1. Sơ đồ quan hệ
+
+```mermaid
+erDiagram
+    User ||--o{ Room : owns
+    User ||--o{ Review : writes
+    User ||--o{ Report : reports
+    User ||--o{ SavedRoom : saves
+    User ||--o{ Message : sends
+    User ||--o{ Conversation : "renter"
+    User ||--o{ Conversation : "owner"
+    User ||--o{ Notification : receives
+    User ||--o| NotificationPreference : has
+    User ||--o{ ConversationRead : reads
+    Room ||--o{ RoomImage : has
+    Room ||--o{ RoomAmenity : has
+    Amenity ||--o{ RoomAmenity : tagged
+    Room ||--o{ Review : receives
+    Room ||--o{ Conversation : about
+    Room ||--o{ Report : reported
+    Room ||--o{ SavedRoom : saved
+    Conversation ||--o{ Message : contains
+    Conversation ||--o{ ConversationRead : tracks
+```
+
+Sơ đồ bỏ bảng `password_reset_codes`: bảng này không có khóa ngoại, chỉ tra theo `email` dạng chuỗi.
+
+## 2. Bảng theo model
+
+Cột "Khóa": `PK` khóa chính, `UQ` duy nhất, `FK` khóa ngoại. Cột "Xóa": hành vi khi bảng cha bị xóa, lấy từ `ON DELETE` của khóa ngoại trong migration.
+
+| Model | Bảng CSDL | Khóa | Quan hệ | Trường quan trọng | Ràng buộc / bất biến |
+|---|---|---|---|---|---|
+| `User` | `users` | PK `id` (uuid) · UQ `email` · UQ `googleId` | 1–n `Room` (owner), `Review`, `Report`, `SavedRoom`, `Message`, `Notification`, `ConversationRead`; 2 vai trò trên `Conversation` (`RenterConversations`, `OwnerConversations`); 1–1 `NotificationPreference` | `fullName`, `email`, `passwordHash` (nullable: tài khoản Google), `googleId`, `role` (`Role`, mặc định `RENTER`), `phone`, `avatarUrl`, `isVerified`, `isDeleted` | Xóa mềm bằng `isDeleted = true` (`users.service.ts` `delete`). Ứng dụng lọc `isDeleted: false` khi đọc (`findById`, `findByEmail`); các truy vấn admin **không** lọc (`admin.service.ts` `getUsers`). `passwordHash` không xuất hiện trong `select` trả về API; `login` bóc tách bằng destructuring |
+| `Room` | `rooms` | PK `id` (uuid) · FK `ownerId` → `users` (`ON DELETE RESTRICT`) | n–1 `User`; 1–n `RoomImage`, `RoomAmenity`, `Review`, `Conversation`, `Report`, `SavedRoom` | `title`, `type` (chuỗi tự do), `price`, `electricityCost`, `waterCost`, `deposit` (đều `DECIMAL(65,30) NOT NULL`), `minStay` (chuỗi, mặc định `''`), `rule`, `address`, `lat`/`lng` (`DOUBLE PRECISION` nullable), `area`/`floor` (`INTEGER`), `status` (`RoomStatus`, mặc định `AVAILABLE`), `avgRating`, `reviewCount`, `viewCount` | Bốn cột tiền dùng `Decimal(65,30)`, hệ số 30 — rộng hơn `NUMERIC(18,2)` của kế toán, xem [BR-MONEY-001](../business-rules.md). Không có ràng buộc `CHECK price >= 0` ở CSDL. `type` không thuộc enum, giá trị dùng trong code: `room`, `shared`, `house`, `apartment`, `mini`, `service` (`price-estimator.service.ts`) |
+| `RoomImage` | `room_images` | PK `id` · FK `roomId` → `rooms` (**Cascade**) | n–1 `Room` | `url`, `hash` (nullable, dùng để phát hiện ảnh trùng), `isPrimary` | `hash` nhận `etag` của Cloudinary (`upload.service.ts`), không phải băm nội dung — hai lần tải cùng một ảnh cho etag khác, độ chính xác của luật "ảnh trùng" bị ảnh hưởng. `isPrimary` không có ràng buộc "đúng một ảnh chính"; `create` đặt `isPrimary` theo `primaryImageUrl` **hoặc** `index === 0` (`rooms.service.ts`), `update` luôn đặt ảnh `index === 0` |
+| `Amenity` | `amenities` | PK `id` · UQ `name` | 1–n `RoomAmenity` | `name`, `icon`, `value` | Danh mục dùng chung; `value` là chuỗi dùng để lọc tìm kiếm (`rooms.service.ts` `findAll` lọc `amenity.value`) |
+| `RoomAmenity` | `room_amenities` | PK kép `(roomId, amenityId)` · FK `roomId` (**Cascade**), FK `amenityId` (RESTRICT) | n–n `Room` × `Amenity` | — | `rooms.service.ts` `update` xóa hết rồi tạo lại (`deleteMany: {}`) — không có lịch sử |
+| `Review` | `reviews` | PK `id` · FK `roomId` (**Cascade**), FK `reviewerId` (RESTRICT) · **UQ `(roomId, reviewerId)`** | n–1 `Room`, `User` | `rating` (1–5, DTO `@Min(1) @Max(5)`), `cleanRating`, `securityRating`, `locationRating`, `landlordRating` (mặc định 0), `comment`, `sentiment` (`positive`/`negative`/`neutral` do AI ghi), `isVerified`, `rentalVerified`, `ipAddress` | `isVerified` là **công tắc hiển thị**: chỉ review `isVerified = true` xuất hiện trong danh sách và trong `avgRating` (`reviews.service.ts` `findByRoom`, `updateRoomRating`). `ipAddress` là dữ liệu cá nhân, xem [BR-DATA-002](../business-rules.md) |
+| `Conversation` | `conversations` | PK `id` · FK `roomId` (**Cascade**), FK `renterId` (RESTRICT), FK `ownerId` (RESTRICT) · **UQ `(roomId, renterId)`** | n–1 `Room`, 2× `User`; 1–n `Message`, `ConversationRead` | `roomId`, `renterId`, `ownerId` | `ownerId` chép từ `Room.ownerId` lúc tạo (`chat.service.ts` `getOrCreateConversation`); không có ràng buộc CSDL buộc `Conversation.ownerId = Room.ownerId`. Chuyển chủ phòng sẽ làm hai cột lệch nhau |
+| `Message` | `messages` | PK `id` · FK `conversationId` (**Cascade**), FK `senderId` (RESTRICT) | n–1 `Conversation`, `User` | `content`, `sentAt` | Không có `updatedAt` và không có cờ thu hồi; tin đã gửi là chứng từ không sửa (nguyên tắc N4) |
+| `Report` | `reports` | PK `id` · FK `roomId` (**Cascade**), FK `reporterId` (RESTRICT) | n–1 `Room`, `User` | `reason`, `status` (`TEXT`, mặc định `'pending'`) | `status` là chuỗi tự do, không enum; chặn trùng ở tầng ứng dụng (`rooms.service.ts` `reportRoom` dùng `findFirst`), **không** có unique ở CSDL |
+| `SavedRoom` | `saved_rooms` | PK kép `(userId, roomId)` · FK `roomId` (**Cascade**), FK `userId` (RESTRICT) | n–n `User` × `Room` | `savedAt` | Ghim qua khóa chính kép: lưu hai lần là idempotent (`users.service.ts` `saveRoom` dùng `upsert`) |
+| `ConversationRead` | `conversation_reads` | PK kép `(conversationId, userId)` · FK cả hai (**Cascade**) | n–1 `Conversation`, `User` | `lastReadAt` | Cặp `(hội thoại, người)` là duy nhất; số tin chưa đọc = đếm tin `senderId != userId` với `sentAt > lastReadAt` (`chat.service.ts` `getConversations`) |
+| `Notification` | `notifications` | PK `id` · FK `userId` (**Cascade**) | n–1 `User` | `type` (chuỗi tự do), `title`, `content`, `link`, `isRead`, `index (userId, isRead, createdAt)` | `type` không enum. Giá trị đang dùng: `NEW_MESSAGE`, `NEW_REVIEW`, `REVIEW_FLAGGED_FRAUD`, `SAVED_ROOM`, `ROOM_HIDDEN_FRAUD`, `ROOM_PENDING_FRAUD`, `ROOM_APPROVED_FRAUD` |
+| `NotificationPreference` | `notification_preferences` | PK `userId` (1–1) · FK `userId` (**Cascade**) | 1–1 `User` | `newMessage`, `savedListing`, `newReview`, `priceAlert` (đều `BOOLEAN DEFAULT true`), `updatedAt` | Bản ghi được tạo lười bằng `upsert` (`notifications.service.ts` `getPreferences`). **Cờ chưa được đọc ở bất kỳ đâu**: `NotificationsService.create` ghi thông báo bất kể cờ — chưa code cổng kiểm cờ |
+| `PasswordResetCode` | `password_reset_codes` | PK `id` · `index (email, code)` | — (không khóa ngoại) | `email`, `code` (6 chữ số), `expiresAt`, `used`, `createdAt` | Mã dùng một lần: `resetPassword` đánh dấu `used = true`; mã cũ bị vô hiệu khi xin mã mới (`auth.service.ts` `forgotPassword`). Không giới hạn số lần thử ở CSDL — chưa code |
+
+## 3. Trạng thái và bất biến
+
+### 3.1 `RoomStatus`
+
+Bốn trạng thái: `AVAILABLE`, `RENTED`, `HIDDEN`, `PENDING`. Ý nghĩa theo code và giao diện:
+
+| Trạng thái | Nghĩa | Ai đặt được | Thấy ở đâu |
+|---|---|---|---|
+| `AVAILABLE` | Tin đang hiển thị, còn cho thuê | Máy chấm gian lận (điểm < 60), admin, chủ phòng qua giao diện | Kết quả tìm kiếm (`rooms.service.ts` `findAll` lọc `status: 'AVAILABLE'`), gợi ý (`recommendation.service.ts` lọc `AVAILABLE`) |
+| `PENDING` | Chờ kiểm duyệt (điểm gian lận 60–79) | Máy chấm gian lận (`fake-listing.service.ts`), admin | Màn admin "Chờ kiểm duyệt" |
+| `HIDDEN` | Đã ẩn / vi phạm (điểm ≥ 80) | Máy chấm gian lận, admin, **và chủ phòng qua giao diện** | Không xuất hiện ở tìm kiếm; chủ vẫn thấy ở `/dashboard` |
+| `RENTED` | Đã cho thuê | Chủ phòng qua giao diện, admin | Chủ vẫn thấy ở `/dashboard`; không xuất hiện ở tìm kiếm |
+
+Quy tắc chuyển trạng thái thực tế trong code:
+
+1. **Máy quyết theo điểm.** `analyzeRoom` đặt `score >= 80 → HIDDEN`, `score >= 60 → PENDING`, còn lại `AVAILABLE`. Ngoại lệ: nếu phòng đang `RENTED` và điểm ra `AVAILABLE` thì giữ `RENTED`. Đây là chỗ duy nhất dùng bảng chuyển trạng thái.
+2. **Chủ phòng không tự đặt `status` được** qua `PUT /rooms/:id`: `rooms.service.ts` `update` bóc `status` khỏi DTO (`const { amenityIds, imageUrls, status: _status, ...rest } = dto`). Muốn đổi trạng thái phải qua `admin.service.ts` `changeRoomStatus`.
+3. **Giao diện vẫn gửi `status`** qua cùng `PUT /rooms/:id` (`frontend/src/app/(main)/dashboard/page.tsx`, `toggleStatusMutation` gửi `updateRoom(id, { status })`). Máy chủ bỏ qua nên nút "Ẩn tin", "Hiện tin", "Đánh dấu đã thuê" **không có tác dụng** mà vẫn báo thành công. Đây là lỗi đang chạy, mã `ENG-010` ([docs/progress/todo/backend.md](../progress/todo/backend.md)).
+4. **Admin đổi tự do** bốn trạng thái bằng `PUT /admin/rooms/:id/status`, không có kiểm bảng chuyển trạng thái, không có vết người đổi.
+5. **Không có trạng thái nào khóa chủ phòng khỏi việc sửa tin.** Chủ sửa một phòng đang `HIDDEN` thì máy chấm lại và có thể trả về `AVAILABLE` — đó là ý đồ ("chỉnh sửa lại tin để hệ thống tự động kiểm tra lại", câu trên thông báo `ROOM_PENDING_FRAUD` đã chốt).
+
+Bảng chuyển trạng thái **đề xuất** (chưa code, ghi mã `BR-ROOM-005`): chủ chỉ được `AVAILABLE ↔ HIDDEN` và `AVAILABLE → RENTED`; `RENTED → AVAILABLE` cần admin; `PENDING` chỉ do máy hoặc admin đổi; `HIDDEN` do máy/admin đặt thì chủ không tự gỡ về `AVAILABLE` mà phải qua kiểm duyệt lại.
+
+### 3.2 Số dẫn xuất `avgRating` / `reviewCount`
+
+Hai cột này là **giá trị dẫn xuất** của bảng `reviews`, không phải nguồn sự thật:
+
+- Công thức thi hành trong code: trung bình `rating` và đếm `id` trên các review có `isVerified = true` của phòng (`reviews.service.ts` `updateRoomRating`, chép nguyên vào `admin.service.ts` `updateRoomRating`).
+- Nơi gọi tính lại: tạo review, sửa review, xóa review, admin đổi `isVerified`, và khi luật gian lận làm rơi `isVerified` của nhiều review cùng IP. **Không** tính lại khi admin xóa phòng (không cần) và khi review bị xóa cascade theo phòng.
+- Hai bản sao của hàm tính lại là nợ kỹ thuật: sửa công thức phải sửa hai nơi. Gộp một chỗ là việc `API-003` ([docs/progress/todo/backend.md](../progress/todo/backend.md)).
+- Bất biến cần giữ: `Room.avgRating = (Σ rating của review isVerified) / reviewCount`, `Room.reviewCount = số review isVerified`. Lệch thì phải có job đối soát — **chưa code**.
+
+### 3.3 Khóa chống trùng
+
+| Khóa | Ở đâu | Thi hành |
+|---|---|---|
+| `reviews (roomId, reviewerId)` | `schema.prisma` `@@unique` | CSDL, **nhưng index chỉ có trong thư mục migration chưa commit** — xem mục 4 |
+| `conversations (roomId, renterId)` | `schema.prisma` `@@unique`, có từ migration `init` | CSDL + ứng dụng (`chat.service.ts` dùng `findUnique` theo khóa ghép rồi mới `create`) |
+| `saved_rooms (userId, roomId)` | PK kép | CSDL + ứng dụng (`upsert`) |
+| `conversation_reads (conversationId, userId)` | PK kép | CSDL + ứng dụng (`upsert`) |
+| `users.email`, `users.googleId` | `@unique` | CSDL |
+| `amenities.name` | `@unique` | CSDL |
+| Báo cáo `reports (roomId, reporterId)` | **không có ở CSDL** | Ứng dụng `findFirst` rồi mới `create` — hai lần gửi song song tạo hai báo cáo. Đề xuất thêm unique, mã `BR-ROOM-009` |
+| Mã đặt lại mật khẩu | không có | Ứng dụng đánh dấu `used` — đề xuất kiểm số lần thử, mã `BR-USER-006` |
+
+### 3.4 Xóa và cascade
+
+Xóa `Room` (`rooms.service.ts` `remove`, gọi cả bởi admin `admin.service.ts` `removeRoom`) là **xóa cứng** và kéo theo, ở tầng CSDL:
+
+- `room_images`, `room_amenities`, `reviews`, `conversations`, `reports`, `saved_rooms` — tất cả `ON DELETE CASCADE` theo `rooms.id`.
+- Từ `conversations` lan tiếp: `messages`, `conversation_reads` (`ON DELETE CASCADE`).
+- `notifications` **không** cascade theo phòng vì chỉ nối `users`; thông báo cũ trỏ tới `link: /rooms/<id>` trở thành liên kết chết.
+
+Hệ quả nghiệp vụ: xóa một phòng xóa luôn lịch sử chat, đánh giá và báo cáo của phòng đó — không còn chứng từ để đối chiếu. Đây là chỗ đụng nguyên tắc N4 (chứng từ đã ghi không xóa) và luật dữ liệu cá nhân. Đề xuất: chuyển sang ẩn mềm (`HIDDEN` + cờ `deletedAt`) thay vì xóa, mã `BR-ROOM-008`.
+
+`User` không xóa cứng trong code; mọi khóa ngoại trỏ `users` khác `conversation_reads`, `notifications`, `notification_preferences` đều `RESTRICT`, nên xóa cứng người dùng sẽ hỏng ở bảng phòng/đánh giá/hội thoại.
+
+## 4. Lệch schema ↔ migration
+
+Kiểm bằng danh sách thư mục migration đang có:
+
+```powershell
+Get-ChildItem D:\vscode\phong-tro-vn\backend\prisma\migrations -Recurse -Filter migration.sql
+```
+
+Năm thư mục tìm được, theo thời gian:
+
+| Thư mục | Việc vừa làm |
+|---|---|
+| `20260413155856_init` | 10 bảng gốc, enum `Role`, enum `RoomStatus` **ba giá trị** (`AVAILABLE`, `RENTED`, `HIDDEN`) |
+| `20260420142607_add_notifications_and_conversation_reads` | `users.isDeleted`; bảng `notifications`, `notification_preferences`, `conversation_reads`; hai cột thừa `weeklyDigest`, `promotional` trên `notification_preferences` |
+| `20260424150431_add_rule_to_rooms` | Bỏ `weeklyDigest`, `promotional`; thêm `rooms.rule` |
+| `20260425164517_add_cascading_deletes_to_rooms` | Đổi khóa ngoại của `conversations`, `reports`, `saved_rooms` sang `ON DELETE CASCADE` |
+| `20260911000000_add_unique_review_per_user_room` | Tạo index duy nhất `reviews_roomId_reviewerId_key` — **thư mục chưa được commit** (`git status` báo `??`) |
+
+Bảy điểm lệch đã đối chiếu được:
+
+1. **`PENDING` không có trong CSDL.** Enum `RoomStatus` trong migration `init` chỉ có ba giá trị; `schema.prisma` có bốn. Chưa có `ALTER TYPE ... ADD VALUE 'PENDING'`. Trên một CSDL chỉ chạy `migrate deploy`, gán `status = 'PENDING'` sẽ lỗi. Đây là lệch nặng nhất vì máy chấm gian lận ghi `PENDING` cho điểm 60–79.
+2. **`users.googleId`** có trong `schema.prisma` (`@unique`) nhưng không có ở bất kỳ migration nào.
+3. **`password_reset_codes`** có trong schema, không có `CREATE TABLE` ở migration nào. Migration `init` cũng không có; bảng được thêm sau nhưng chưa có file migration đi kèm (chưa xác minh bảng này được tạo tay hay bằng `db push`).
+4. **`notification_preferences`** đã có từ migration `20260420142607`, không phải "thêm sau `init`" như một số ghi chú cũ; chỉ hai cột của nó bị bỏ ở migration sau.
+5. **`reviews.ipAddress`, `reviews.rentalVerified`** có trong schema, **không** có ở thư mục `20260911000000_add_unique_review_per_user_room` (file đó chỉ tạo index duy nhất). Dãy migration đã đọc không có chỗ thêm hai cột này; nếu tìm đúng, chúng thiếu ở CSDL và `prisma.review.create` sẽ lỗi vì ghi cả hai.
+6. **`room_images.hash`** có trong schema, không có ở migration `init` — luật ảnh trùng của `fake-listing.service.ts` phụ thuộc cột này.
+7. **`rooms.avgRating` là `DOUBLE PRECISION`**, không phải `DECIMAL` — chấp nhận được vì là điểm hiển thị, không phải tiền, nhưng phải biết khi đối chiếu.
+
+**Việc cần làm (`ENG-002`):** chạy `npx prisma migrate diff --from-migrations prisma/migrations --to-schema-datamodel prisma/schema.prisma --script` trên `backend/` để lấy danh sách chênh thật, đối chiếu với bảy điểm trên, rồi tạo một migration "đồng bộ" gồm: `ALTER TYPE "RoomStatus" ADD VALUE 'PENDING'`, `CREATE TABLE password_reset_codes`, `ALTER TABLE users ADD COLUMN "googleId"`, `ALTER TABLE reviews ADD COLUMN "ipAddress"`, `ALTER TABLE reviews ADD COLUMN "rentalVerified"`, `ALTER TABLE room_images ADD COLUMN "hash"`. Commit cả thư mục `20260911000000_add_unique_review_per_user_room`. Không chạy `migrate dev` trên CSDL đang có dữ liệu của người thuê. Danh sách việc chi tiết theo file: `API-001` ở [docs/progress/todo/backend.md](../progress/todo/backend.md).
+
+Lưu ý khi thêm `PENDING` vào enum đang có bảng: `ALTER TYPE ... ADD VALUE` trên Postgres 15 không chạy trong khối giao dịch của `prisma migrate deploy`; tách sang migration riêng hoặc dùng `ALTER TYPE ... ADD VALUE IF NOT EXISTS` ở file độc lập.
+
+## 5. Việc cần chốt
+
+Số `LC-` **chỉ cấp một nơi**: [docs/progress/pending/product.md](../progress/pending/product.md) và [tech.md](../progress/pending/tech.md). Bảng dưới dẫn câu hỏi đã có số hoặc nêu điểm cần người quyết, không cấp số mới.
+
+| Câu hỏi | Số hiệu | Đề xuất |
+|---|---|---|
+| Xóa phòng hủy luôn chat/đánh giá: chấp nhận hay đổi sang ẩn mềm? | `LC-011` (product) | Ẩn mềm, vì sản phẩm thật cần chứng từ khi khách khiếu nại |
+| `type` phòng (chuỗi) có chuyển thành enum không? | chưa có số, xin ở `API` | Có, để lọc và định giá không phải dò chuỗi |
+| `Report.status`, `Notification.type` có chuyển thành enum không? | `API-002` (todo backend) | Có, cùng lúc với câu trên |
+| Có thêm RLS/multi-schema không? | — (đã chốt `ADR-014`) | Không — một người bán, một CSDL; phân quyền ở tầng service |

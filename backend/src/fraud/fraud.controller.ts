@@ -3,10 +3,12 @@ import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 import { FakeListingResult, FakeListingService } from './fake-listing.service';
 import { FakeReviewService } from './fake-review.service';
 import { JwtGuard } from '../auth/guards/jwt.guard';
+import { AdminGuard } from '../auth/guards/admin.guard';
 
+// REQ: BR-ADMIN-001, ENG-013
 @ApiTags('Fraud Detection')
 @Controller('fraud')
-@UseGuards(JwtGuard)
+@UseGuards(JwtGuard, AdminGuard)
 @ApiBearerAuth()
 export class FraudController {
   constructor(

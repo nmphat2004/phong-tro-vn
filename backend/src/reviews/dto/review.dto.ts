@@ -85,7 +85,10 @@ export class UpdateReviewDto {
   @IsOptional()
   landlordRating?: number;
 
-  @ApiProperty({ example: 'Phòng sạch sẽ, chủ trọ thân thiện', required: false })
+  @ApiProperty({
+    example: 'Phòng sạch sẽ, chủ trọ thân thiện',
+    required: false,
+  })
   @IsString()
   @IsOptional()
   comment?: string;

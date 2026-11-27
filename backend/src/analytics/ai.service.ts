@@ -45,9 +45,10 @@ export class AiService {
     }
 
     if (keys.length === 0) {
-      throw new Error(
-        'No GEMINI_API_KEY or GEMINI_API_KEY_BACKUP defined in environment variables',
+      this.logger.warn(
+        'Không có GEMINI_API_KEY hoặc GEMINI_API_KEY_BACKUP; tính năng AI tạm tắt.',
       );
+      return;
     }
 
     // Khởi tạo các đối tượng GoogleGenerativeAI client riêng biệt cho từng Key
@@ -73,6 +74,10 @@ export class AiService {
     if (cached && Date.now() < cached.expiresAt) {
       this.logger.log('[AI Cache HIT] Trả kết quả trực tiếp từ cache');
       return cached.value;
+    }
+
+    if (this.apiClients.length === 0) {
+      return '';
     }
 
     // Cache miss — Gọi API với cơ chế tự động xoay vòng khóa khi gặp lỗi

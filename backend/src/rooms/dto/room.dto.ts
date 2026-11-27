@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-unsafe-return */
 import { ApiProperty } from '@nestjs/swagger';
 import { RoomStatus } from '@prisma/client';
 import { Transform, Type } from 'class-transformer';
@@ -10,6 +9,7 @@ import {
   IsOptional,
   IsString,
   Min,
+  Max,
 } from 'class-validator';
 
 export class CreateRoomDto {
@@ -221,11 +221,13 @@ export class SearchRoomDto {
 
   @ApiProperty({ required: false, example: 500000 })
   @Type(() => Number)
+  @Min(0)
   @IsOptional()
   minPrice?: number;
 
   @ApiProperty({ required: false, example: 5000000 })
   @Type(() => Number)
+  @Min(0)
   @IsOptional()
   maxPrice?: number;
 
@@ -272,11 +274,14 @@ export class SearchRoomDto {
 
   @ApiProperty({ required: false, example: 1 })
   @Type(() => Number)
+  @Min(1)
   @IsOptional()
   page?: number = 1;
 
   @ApiProperty({ required: false, example: 10 })
   @Type(() => Number)
+  @Min(1)
+  @Max(100)
   @IsOptional()
   limit?: number = 10;
 

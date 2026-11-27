@@ -1,7 +1,3 @@
-/* eslint-disable @typescript-eslint/no-unsafe-return */
-/* eslint-disable @typescript-eslint/no-unsafe-member-access */
-/* eslint-disable @typescript-eslint/no-unsafe-call */
-/* eslint-disable @typescript-eslint/no-unsafe-assignment */
 import {
   ForbiddenException,
   Injectable,
@@ -124,6 +120,17 @@ export class ChatService {
         totalPage: Math.ceil(total / limit),
       },
     };
+  }
+
+  async canAccessConversation(conversationId: string, userId: string) {
+    const conversation = await this.prisma.conversation.findUnique({
+      where: { id: conversationId },
+      select: { ownerId: true, renterId: true },
+    });
+    return Boolean(
+      conversation &&
+      (conversation.ownerId === userId || conversation.renterId === userId),
+    );
   }
 
   async getOrCreateConversation(renterId: string, dto: CreateConversationDto) {

@@ -20,7 +20,7 @@ export class FakeReviewService {
     reviewerId: string, // ID của người viết đánh giá
     roomId: string, // ID của phòng trọ được đánh giá
     rating: number, // Số sao đánh giá (từ 1 đến 5 sao)
-    comment: string, // Nội dung văn bản của đánh giá
+    comment: string | null | undefined, // Nội dung văn bản của đánh giá (có thể null từ DB)
     createdAt?: Date, // Thời gian tạo đánh giá (tùy chọn, dùng để giả lập hoặc kiểm tra)
     ipAddress?: string, // Địa chỉ IP của người gửi đánh giá (tùy chọn, dùng để phát hiện spam cùng mạng)
   ): Promise<FakeReviewResult> {
@@ -125,11 +125,12 @@ export class FakeReviewService {
     }
 
     // ── Rule 5: Nội dung đánh giá quá ngắn hoặc để trống (0–15 điểm) ─────────────────
+    // REQ: BR-FRAUD-006 (ENG-014)
     if (!comment || comment.trim().length === 0) {
-      details.shortComment = 10; // Đánh giá hoàn toàn trống hoặc chỉ chứa khoảng trắng: phạt 10 điểm
+      details.shortComment = 15; // Đánh giá hoàn toàn trống hoặc chỉ chứa khoảng trắng: phạt tối đa 15 điểm
       reasons.push('Không có nội dung nhận xét'); // Ghi nhận lý do
     } else if (comment.trim().length < 15) {
-      details.shortComment = 15; // Đánh giá có nội dung nhưng quá ngắn (dưới 15 ký tự): phạt tối đa 15 điểm (đánh giá hời hợt, vô nghĩa)
+      details.shortComment = 10; // Đánh giá có nội dung nhưng quá ngắn (dưới 15 ký tự): phạt 10 điểm
       reasons.push('Nhận xét quá ngắn (dưới 15 ký tự)'); // Ghi nhận lý do
     } else {
       details.shortComment = 0; // Nội dung đủ dài: không phạt điểm

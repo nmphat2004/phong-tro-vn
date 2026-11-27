@@ -137,6 +137,7 @@ model Review {
   room     Room @relation(fields: [roomId], references: [id], onDelete: Cascade)
   reviewer User @relation(fields: [reviewerId], references: [id])
 
+  @@unique([roomId, reviewerId])
   @@map("reviews")
 }
 

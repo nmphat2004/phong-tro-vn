@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-unsafe-return */
 import { PrismaService } from 'src/prisma/prisma.service';
 import {
   BadRequestException,
@@ -99,7 +98,12 @@ export class UserService {
 
   async update(
     id: string,
-    data: { fullName?: string; phone?: string; avatarUrl?: string; role?: 'RENTER' | 'LANDLORD' },
+    data: {
+      fullName?: string;
+      phone?: string;
+      avatarUrl?: string;
+      role?: 'RENTER' | 'LANDLORD';
+    },
   ) {
     // Chỉ cho phép đổi role sang RENTER hoặc LANDLORD, không cho phép tự nâng lên ADMIN
     if (data.role && data.role !== 'RENTER' && data.role !== 'LANDLORD') {
@@ -137,7 +141,8 @@ export class UserService {
       where: { id },
       select: { id: true, passwordHash: true },
     });
-    if (!user || !user.passwordHash) throw new UnauthorizedException('Invalid Credentials');
+    if (!user || !user.passwordHash)
+      throw new UnauthorizedException('Invalid Credentials');
 
     const isMatch = await bcrypt.compare(
       data.currentPassword,

@@ -1,6 +1,3 @@
-/* eslint-disable @typescript-eslint/no-unsafe-argument */
-/* eslint-disable @typescript-eslint/no-unsafe-member-access */
-/* eslint-disable @typescript-eslint/no-unsafe-assignment */
 import {
   BadRequestException,
   ConflictException,
@@ -176,7 +173,11 @@ export class AuthService {
           email,
           avatarUrl: picture,
         });
-        const tokens = this.generateTokens(newUser.id, newUser.email, newUser.role);
+        const tokens = this.generateTokens(
+          newUser.id,
+          newUser.email,
+          newUser.role,
+        );
         return { user: newUser, ...tokens };
       }
     }
@@ -189,8 +190,8 @@ export class AuthService {
     }
 
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
-    const { passwordHash: _ph, ...safeUser } = user!;
-    const tokens = this.generateTokens(user!.id, user!.email, user!.role);
+    const { passwordHash: _ph, ...safeUser } = user;
+    const tokens = this.generateTokens(user.id, user.email, user.role);
     return { user: safeUser, ...tokens };
   }
 

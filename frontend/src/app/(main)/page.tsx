@@ -3,7 +3,7 @@ import RoomCard from '@/components/room/room-card';
 import RoomRecommendations from '@/components/room/room-recommendation';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
-import { hcmDistricts, priceRanges, roomTypesList } from '@/data/data';
+import { hcmDistricts, priceRanges, roomTypesList } from '@/lib/catalog';
 import { getRooms } from '@/lib/api/room.api';
 import { useAuthStore } from '@/stores/auth.store';
 import { useQuery } from '@tanstack/react-query';

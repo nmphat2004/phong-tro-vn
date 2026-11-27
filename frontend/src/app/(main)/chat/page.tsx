@@ -46,13 +46,9 @@ const ChatContent = () => {
 	const [messageInput, setMessageInput] = useState('');
 	const [filterTab, setFilterTab] = useState('all');
 	const [searchText, setSearchText] = useState('');
-	const [mobileView, setMobileView] = useState<'list' | 'chat'>('list');
-
-	useEffect(() => {
-		if (roomId || conversationId) {
-			setMobileView('chat');
-		}
-	}, [roomId, conversationId]);
+	const [mobileView, setMobileView] = useState<'list' | 'chat'>(() =>
+		roomId || conversationId ? 'chat' : 'list',
+	);
 
 	const { data: conversations = [], isLoading: isLoadingConversations } =
 		useQuery({

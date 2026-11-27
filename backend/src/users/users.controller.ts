@@ -1,5 +1,3 @@
-/* eslint-disable @typescript-eslint/no-unsafe-argument */
-/* eslint-disable @typescript-eslint/no-unsafe-member-access */
 import {
   Body,
   Controller,
@@ -34,7 +32,13 @@ export class UserController {
   @ApiOperation({ summary: 'Update profile' })
   updateMe(
     @Req() req: any,
-    @Body() dto: { fullName?: string; phone?: string; avatarUrl?: string; role?: 'RENTER' | 'LANDLORD' },
+    @Body()
+    dto: {
+      fullName?: string;
+      phone?: string;
+      avatarUrl?: string;
+      role?: 'RENTER' | 'LANDLORD';
+    },
   ) {
     return this.userService.update(req.user.id, dto);
   }

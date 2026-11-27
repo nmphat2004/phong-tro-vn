@@ -2,10 +2,24 @@
 
 A full-stack web platform for searching, listing, and reviewing rental rooms in Vietnam — built with Next.js, NestJS, and AI-powered features for transparent, trustworthy rental experiences.
 
+> **Tóm tắt:** README mô tả ý tưởng, tính năng, công nghệ và cách chạy của nền tảng cho thuê trọ Phòng trọ VN (Next.js + NestJS + Prisma).
+> **Đọc khi:** Cần hiểu sản phẩm làm gì, chạy thử lần đầu, hoặc đối chiếu README với code.
+> **Không cần đọc nếu:** Đã biết dự án và chỉ cần luật, kiến trúc, quy ước — đọc [docs/README.md](docs/README.md).
+
+---
+
+## Tài liệu
+
+Bộ tài liệu của dự án nằm ở `docs/`, bắt đầu từ [docs/README.md](docs/README.md).
+README này là **bản mô tả ý tưởng sản phẩm**, **không phải nguồn luật** — chỗ nào README lệch với code thì code đúng.
+Nguồn sự thật là **code** cùng các quyết định ở [docs/architecture/decisions.md](docs/architecture/decisions.md); quy tắc nghiệp vụ có mã ở [docs/business-rules.md](docs/business-rules.md).
+Agent đọc nhanh: [docs/agent-start/api.md](docs/agent-start/api.md) (backend), [docs/agent-start/web.md](docs/agent-start/web.md) (frontend).
+
 ---
 
 ## 📋 Table of Contents
 
+- [Tài liệu](#tài-liệu)
 - [Overview](#overview)
 - [Features](#features)
 - [Tech Stack](#tech-stack)
@@ -34,7 +48,7 @@ Phòng trọ VN solves a real problem in the Vietnamese rental market: the lack 
 
 ### For Renters
 - 🔍 **Advanced search** with filters (price, area, district, amenities, rating)
-- 🗺️ **Map-based search** powered by Google Maps API
+- 🗺️ **Map-based search** on OpenStreetMap (Leaflet map, Nominatim geocoding, Overpass for nearby amenities)
 - ⭐ **Read verified reviews** across 5 categories (cleanliness, security, location, landlord, value)
 - 💬 **Real-time chat** with landlords via WebSocket
 - ❤️ **Save favorite rooms**
@@ -44,7 +58,7 @@ Phòng trọ VN solves a real problem in the Vietnamese rental market: the lack 
 - 📢 **Create and manage room listings** with photo upload
 - 📊 **Dashboard** with views, contact stats, and review scores
 - 💬 **Real-time messaging inbox**
-- 🔔 **Email notifications** for new messages and reviews
+- 🔔 **In-app notifications** for new messages and reviews (stored in the database; no notification emails are sent)
 
 ### AI-Powered Features
 - 🤖 **Sentiment analysis** on reviews (positive / negative / neutral)
@@ -59,13 +73,13 @@ Phòng trọ VN solves a real problem in the Vietnamese rental market: the lack 
 ### Frontend
 | Technology | Purpose |
 | :--- | :--- |
-| **Next.js 14 (App Router)** | React framework with SSR/SSG |
+| **Next.js 16 (App Router), React 19** | React framework with SSR/SSG |
 | **TailwindCSS** | Utility-first styling |
 | **ShadcnUI** | Component library |
 | **React Query (TanStack)** | Server state management |
 | **Zustand** | Client state management |
 | **Socket.io-client** | Real-time chat |
-| **Google Maps JS API** | Map and geocoding |
+| **Leaflet + OpenStreetMap** | Map display; geocoding via Nominatim (no Google Maps SDK) |
 
 ### Backend
 | Technology | Purpose |
@@ -73,7 +87,7 @@ Phòng trọ VN solves a real problem in the Vietnamese rental market: the lack 
 | **NestJS** | Node.js framework (modular architecture) |
 | **PostgreSQL** | Primary relational database |
 | **Prisma ORM** | Type-safe database access |
-| **Redis** | Caching and session storage |
+| **Redis** | Caching and session storage (planned — not in use yet) |
 | **Socket.io** | WebSocket for real-time chat |
 | **JWT + Refresh Token** | Authentication |
 | **Passport.js** | Auth strategies |
@@ -81,18 +95,18 @@ Phòng trọ VN solves a real problem in the Vietnamese rental market: the lack 
 ### External Services
 | Service | Purpose |
 | :--- | :--- |
-| **Google Maps API** | Geocoding + map display |
+| **OpenStreetMap (Nominatim / Overpass)** | Geocoding (also parses pasted Google Maps links) + nearby amenities |
 | **Cloudinary** | Image upload and CDN |
 | **Gemini API (free tier)** | AI sentiment + recommendations |
-| **SendGrid** | Email notifications |
-| **VNPay / MoMo** | Payment gateway (future) |
+| **Gmail SMTP (`nodemailer`)** | Password-reset code emails only |
+| **VNPay / MoMo** | Payment gateway (planned) |
 
 ### DevOps
 | Technology | Purpose |
 | :--- | :--- |
-| **Docker + Docker Compose** | Local development environment |
-| **Railway** | Cloud deployment |
-| **GitHub Actions** | CI/CD pipeline |
+| **Docker + Docker Compose** | Local development environment (PostgreSQL only) |
+| **Railway** | Cloud deployment (planned — no config in repo yet) |
+| **GitHub Actions** | CI/CD pipeline (planned — no workflow in repo yet) |
 
 ---
 
@@ -109,9 +123,12 @@ Phòng trọ VN solves a real problem in the Vietnamese rental market: the lack 
 │  Auth │ Room │ Review │ Chat │ AI │ Notification│
 └──┬──────────┬──────────┬──────────┬─────────────┘
    │          │          │          │
-PostgreSQL  Redis    Cloudinary  Gemini API
-(Prisma)   (Cache)    (Images)     (AI)
+PostgreSQL  Redis*   Cloudinary  Gemini API
+(Prisma)   (unused)   (Images)     (AI)
 ```
+
+> `*` Redis is planned only: the backend has no Redis client, sessions are JWT tokens, and `docker-compose.yml` starts PostgreSQL alone.
+> Hosting labels above (Vercel / Railway) are planned targets, not current state — the repo has no deployment configuration yet.
 
 ---
 
@@ -149,9 +166,8 @@ User ──────── Room ──────── RoomImage
 ## Getting Started
 
 ### Prerequisites
-- Node.js >= 18
+- Node.js >= 20 (`next` 16.1.6 requires `>=20.9.0` in `frontend/node_modules/next/package.json`; `@nestjs/core` 11 requires `>= 20` in `backend/node_modules/@nestjs/core/package.json`)
 - PostgreSQL >= 15
-- Redis >= 7
 - Docker (recommended)
 
 ### 1. Clone the repository
@@ -164,7 +180,7 @@ cd phong-tro-vn
 ```bash
 docker compose up -d
 ```
-This starts PostgreSQL, Redis, the NestJS backend, and the Next.js frontend automatically.
+This starts PostgreSQL only; the NestJS backend and the Next.js frontend are started with `npm` as shown below.
 
 ### 3. Manual Setup (Alternative)
 
@@ -188,8 +204,8 @@ npm run dev
 | Service | URL |
 | :--- | :--- |
 | **Frontend** | [http://localhost:3000](http://localhost:3000) |
-| **Backend API** | [http://localhost:4000](http://localhost:4000) |
-| **API Docs (Swagger)** | [http://localhost:4000/api/docs](http://localhost:4000/api/docs) |
+| **Backend API** | [http://localhost:8080](http://localhost:8080) |
+| **API Docs (Swagger)** | [http://localhost:8080/api/docs](http://localhost:8080/api/docs) |
 | **Prisma Studio** | [http://localhost:5555](http://localhost:5555) |
 
 ---
@@ -197,47 +213,43 @@ npm run dev
 ## Environment Variables
 
 ### Backend (`/backend/.env`)
+
+Only the variables below are read by the code. Placeholder values — never commit real secrets.
+
 ```env
-# App
-NODE_ENV=development
-PORT=4000
+# App port (defaults to 8080 when unset)
+PORT=8080
+# Public origin of the web app, used for CORS
+FRONTEND_URL=http://localhost:3000
 
-# Database
-DATABASE_URL=postgresql://root:2004@localhost:5432/phong_tro_vn
+# Database (read by Prisma)
+DATABASE_URL=postgresql://postgres:postgres@localhost:5432/phong_tro_vn
 
-# Redis
-REDIS_URL=redis://localhost:6379
-
-# JWT
+# JWT (token lifetimes are hardcoded: 15m access / 7d refresh)
 JWT_SECRET=your_jwt_secret_here
 JWT_REFRESH_SECRET=your_refresh_secret_here
-JWT_EXPIRES_IN=15m
-JWT_REFRESH_EXPIRES_IN=7d
+
+# Google sign-in
+GOOGLE_CLIENT_ID=your_google_client_id
 
 # Cloudinary
 CLOUDINARY_CLOUD_NAME=your_cloud_name
 CLOUDINARY_API_KEY=your_api_key
 CLOUDINARY_API_SECRET=your_api_secret
 
-# Google Maps
-GOOGLE_MAPS_API_KEY=your_google_maps_key
-
-# Gemini AI
+# Gemini AI (backup key optional)
 GEMINI_API_KEY=your_gemini_api_key
+GEMINI_API_KEY_BACKUP=your_backup_gemini_key
 
-# SendGrid
-SENDGRID_API_KEY=your_sendgrid_key
-SENDGRID_FROM_EMAIL=noreply@phongtrovn.vn
-
-# Frontend URL (for CORS)
-FRONTEND_URL=http://localhost:3000
+# Gmail SMTP for password-reset codes
+MAIL_USER=your_gmail_address@gmail.com
+MAIL_PASS=your_gmail_app_password
 ```
 
 ### Frontend (`/frontend/.env.local`)
 ```env
-NEXT_PUBLIC_API_URL=http://localhost:4000
-NEXT_PUBLIC_GOOGLE_MAPS_API_KEY=your_google_maps_key
-NEXT_PUBLIC_SOCKET_URL=http://localhost:4000
+NEXT_PUBLIC_API_URL=http://localhost:8080
+NEXT_PUBLIC_GOOGLE_CLIENT_ID=your_google_client_id
 ```
 
 ---
@@ -263,6 +275,7 @@ phong-tro-vn/
 │   │   ├── chat/              # Chat components
 │   │   └── map/               # Map components
 │   ├── hooks/                 # Custom React hooks
+│   ├── data/                  # Static catalog data
 │   ├── lib/                   # Utilities, API client
 │   ├── stores/                # Zustand stores
 │   └── types/                 # TypeScript types
@@ -274,13 +287,17 @@ phong-tro-vn/
 │   │   ├── rooms/             # Room CRUD + search
 │   │   ├── reviews/           # Review system
 │   │   ├── chat/              # WebSocket chat gateway
-│   │   ├── ai/                # Gemini AI integration
-│   │   ├── notifications/     # Email notifications
+│   │   ├── analytics/         # Gemini AI + geocoding/neighborhood
+│   │   ├── recommendation/    # Similar-room suggestions
+│   │   ├── fraud/             # Fake-listing / spam detection
+│   │   ├── admin/             # Admin endpoints
+│   │   ├── notifications/     # In-app notifications (database)
 │   │   ├── upload/            # Cloudinary upload
-│   │   └── common/            # Shared decorators, filters, pipes
+│   │   └── prisma/            # Prisma service
 │   ├── prisma/
 │   │   ├── schema.prisma      # Database schema
-│   │   └── seed.ts            # Seed data (100+ rooms)
+│   │   ├── migrations/        # Prisma migrations
+│   │   └── seed.ts            # Seed data
 │   └── test/                  # E2E tests
 │
 ├── docker-compose.yml
@@ -293,64 +310,30 @@ phong-tro-vn/
 
 Full Swagger documentation is available at `/api/docs` when running the backend.
 
-### Key Endpoints
-
-#### Auth
-| Method | Endpoint | Description |
-| :--- | :--- | :--- |
-| `POST` | `/auth/register` | Register new user |
-| `POST` | `/auth/login` | Login + get tokens |
-| `POST` | `/auth/refresh` | Refresh access token |
-| `POST` | `/auth/logout` | Revoke refresh token |
-
-#### Rooms
-| Method | Endpoint | Description |
-| :--- | :--- | :--- |
-| `GET` | `/rooms` | Search rooms (with filters + pagination) |
-| `GET` | `/rooms/:id` | Get room detail |
-| `POST` | `/rooms` | Create listing (Landlord only) |
-| `PUT` | `/rooms/:id` | Update listing (Owner only) |
-| `DELETE` | `/rooms/:id` | Delete listing (Owner only) |
-| `POST` | `/rooms/:id/save` | Save/unsave room |
-
-#### Reviews
-| Method | Endpoint | Description |
-| :--- | :--- | :--- |
-| `GET` | `/rooms/:id/reviews` | Get reviews for a room |
-| `POST` | `/rooms/:id/reviews` | Submit a review (verified renters only) |
-| `DELETE` | `/reviews/:id` | Delete review (Admin only) |
-
-#### Chat
-| Method | Endpoint | Description |
-| :--- | :--- | :--- |
-| `GET` | `/conversations` | Get user's conversations |
-| `GET` | `/conversations/:id/messages` | Get messages in conversation |
-| `WS` | `/chat` | WebSocket namespace for real-time chat |
-
-#### AI
-| Method | Endpoint | Description |
-| :--- | :--- | :--- |
-| `GET` | `/rooms/:id/ai-summary` | Get AI summary of room reviews |
-| `GET` | `/rooms/:id/similar` | Get AI-recommended similar rooms |
+Endpoint contracts verified against each NestJS controller (`backend/src/<module>/*.controller.ts`) live in section 8 of every module's domain doc under `docs/domains/<module>/domain.md` (see [docs/README.md](docs/README.md#miền-nghiệp-vụ)):
+`auth`, `users`, `rooms`, `reviews`, `chat`, `notifications`, `upload`, `fraud`, `analytics`, `recommendation`, `admin`.
+WebSocket events (`chat` namespace) are documented in [docs/domains/chat/domain.md](docs/domains/chat/domain.md).
 
 ---
 
 ## Deployment
 
-### Deploy to Railway (Recommended)
+> **Current state:** none of the deployment setups below exist in the repo yet — there is no Railway config, no `docker-compose.prod.yml`, and no `.github/workflows/`. Only `backend/dockerfile` (lowercase name) exists. The steps describe the intended path.
+
+### Deploy to Railway (planned, recommended)
 1. Push code to GitHub.
 2. Connect Railway to your GitHub repo.
 3. Add environment variables in the Railway dashboard.
-4. Railway auto-detects the Dockerfile and deploys.
+4. Point Railway at `backend/dockerfile` (it is not auto-detected by default) and deploy.
 
-### Deploy with Docker
+### Deploy with Docker (planned)
 ```bash
-# Build and run production containers
+# Build and run production containers (file does not exist yet)
 docker-compose -f docker-compose.prod.yml up -d
 ```
 
-### CI/CD Pipeline (GitHub Actions)
-The `.github/workflows/deploy.yml` file automatically:
-- Runs tests on every pull request.
-- Builds Docker images on merge to `main`.
-- Deploys to Railway on a successful build.
+### CI/CD Pipeline (planned, GitHub Actions)
+No workflow files exist yet. Intended pipeline:
+- Run tests on every pull request.
+- Build Docker images on merge to `main`.
+- Deploy to Railway on a successful build.
