@@ -85,14 +85,29 @@ describe('ChatService (ENG-003)', () => {
         id: 'room1',
         ownerId: 'owner1',
       });
-      const existing = { id: 'conv1' };
+      // API-006: chủ phòng nằm ở room.owner trong kết quả `include`
+      const owner = { id: 'owner1', fullName: 'Chủ Trọ', avatarUrl: null };
+      const existing = {
+        id: 'conv1',
+        room: {
+          id: 'room1',
+          title: 'Phòng 1',
+          price: 3000000,
+          images: [],
+          owner,
+        },
+      };
       prisma.conversation.findUnique.mockResolvedValue(existing);
 
       const result = await service.getOrCreateConversation('renter1', {
         roomId: 'room1',
       });
 
-      expect(result).toBe(existing);
+      // Hình dạng API giữ nguyên: owner/ownerId ở cấp hội thoại
+      expect(result.id).toBe('conv1');
+      expect(result.owner).toEqual(owner);
+      expect(result.ownerId).toBe('owner1');
+      expect(result.room).not.toHaveProperty('owner');
       expect(prisma.conversation.create).not.toHaveBeenCalled();
     });
 
@@ -102,7 +117,16 @@ describe('ChatService (ENG-003)', () => {
         ownerId: 'owner1',
       });
       prisma.conversation.findUnique.mockResolvedValue(null);
-      prisma.conversation.create.mockResolvedValue({ id: 'conv1' });
+      prisma.conversation.create.mockResolvedValue({
+        id: 'conv1',
+        room: {
+          id: 'room1',
+          title: 'Phòng 1',
+          price: 3000000,
+          images: [],
+          owner: { id: 'owner1', fullName: 'Chủ Trọ', avatarUrl: null },
+        },
+      });
 
       await service.getOrCreateConversation('renter1', { roomId: 'room1' });
 
@@ -182,6 +206,7 @@ describe('ChatService (ENG-003)', () => {
       prisma.message.create.mockResolvedValue({
         id: 'msg1',
         content: 'phòng còn trống không',
+        conversation: { id: 'conv1', renterId: 'renter1' },
       });
 
       await service.saveMessage('renter1', {

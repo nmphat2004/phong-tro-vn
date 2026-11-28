@@ -8,5 +8,8 @@
   },
   "transform": {
     "^.+\\.(t|j)s$": "ts-jest"
-  }
+  },
+  "maxWorkers": 1,
+  "maxConcurrency": 1
 }
+

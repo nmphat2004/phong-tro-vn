@@ -4,6 +4,16 @@ Mục mới nhất ở trên. Mẫu mục ở [update-rules.md](../../update-rul
 
 <!-- Thêm mục mới ngay dưới đây. -->
 
+### Xoá hẳn cột `Conversation.ownerId` (DeepSeek Harness)
+
+- Việc: hoàn tất `API-006`. Code đã đọc chủ phòng qua `room.ownerId` từ trước, nhưng cột `ownerId` vẫn còn trong CSDL và vẫn được ghi lúc tạo hội thoại — cái bẫy vẫn nằm đó cho người sau đọc nhầm. Đã xoá cột (migration `20261128000010`, trước khi xoá có `RAISE NOTICE` đếm số dòng lệch), bỏ quan hệ `User.ownedConversations`, và thêm `toConversationResponse` giữ nguyên hợp đồng API: `owner`/`ownerId` vẫn trả ở cấp hội thoại nhưng lấy từ `room.owner`, `room.owner` không lộ ra ngoài. `sendMessage` gắn `conversation.ownerId` từ `parties` cho gateway dùng.
+- Mã: `API-006`; `AC-CHAT-002`, `BR-CHAT-002`, `BR-CHAT-005`
+- File: `backend/prisma/schema.prisma`, migration `20261128000010_drop_conversation_owner_id`, `backend/src/chat/{conversation-parties.ts,chat.service.ts,chat.service.spec.ts}`, `backend/test/jest-e2e.json`, `docs/architecture/data-model.md`
+- Kiểm: `npx prisma migrate deploy` áp đạt (17 migration); `npx jest src/chat` 19/19; `npm test` 26 suite / **190 test**; `npm run test:e2e` **29/29** (sau khi đặt `maxWorkers: 1`); frontend `tsc` + `build` đạt; E2E web **11/11**; kiểm tay luồng chat trên Supabase: chủ trọ thấy hội thoại (`ownerId` đúng), nhận tin nhắn, `unread-summary` trả `chatUnreadCount: 1`
+- Commit: chưa commit
+- Còn lại: `chat.gateway.ts` vẫn khai `conversation: { ownerId, renterId }` trong kiểu `RealtimeMessage` — đó là hình dạng **payload**, không phải cột CSDL, nên giữ nguyên.
+
+
 ### Đọc chủ phòng qua quan hệ, hết lệch khi đổi chủ (DeepSeek Harness)
 
 - Việc: `API-006`. `Conversation.ownerId` là bản chép lúc tạo hội thoại, không có ràng buộc, nên khi phòng đổi chủ thì cột lệch: **chủ mới không thấy** hội thoại của phòng mình, còn **chủ cũ vẫn đọc được** chat của phòng người khác. Đã thêm `src/chat/conversation-parties.ts` với `resolveConversationParties` (lấy `ownerId` từ `Room.ownerId` qua quan hệ), `isParticipant`, `receiverOf`; bốn chỗ đọc cột bản chép đã thay: `getMessages`, `canAccessConversation`, `saveMessage`, `markConversationAsRead`. Hai truy vấn lọc danh sách cũng đổi sang `{ room: { ownerId: userId } }` thay `{ ownerId: userId }`: `getConversations`, `getUnreadSummary`.

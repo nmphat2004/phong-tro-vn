@@ -89,7 +89,6 @@ model User {
   savedRooms    SavedRoom[]
   sentMessages  Message[]
   conversations Conversation[] @relation("RenterConversations")
-  ownedConversations Conversation[] @relation("OwnerConversations")
   notifications Notification[]
   notificationPreference NotificationPreference?
   conversationReads ConversationRead[]
@@ -252,16 +251,18 @@ model Review {
   @@map("reviews")
 }
 
+/// Hội thoại giữa người thuê và chủ phòng của một tin.
+///
+/// Không có cột `ownerId`: chủ phòng suy ra từ `room.ownerId` qua quan hệ, nên
+/// phòng đổi chủ thì chủ mới thấy hội thoại và chủ cũ thì không (`API-006`).
 model Conversation {
   id        String   @id @default(uuid())
   roomId    String
   renterId  String
-  ownerId   String
   createdAt DateTime @default(now())
 
   room     Room      @relation(fields: [roomId], references: [id], onDelete: Cascade)
   renter   User      @relation("RenterConversations", fields: [renterId], references: [id])
-  owner    User      @relation("OwnerConversations", fields: [ownerId], references: [id])
   messages Message[]
   reads    ConversationRead[]
 

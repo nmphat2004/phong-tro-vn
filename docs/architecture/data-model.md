@@ -16,7 +16,6 @@ erDiagram
     User ||--o{ SavedRoom : saves
     User ||--o{ Message : sends
     User ||--o{ Conversation : "renter"
-    User ||--o{ Conversation : "owner"
     User ||--o{ Notification : receives
     User ||--o| NotificationPreference : has
     User ||--o{ ConversationRead : reads
@@ -45,7 +44,7 @@ Cột "Khóa": `PK` khóa chính, `UQ` duy nhất, `FK` khóa ngoại. Cột "X�
 | `Amenity` | `amenities` | PK `id` · UQ `name` | 1–n `RoomAmenity` | `name`, `icon`, `value` | Danh mục dùng chung; `value` là chuỗi dùng để lọc tìm kiếm (`rooms.search.ts` `searchRooms` lọc `amenity.value`) |
 | `RoomAmenity` | `room_amenities` | PK kép `(roomId, amenityId)` · FK `roomId` (**Cascade**), FK `amenityId` (RESTRICT) | n–n `Room` × `Amenity` | — | `rooms.write.ts` `updateRoom` xóa hết rồi tạo lại (`deleteMany: {}`) — không có lịch sử |
 | `Review` | `reviews` | PK `id` · FK `roomId` (**Cascade**), FK `reviewerId` (RESTRICT) · **UQ `(roomId, reviewerId)`** | n–1 `Room`, `User` | `rating` (1–5, DTO `@Min(1) @Max(5)`), `cleanRating`, `securityRating`, `locationRating`, `landlordRating` (mặc định 0), `comment`, `sentiment` (`positive`/`negative`/`neutral` do AI ghi), `isVerified`, `rentalVerified`, `ipAddress` | `isVerified` là **công tắc hiển thị**: chỉ review `isVerified = true` xuất hiện trong danh sách và trong `avgRating` (`reviews.service.ts` `findByRoom`, `updateRoomRating`). `ipAddress` là dữ liệu cá nhân, xem [BR-DATA-002](../business-rules.md) |
-| `Conversation` | `conversations` | PK `id` · FK `roomId` (**Cascade**), FK `renterId` (RESTRICT), FK `ownerId` (RESTRICT) · **UQ `(roomId, renterId)`** | n–1 `Room`, 2× `User`; 1–n `Message`, `ConversationRead` | `roomId`, `renterId`, `ownerId` | `ownerId` chép từ `Room.ownerId` lúc tạo (`chat.service.ts` `getOrCreateConversation`); không có ràng buộc CSDL buộc `Conversation.ownerId = Room.ownerId`. Chuyển chủ phòng sẽ làm hai cột lệch nhau |
+| `Conversation` | `conversations` | PK `id` · FK `roomId` (**Cascade**), FK `renterId` (RESTRICT) · **UQ `(roomId, renterId)`** | n–1 `Room`, `User`; 1–n `Message`, `ConversationRead` | `roomId`, `renterId`, `createdAt` | **Không còn cột `ownerId`** (`API-006`, migration `20261128000010`): chủ phòng suy từ `room.ownerId` qua quan hệ nên phòng đổi chủ thì chủ mới thấy hội thoại và chủ cũ không. API vẫn trả `owner`/`ownerId` ở cấp hội thoại (`toConversationResponse`) để web không phải đổi |
 | `Message` | `messages` | PK `id` · FK `conversationId` (**Cascade**), FK `senderId` (RESTRICT) | n–1 `Conversation`, `User` | `content`, `sentAt` | Không có `updatedAt` và không có cờ thu hồi; tin đã gửi là chứng từ không sửa (nguyên tắc N4) |
 | `Report` | `reports` | PK `id` · FK `roomId` (**Cascade**), FK `reporterId` (RESTRICT) | n–1 `Room`, `User` | `reason`, `status` (`TEXT`, mặc định `'pending'`; đã chốt chuyển enum ở `API-002`) | `status` là chuỗi tự do; chặn trùng ở tầng ứng dụng (`rooms.report.ts` `reportRoom` dùng `findFirst`), **không** có unique ở CSDL (`API-005`) |
 | `SavedRoom` | `saved_rooms` | PK kép `(userId, roomId)` · FK `roomId` (**Cascade**), FK `userId` (RESTRICT) | n–n `User` × `Room` | `savedAt` | Ghim qua khóa chính kép: lưu hai lần là idempotent (`users.service.ts` `saveRoom` dùng `upsert`) |

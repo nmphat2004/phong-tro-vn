@@ -52,3 +52,40 @@ export function receiverOf(
 ): string {
   return parties.ownerId === senderId ? parties.renterId : parties.ownerId;
 }
+
+/** Người dùng rút gọn trả kèm hội thoại. */
+export interface ConversationUser {
+  id: string;
+  fullName: string | null;
+  avatarUrl: string | null;
+}
+
+/**
+ * Đưa hội thoại (đã `include` `room.owner`) về hình dạng API mà web đang dùng:
+ * `owner` và `ownerId` nằm ở cấp hội thoại, `room` không còn `owner` lồng bên
+ * trong.
+ *
+ * `API-006`: chủ phòng nằm ở `room.owner`, nhưng web vẫn đọc `conversation.owner`
+ * và `conversation.ownerId` — hàm này giữ nguyên hợp đồng đó, chỉ đổi nguồn, nên
+ * không phải sửa frontend.
+ */
+export function toConversationResponse<
+  TRoom extends { owner: ConversationUser },
+  TRest extends Record<string, unknown>,
+>(
+  conversation: TRest & { room: TRoom },
+): TRest & {
+  room: Omit<TRoom, 'owner'>;
+  owner: ConversationUser;
+  ownerId: string;
+} {
+  const { room, ...rest } = conversation;
+  const { owner, ...roomRest } = room;
+
+  return {
+    ...(rest as unknown as TRest),
+    room: roomRest,
+    owner,
+    ownerId: owner.id,
+  };
+}

@@ -11,6 +11,7 @@ import {
   isParticipant,
   receiverOf,
   resolveConversationParties,
+  toConversationResponse,
 } from './conversation-parties';
 
 @Injectable()
@@ -38,16 +39,17 @@ export class ChatService {
               where: { isPrimary: true },
               take: 1,
             },
+            // API-006: chủ phòng suy từ phòng, không có cột chép
+            owner: {
+              select: {
+                id: true,
+                fullName: true,
+                avatarUrl: true,
+              },
+            },
           },
         },
         renter: {
-          select: {
-            id: true,
-            fullName: true,
-            avatarUrl: true,
-          },
-        },
-        owner: {
           select: {
             id: true,
             fullName: true,
@@ -77,10 +79,11 @@ export class ChatService {
           },
         });
 
-        return {
-          ...conversation,
-          unreadCount,
-        };
+        // API-006: `owner` lấy từ `room.owner` (nguồn sự thật) nhưng vẫn trả ở
+        // cấp hội thoại để web không phải đổi — kèm `ownerId` cho chỗ so sánh.
+        const normalized = toConversationResponse(conversation);
+
+        return { ...normalized, unreadCount };
       }),
     );
   }
@@ -162,10 +165,11 @@ export class ChatService {
             where: { isPrimary: true },
             take: 1,
           },
+          // API-006: chủ phòng suy từ phòng
+          owner: { select: { id: true, fullName: true, avatarUrl: true } },
         },
       },
       renter: { select: { id: true, fullName: true, avatarUrl: true } },
-      owner: { select: { id: true, fullName: true, avatarUrl: true } },
       messages: {
         orderBy: { sentAt: 'desc' as const },
         take: 1,
@@ -182,13 +186,12 @@ export class ChatService {
       include: conversationInclude,
     });
 
-    if (existing) return existing;
+    if (existing) return toConversationResponse(existing);
 
     const created = await this.prisma.conversation.create({
       data: {
         roomId: dto.roomId,
         renterId,
-        ownerId: room.ownerId,
       },
       include: conversationInclude,
     });
@@ -201,7 +204,7 @@ export class ChatService {
       skipDuplicates: true,
     });
 
-    return created;
+    return toConversationResponse(created);
   }
 
   async saveMessage(senderId: string, dto: SendMessageDto) {
@@ -228,7 +231,7 @@ export class ChatService {
           select: { id: true, fullName: true, avatarUrl: true },
         },
         conversation: {
-          select: { id: true, ownerId: true, renterId: true },
+          select: { id: true, renterId: true },
         },
       },
     });
@@ -241,7 +244,16 @@ export class ChatService {
       link: `/chat?conversationId=${dto.conversationId}`,
     });
 
-    return createdMessage;
+    // API-006: gateway cần biết hai bên để phát tin; lấy từ `parties` (đã suy từ
+    // `room.ownerId`) thay vì đọc cột `ownerId` đã bị xoá.
+    return {
+      ...createdMessage,
+      conversation: {
+        id: createdMessage.conversation.id,
+        renterId: createdMessage.conversation.renterId,
+        ownerId: parties.ownerId,
+      },
+    };
   }
 
   async markConversationAsRead(conversationId: string, userId: string) {
