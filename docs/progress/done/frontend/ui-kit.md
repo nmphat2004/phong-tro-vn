@@ -4,6 +4,16 @@ Mới nhất ở trên. Mẫu mục ở [update-rules.md](../../update-rules.md)
 
 <!-- Thêm mục mới ngay dưới dòng này. -->
 
+### Tách nhãn tiếng Việt của header và ngăn kéo menu (DeepSeek Harness)
+
+- Việc: `WEB-001` bước 1 cho header — chuỗi hiển thị chuyển vào `src/lib/messages/header.ts` (24 nhãn: tên thương hiệu, placeholder tìm kiếm, chế độ sáng/tối, menu người dùng, ngăn kéo điện thoại). Nhân đây dẹp hai bản sao nhãn vai trò (`roleLabel` trong `header.tsx`, `ROLE_LABEL` trong `mobile-menu-drawer.tsx`) và dùng `ROLE_LABELS` của `packages/shared-types`.
+- Mã: `WEB-001`; `LC-005`, `SCR-COMMON-02`, `PIT-201`
+- File: `frontend/src/lib/messages/header.ts`, `frontend/src/components/layouts/{header.tsx,mobile-menu-drawer.tsx}`
+- Kiểm: `npx tsc --noEmit` exit 0; `npm run lint` 0 error (13 warning cũ); `npm run build` đạt 16 route; E2E web **11/11 đạt** (header nằm ở layout chung nên E2E phủ toàn site); `grep` xác nhận không còn chuỗi tiếng Việt hiển thị viết cứng trong hai file
+- Commit: chưa commit
+- Còn lại: các màn khác vẫn viết chuỗi cứng (`room-card.tsx` 15 chuỗi, các màn `(admin)`, `(auth)`) — làm mỗi lần chạm màn đó theo điều kiện của `WEB-001`
+
+
 ### Tách nhãn tiếng Việt của màn bảng điều khiển (DeepSeek Harness)
 
 - Việc: `WEB-001` bước 1 cho màn `/dashboard`: chuỗi hiển thị chuyển vào `src/lib/messages/dashboard.ts` (24 nhãn: tiêu đề, bộ lọc trạng thái, nút thao tác, thông điệp `toast`). Nhãn trạng thái phòng lấy từ gói dùng chung `ROOM_STATUS_LABELS` thay vì viết lại 3 lần trong `getStatusBadge`. Chưa cài `next-intl` (`LC-005` đã hoãn).

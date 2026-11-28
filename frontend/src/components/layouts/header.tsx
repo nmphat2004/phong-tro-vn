@@ -37,12 +37,8 @@ import { useState, useEffect } from 'react';
 import NotificationBell from './notification-bell';
 import { CAPABILITIES, can } from '@/lib/auth/capabilities';
 import { MobileMenuDrawer } from './mobile-menu-drawer';
-
-const roleLabel: Record<string, string> = {
-	LANDLORD: 'Chủ trọ',
-	RENTER: 'Người thuê',
-	ADMIN: 'Quản trị',
-};
+import { HEADER_MESSAGES } from '@/lib/messages/header';
+import { ROLE_LABELS } from '@phongtro/shared-types';
 
 const roleColor: Record<string, string> = {
 	LANDLORD: 'bg-gradient-to-r from-amber-500 to-orange-500 text-white',
@@ -109,7 +105,7 @@ const Header = () => {
 							type='text'
 							value={searchKeyword}
 							onChange={(e) => setSearchKeyword(e.target.value)}
-							placeholder='Tìm kiếm phòng trọ...'
+							placeholder={HEADER_MESSAGES.searchPlaceholder}
 							className='w-full pl-10 pr-4 py-2.5 rounded-xl border border-border bg-secondary/50 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all'
 						/>
 					</div>
@@ -123,7 +119,7 @@ const Header = () => {
 						size='icon'
 						onClick={() => setShowMobileSearch(!showMobileSearch)}
 						className='md:hidden rounded-xl hover:bg-primary/5'
-						title='Tìm kiếm'>
+						title={HEADER_MESSAGES.searchTitle}>
 						<Search className='w-5 h-5' />
 					</Button>
 
@@ -133,7 +129,7 @@ const Header = () => {
 						size='icon'
 						onClick={toggleTheme}
 						className='rounded-xl hover:bg-primary/5'
-						title={theme === 'dark' ? 'Chế độ sáng' : 'Chế độ tối'}>
+						title={theme === 'dark' ? HEADER_MESSAGES.themeLight : HEADER_MESSAGES.themeDark}>
 						{theme === 'dark' ?
 							<Sun className='w-5 h-5 text-amber-500' />
 							: <Moon className='w-5 h-5' />}
@@ -204,7 +200,7 @@ const Header = () => {
 															<span
 																className={`inline-flex items-center gap-1 mt-1.5 px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wide ${roleColor[user.role] || 'bg-gray-100 text-gray-600'}`}>
 																<Sparkles className='w-2.5 h-2.5' />
-																{roleLabel[user.role] || user.role}
+																{ROLE_LABELS[user.role] || user.role}
 															</span>
 														</div>
 													</div>
@@ -224,7 +220,7 @@ const Header = () => {
 													<div className='flex-1'>
 														<p className='text-sm font-medium'>Trang cá nhân</p>
 														<p className='text-xs text-muted-foreground group-focus/item:text-white/70'>
-															Xem và chỉnh sửa hồ sơ
+															{HEADER_MESSAGES.profileMenuItem}
 														</p>
 													</div>
 												</DropdownMenuItem>
@@ -238,7 +234,7 @@ const Header = () => {
 													<div className='flex-1'>
 														<p className='text-sm font-medium'>Phòng đã lưu</p>
 														<p className='text-xs text-muted-foreground group-focus/item:text-white/70'>
-															Xem lại phòng yêu thích
+															{HEADER_MESSAGES.savedMenuItem}
 														</p>
 													</div>
 												</DropdownMenuItem>
@@ -256,7 +252,7 @@ const Header = () => {
 															<div className='flex-1'>
 																<p className='text-sm font-medium'>Dashboard</p>
 																<p className='text-xs text-muted-foreground group-focus/item:text-white/70'>
-																	Quản lý phòng cho thuê
+																	{HEADER_MESSAGES.dashboardMenuItem}
 																</p>
 															</div>
 														</DropdownMenuItem>
@@ -270,7 +266,7 @@ const Header = () => {
 															<div className='flex-1'>
 																<p className='text-sm font-medium'>Đăng tin mới</p>
 																<p className='text-xs text-muted-foreground group-focus/item:text-white/70'>
-																	Tạo tin đăng phòng trọ
+																	{HEADER_MESSAGES.postMenuHint}
 																</p>
 															</div>
 														</DropdownMenuItem>
@@ -288,7 +284,7 @@ const Header = () => {
 													<div className='w-8 h-8 rounded-lg bg-red-500/10 flex items-center justify-center group-focus/item:bg-red-500/20 transition-colors'>
 														<LogOut className='w-4 h-4 text-red-500' />
 													</div>
-													<span className='text-sm font-medium'>Đăng xuất</span>
+													<span className='text-sm font-medium'>{HEADER_MESSAGES.logout}</span>
 												</DropdownMenuItem>
 											</div>
 										</DropdownMenuContent>
@@ -301,7 +297,7 @@ const Header = () => {
 										variant='ghost'
 										size='lg'
 										className='hidden md:inline-flex'>
-										Đăng nhập
+										{HEADER_MESSAGES.login}
 									</Button>
 								</Link>
 								<Link href='/register'>
@@ -310,7 +306,7 @@ const Header = () => {
 										size='sm'
 										className='bg-primary hover:bg-primary/90 text-white md:h-11 md:px-8 md:text-sm'>
 										<PlusCircle className='w-4 h-4 sm:mr-2' />
-										<span className='hidden sm:inline'>Đăng tin miễn phí</span>
+										<span className='hidden sm:inline'>{HEADER_MESSAGES.postFree}</span>
 										<span className='inline sm:hidden'>Đăng tin</span>
 									</Button>
 								</Link>
@@ -323,7 +319,7 @@ const Header = () => {
 						size='icon'
 						onClick={() => setMobileMenuOpen(true)}
 						className='md:hidden rounded-xl hover:bg-primary/5'
-						title='Menu'>
+						title={HEADER_MESSAGES.menuTitle}>
 						<Menu className='w-5 h-5' />
 					</Button>
 				</div>
@@ -338,7 +334,7 @@ const Header = () => {
 							type='text'
 							value={searchKeyword}
 							onChange={(e) => setSearchKeyword(e.target.value)}
-							placeholder='Tìm kiếm phòng trọ...'
+							placeholder={HEADER_MESSAGES.searchPlaceholder}
 							className='w-full pl-10 pr-10 py-2 rounded-xl border border-border bg-secondary/50 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all'
 							autoFocus
 						/>

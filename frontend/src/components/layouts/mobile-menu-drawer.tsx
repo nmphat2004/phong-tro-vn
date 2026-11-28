@@ -16,12 +16,8 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { CAPABILITIES, can } from '@/lib/auth/capabilities';
 import type { User as AuthUser } from '@/types';
-
-const ROLE_LABEL: Record<string, string> = {
-	ADMIN: 'Quản trị',
-	LANDLORD: 'Chủ trọ',
-	RENTER: 'Người thuê',
-};
+import { HEADER_MESSAGES } from '@/lib/messages/header';
+import { ROLE_LABELS } from '@phongtro/shared-types';
 
 const ROLE_COLOR: Record<string, string> = {
 	ADMIN: 'bg-purple-100 text-purple-700',
@@ -113,7 +109,7 @@ export function MobileMenuDrawer({
 								type='text'
 								value={searchKeyword}
 								onChange={(event) => onSearchKeywordChange(event.target.value)}
-								placeholder='Tìm kiếm phòng trọ...'
+								placeholder={HEADER_MESSAGES.searchPlaceholder}
 								className='w-full pl-10 pr-4 py-2 rounded-xl border border-border bg-secondary/50 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all'
 							/>
 						</form>
@@ -124,7 +120,7 @@ export function MobileMenuDrawer({
 						<DrawerLink
 							href='/rooms'
 							icon={<Search className='w-4 h-4 text-muted-foreground' />}
-							label='Tìm phòng trọ'
+							label={HEADER_MESSAGES.drawerFindRooms}
 							onClose={onClose}
 						/>
 
@@ -133,13 +129,13 @@ export function MobileMenuDrawer({
 								<DrawerLink
 									href='/profile'
 									icon={<User className='w-4 h-4 text-muted-foreground' />}
-									label='Trang cá nhân'
+									label={HEADER_MESSAGES.drawerProfile}
 									onClose={onClose}
 								/>
 								<DrawerLink
 									href='/profile?tab=saved'
 									icon={<Bookmark className='w-4 h-4 text-muted-foreground' />}
-									label='Phòng đã lưu'
+									label={HEADER_MESSAGES.drawerSaved}
 									onClose={onClose}
 								/>
 
@@ -151,7 +147,7 @@ export function MobileMenuDrawer({
 											icon={
 												<LayoutDashboard className='w-4 h-4 text-muted-foreground' />
 											}
-											label='Dashboard'
+											label={HEADER_MESSAGES.drawerDashboard}
 											onClose={onClose}
 										/>
 										<DrawerLink
@@ -159,7 +155,7 @@ export function MobileMenuDrawer({
 											icon={
 												<UploadIcon className='w-4 h-4 text-muted-foreground' />
 											}
-											label='Đăng tin mới'
+											label={HEADER_MESSAGES.drawerPost}
 											onClose={onClose}
 										/>
 									</>
@@ -170,13 +166,13 @@ export function MobileMenuDrawer({
 								<DrawerLink
 									href='/login'
 									icon={<User className='w-4 h-4 text-muted-foreground' />}
-									label='Đăng nhập'
+									label={HEADER_MESSAGES.drawerLogin}
 									onClose={onClose}
 								/>
 								<DrawerLink
 									href='/register'
 									icon={<PlusCircle className='w-4 h-4 text-muted-foreground' />}
-									label='Đăng ký tài khoản'
+									label={HEADER_MESSAGES.drawerRegister}
 									onClose={onClose}
 								/>
 							</>
@@ -203,7 +199,7 @@ export function MobileMenuDrawer({
 										className={`inline-flex items-center gap-0.5 mt-0.5 px-1.5 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wide ${
 											ROLE_COLOR[user.role] ?? 'bg-gray-100 text-gray-600'
 										}`}>
-										{ROLE_LABEL[user.role] ?? user.role}
+										{ROLE_LABELS[user.role] ?? user.role}
 									</span>
 								</div>
 							</div>
@@ -215,14 +211,14 @@ export function MobileMenuDrawer({
 								}}
 								className='w-full rounded-xl gap-2 text-xs h-9'>
 								<LogOut className='w-3.5 h-3.5' />
-								Đăng xuất
+								{HEADER_MESSAGES.drawerLogout}
 							</Button>
 						</div>
 					) : (
 						<div className='flex flex-col gap-2'>
 							<Link href='/login' onClick={onClose}>
 								<Button variant='outline' className='w-full rounded-xl text-xs h-9'>
-									Đăng nhập
+									{HEADER_MESSAGES.drawerLogin}
 								</Button>
 							</Link>
 							<Link href='/register' onClick={onClose}>
