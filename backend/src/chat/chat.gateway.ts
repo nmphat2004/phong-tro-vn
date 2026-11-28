@@ -1,5 +1,4 @@
-/* eslint-disable @typescript-eslint/no-floating-promises */
-
+import { Logger } from '@nestjs/common';
 import {
   WebSocketGateway,
   WebSocketServer,
@@ -14,11 +13,30 @@ import { JwtService } from '@nestjs/jwt';
 import { ChatService } from './chat.service';
 import { SendMessageDto } from './dto/chat.dto';
 
+/** Payload JWT đã xác thực (`auth.service.ts` ký `sub` + `fullName`). */
+interface ChatJwtPayload {
+  sub: string;
+  fullName?: string;
+}
+
+/** Tin nhắn trả từ `ChatService.saveMessage`, đủ trường để phát realtime. */
+interface RealtimeMessage {
+  conversationId: string;
+  senderId: string;
+  conversation: { ownerId: string; renterId: string };
+}
+
+/**
+ * Socket.io cho chat (ENG-005). Trước đây file tắt 5 luật ESLint và dùng
+ * `console.log`; nay dùng `Logger` của Nest và kiểu tường minh cho payload.
+ */
 @WebSocketGateway({
   cors: { origin: process.env.FRONTEND_URL },
   namespace: 'chat',
 })
 export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
+  private readonly logger = new Logger(ChatGateway.name);
+
   @WebSocketServer()
   server: Server;
 
@@ -34,17 +52,17 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
   async handleConnection(client: Socket) {
     try {
       // Lấy token từ header
-      const token =
-        client.handshake.auth?.token ||
+      const rawToken: unknown =
+        client.handshake.auth?.token ??
         client.handshake.headers?.authorization?.split(' ')[1];
 
-      if (!token) {
+      if (typeof rawToken !== 'string' || rawToken.length === 0) {
         client.disconnect();
         return;
       }
 
       // Verify token
-      const payload = this.jwtService.verify(token, {
+      const payload = this.jwtService.verify<ChatJwtPayload>(rawToken, {
         secret: process.env.JWT_SECRET as string,
       });
 
@@ -67,7 +85,7 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
 
       await this.emitUnreadSummary(payload.sub);
 
-      console.log(`✅ User ${payload.sub} connected — socket: ${client.id}`);
+      this.logger.log(`User ${payload.sub} connected — socket ${client.id}`);
     } catch {
       client.disconnect();
     }
@@ -75,19 +93,19 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
 
   // Khi user ngắt kết nối
   handleDisconnect(client: Socket) {
-    const userId = client.data.userId;
-    if (userId) {
-      const userSockets = this.connectedUsers.get(userId);
-      if (userSockets) {
-        userSockets.delete(client.id);
-        if (userSockets.size === 0) {
-          this.connectedUsers.delete(userId);
-          // Phát sự kiện offline khi tắt tất cả các tab
-          this.server.emit('user_offline', userId);
-        }
+    const userId: unknown = client.data.userId;
+    if (typeof userId !== 'string') return;
+
+    const userSockets = this.connectedUsers.get(userId);
+    if (userSockets) {
+      userSockets.delete(client.id);
+      if (userSockets.size === 0) {
+        this.connectedUsers.delete(userId);
+        // Phát sự kiện offline khi tắt tất cả các tab
+        this.server.emit('user_offline', userId);
       }
-      console.log(`❌ User ${userId} disconnected`);
     }
+    this.logger.log(`User ${userId} disconnected`);
   }
 
   // Vào phòng chat (join conversation room)
@@ -96,29 +114,26 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
     @MessageBody() conversationId: string,
     @ConnectedSocket() client: Socket,
   ) {
+    const userId: unknown = client.data.userId;
     if (
       typeof conversationId !== 'string' ||
-      !(await this.chatService.canAccessConversation(
-        conversationId,
-        client.data.userId,
-      ))
+      typeof userId !== 'string' ||
+      !(await this.chatService.canAccessConversation(conversationId, userId))
     ) {
       return { success: false, error: 'Not your conversation' };
     }
-    client.join(conversationId);
-    console.log(
-      `User ${client.data.userId} joined conversation ${conversationId}`,
-    );
+    await client.join(conversationId);
+    this.logger.log(`User ${userId} joined conversation ${conversationId}`);
     return { success: true };
   }
 
   // Rời phòng chat
   @SubscribeMessage('leave_conversation')
-  handleLeave(
+  async handleLeave(
     @MessageBody() conversationId: string,
     @ConnectedSocket() client: Socket,
-  ) {
-    client.leave(conversationId);
+  ): Promise<{ success: boolean }> {
+    await client.leave(conversationId);
     return { success: true };
   }
 
@@ -128,23 +143,28 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
     @MessageBody() dto: SendMessageDto,
     @ConnectedSocket() client: Socket,
   ) {
+    const userId: unknown = client.data.userId;
+    if (typeof userId !== 'string') {
+      return { success: false, error: 'Chưa xác thực' };
+    }
+
     try {
       // Lưu vào database
-      const message = await this.chatService.saveMessage(
-        client.data.userId,
-        dto,
-      );
+      const message = await this.chatService.saveMessage(userId, dto);
 
       await this.broadcastNewMessage(message);
 
       return { success: true, message };
     } catch (error) {
-      return { success: false, error: error.message };
+      const reason =
+        error instanceof Error ? error.message : 'Gửi tin thất bại';
+      this.logger.warn(`Gửi tin nhắn lỗi (user ${userId}): ${reason}`);
+      return { success: false, error: reason };
     }
   }
 
   // Phát tin nhắn realtime dùng chung cho cả WebSocket Gateway và REST API Fallback
-  async broadcastNewMessage(message: any) {
+  async broadcastNewMessage(message: RealtimeMessage) {
     if (!this.server) return;
 
     // Gửi tin nhắn đến tất cả user trong conversation room
@@ -175,7 +195,7 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
   handleTyping(
     @MessageBody() conversationId: string,
     @ConnectedSocket() client: Socket,
-  ) {
+  ): void {
     // Gửi cho các user khác trong conversation
     client.to(conversationId).emit('user_typing', {
       userId: client.data.userId,
@@ -187,7 +207,7 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
   handleStopTyping(
     @MessageBody() conversationId: string,
     @ConnectedSocket() client: Socket,
-  ) {
+  ): void {
     client.to(conversationId).emit('user_stop_typing', {
       userId: client.data.userId,
     });

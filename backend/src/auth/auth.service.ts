@@ -205,6 +205,8 @@ export class AuthService {
 
     // Tạo mã OTP 6 số
     const code = Math.floor(100000 + Math.random() * 900000).toString();
+    // API-009: chỉ lưu băm, không lưu mã thô
+    const codeHash = await bcrypt.hash(code, 10);
     const expiresAt = new Date(Date.now() + 10 * 60 * 1000); // 10 phút
 
     // Xóa mã cũ chưa dùng
@@ -217,7 +219,7 @@ export class AuthService {
     await this.prisma.passwordResetCode.create({
       data: {
         email: dto.email,
-        code,
+        codeHash,
         expiresAt,
       },
     });
@@ -229,38 +231,12 @@ export class AuthService {
   }
 
   async verifyResetCode(dto: VerifyResetCodeDto) {
-    const record = await this.prisma.passwordResetCode.findFirst({
-      where: {
-        email: dto.email,
-        code: dto.code,
-        used: false,
-        expiresAt: { gt: new Date() },
-      },
-      orderBy: { createdAt: 'desc' },
-    });
-
-    if (!record) {
-      throw new BadRequestException('Mã xác nhận không hợp lệ hoặc đã hết hạn');
-    }
-
+    await this.findValidResetCode(dto.email, dto.code);
     return { valid: true };
   }
 
   async resetPassword(dto: ResetPasswordDto) {
-    // Verify code trước
-    const record = await this.prisma.passwordResetCode.findFirst({
-      where: {
-        email: dto.email,
-        code: dto.code,
-        used: false,
-        expiresAt: { gt: new Date() },
-      },
-      orderBy: { createdAt: 'desc' },
-    });
-
-    if (!record) {
-      throw new BadRequestException('Mã xác nhận không hợp lệ hoặc đã hết hạn');
-    }
+    const record = await this.findValidResetCode(dto.email, dto.code);
 
     // Đánh dấu mã đã dùng
     await this.prisma.passwordResetCode.update({
@@ -273,4 +249,48 @@ export class AuthService {
 
     return { message: 'Mật khẩu đã được đặt lại thành công' };
   }
+
+  /**
+   * Tìm mã đặt lại mật khẩu còn hiệu lực và khớp mã người dùng nhập.
+   *
+   * `API-009`: mã lưu dạng băm nên không so được ở truy vấn — lấy mã mới nhất
+   * chưa dùng còn hạn của email rồi `bcrypt.compare`. Mỗi lần sai tăng
+   * `attempts`; quá `MAX_RESET_ATTEMPTS` thì vô hiệu mã để không dò được 10^6.
+   *
+   * REQ: BR-AUTH-004 (mã hết hạn/đã dùng/bị dò quá số lần đều bị từ chối)
+   */
+  private async findValidResetCode(email: string, code: string) {
+    const record = await this.prisma.passwordResetCode.findFirst({
+      where: { email, used: false, expiresAt: { gt: new Date() } },
+      orderBy: { createdAt: 'desc' },
+    });
+
+    if (!record) {
+      throw new BadRequestException('Mã xác nhận không hợp lệ hoặc đã hết hạn');
+    }
+
+    if (record.attempts >= MAX_RESET_ATTEMPTS) {
+      await this.prisma.passwordResetCode.update({
+        where: { id: record.id },
+        data: { used: true },
+      });
+      throw new BadRequestException(
+        'Mã xác nhận đã bị vô hiệu do nhập sai quá số lần. Vui lòng yêu cầu mã mới.',
+      );
+    }
+
+    const isMatch = await bcrypt.compare(code, record.codeHash);
+    if (!isMatch) {
+      await this.prisma.passwordResetCode.update({
+        where: { id: record.id },
+        data: { attempts: { increment: 1 } },
+      });
+      throw new BadRequestException('Mã xác nhận không hợp lệ hoặc đã hết hạn');
+    }
+
+    return record;
+  }
 }
+
+/** API-009: số lần nhập sai tối đa trước khi vô hiệu mã. */
+const MAX_RESET_ATTEMPTS = 5;

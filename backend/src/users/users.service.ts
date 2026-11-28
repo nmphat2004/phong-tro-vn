@@ -4,7 +4,7 @@ import {
   Injectable,
   UnauthorizedException,
 } from '@nestjs/common';
-import { Role } from '@prisma/client';
+import { Role, NotificationType } from '@prisma/client';
 import * as bcrypt from 'bcryptjs';
 import { NotificationsService } from 'src/notifications/notifications.service';
 
@@ -213,7 +213,7 @@ export class UserService {
     if (room.ownerId !== userId) {
       await this.notificationsService.create({
         userId: room.ownerId,
-        type: 'SAVED_ROOM',
+        type: NotificationType.SAVED_ROOM,
         title: 'Tin đăng được lưu',
         content: `Phòng "${room.title}" vừa được một người dùng lưu.`,
         link: `/rooms/${room.id}`,

@@ -4,8 +4,11 @@ import {
   BadRequestException,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
+import { ReportStatus } from '@prisma/client';
 import { FakeListingService } from '../fraud/fake-listing.service';
 import { FakeReviewService } from '../fraud/fake-review.service';
+import { recalculateRoomRating } from '../reviews/room-rating';
+import { CAPABILITIES, can } from '../auth/capabilities';
 
 @Injectable()
 export class AdminService {
@@ -72,15 +75,17 @@ export class AdminService {
   }
 
   async toggleUserBan(id: string) {
-    const user = await this.prisma.user.findUnique({ where: { id } });
-    if (!user) throw new NotFoundException('User not found');
-    if (user.role === 'ADMIN') {
+    const target = await this.prisma.user.findUnique({ where: { id } });
+    if (!target) throw new NotFoundException('User not found');
+
+    // REQ: BR-ADMIN-002 + `ADR-011` (không khoá người có năng lực kiểm duyệt)
+    if (can(target, CAPABILITIES.ROOM_MODERATE)) {
       throw new BadRequestException('Không thể khóa/mở khóa tài khoản Admin');
     }
 
     return this.prisma.user.update({
       where: { id },
-      data: { isDeleted: !user.isDeleted },
+      data: { isDeleted: !target.isDeleted },
     });
   }
 
@@ -226,7 +231,7 @@ export class AdminService {
       where: { id },
       data: { isVerified },
     });
-    await this.updateRoomRating(review.roomId);
+    await recalculateRoomRating(this.prisma, review.roomId);
     return review;
   }
 
@@ -235,24 +240,8 @@ export class AdminService {
     if (!review) throw new NotFoundException('Review not found');
 
     await this.prisma.review.delete({ where: { id } });
-    await this.updateRoomRating(review.roomId);
+    await recalculateRoomRating(this.prisma, review.roomId);
     return { message: 'Review deleted successfully' };
-  }
-
-  private async updateRoomRating(roomId: string) {
-    const result = await this.prisma.review.aggregate({
-      where: { roomId, isVerified: true },
-      _avg: { rating: true },
-      _count: { id: true },
-    });
-
-    await this.prisma.room.update({
-      where: { id: roomId },
-      data: {
-        avgRating: result._avg.rating ?? 0,
-        reviewCount: result._count.id,
-      },
-    });
   }
 
   // --- Reports Management ---
@@ -283,7 +272,8 @@ export class AdminService {
     };
   }
 
-  async updateReportStatus(id: string, status: string) {
+  // REQ: API-002 (cột `status` là enum `ReportStatus`)
+  async updateReportStatus(id: string, status: ReportStatus) {
     const report = await this.prisma.report.findUnique({ where: { id } });
     if (!report) throw new NotFoundException('Report not found');
 

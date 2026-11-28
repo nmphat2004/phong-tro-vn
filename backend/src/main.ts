@@ -7,11 +7,14 @@ async function bootstrap() {
   const app = await NestFactory.create(AppModule);
 
   app.enableCors({ origin: process.env.FRONTEND_URL });
+  // KHÔNG bật `enableImplicitConversion`: nó ép mọi giá trị theo kiểu khai báo
+  // của DTO, nên `price: 3500000` (số) bị đổi thành chuỗi `"3500000"` và lọt
+  // qua `@Matches` — tức là tiền vẫn nhận số thực ngược với `BR-MONEY-002`.
+  // Các trường số (`page`, `limit`, `area`…) đã có `@Type(() => Number)`.
   app.useGlobalPipes(
     new ValidationPipe({
       whitelist: true,
       transform: true,
-      transformOptions: { enableImplicitConversion: true },
     }),
   );
 

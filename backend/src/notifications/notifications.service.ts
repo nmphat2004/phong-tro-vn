@@ -1,5 +1,6 @@
 import { PrismaService } from 'src/prisma/prisma.service';
 import { Injectable } from '@nestjs/common';
+import { NotificationType } from '@prisma/client';
 
 @Injectable()
 export class NotificationsService {
@@ -7,7 +8,7 @@ export class NotificationsService {
 
   async create(data: {
     userId: string;
-    type: string;
+    type: NotificationType;
     title: string;
     content: string;
     link?: string;
@@ -25,7 +26,11 @@ export class NotificationsService {
 
   async getUnreadCount(userId: string) {
     const unread = await this.prisma.notification.count({
-      where: { userId, isRead: false, type: { not: 'NEW_MESSAGE' } },
+      where: {
+        userId,
+        isRead: false,
+        type: { not: NotificationType.NEW_MESSAGE },
+      },
     });
     return { unread };
   }

@@ -70,6 +70,6 @@ export class ReviewsController {
   @ApiBearerAuth()
   @UseGuards(JwtGuard)
   remove(@Param('id') id: string, @Req() req: any) {
-    return this.reviewsService.remove(id, req.user.id, req.user.role);
+    return this.reviewsService.remove(id, req.user.id, req.user);
   }
 }

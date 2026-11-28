@@ -6,6 +6,7 @@ import {
 import { CreateConversationDto, SendMessageDto } from './dto/chat.dto';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { NotificationsService } from 'src/notifications/notifications.service';
+import { NotificationType } from '@prisma/client';
 
 @Injectable()
 export class ChatService {
@@ -231,7 +232,7 @@ export class ChatService {
         : conversation.ownerId;
     await this.notificationsService.create({
       userId: receiverId,
-      type: 'NEW_MESSAGE',
+      type: NotificationType.NEW_MESSAGE,
       title: 'Tin nhắn mới',
       content: createdMessage.content,
       link: `/chat?conversationId=${dto.conversationId}`,
@@ -296,7 +297,11 @@ export class ChatService {
     }
 
     const notificationUnreadCount = await this.prisma.notification.count({
-      where: { userId, isRead: false, type: { not: 'NEW_MESSAGE' } },
+      where: {
+        userId,
+        isRead: false,
+        type: { not: NotificationType.NEW_MESSAGE },
+      },
     });
 
     return {

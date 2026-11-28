@@ -2,16 +2,22 @@ import {
   BadRequestException,
   ForbiddenException,
   Injectable,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
+import { NotificationType, Sentiment } from '@prisma/client';
 import { CreateReviewDto, UpdateReviewDto } from './dto/review.dto';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { FakeReviewService } from 'src/fraud/fake-review.service';
 import { AiService } from '../analytics/ai.service';
 import { NotificationsService } from '../notifications/notifications.service';
+import { recalculateRoomRating } from './room-rating';
+import { CAPABILITIES, can } from '../auth/capabilities';
 
 @Injectable()
 export class ReviewsService {
+  private readonly logger = new Logger(ReviewsService.name);
+
   constructor(
     private prisma: PrismaService,
     private fakeReviewService: FakeReviewService,
@@ -184,7 +190,7 @@ export class ReviewsService {
             new Set(reviewsToInvalidate.map((r) => r.roomId)),
           );
           await Promise.all(
-            uniqueRoomIds.map((rId) => this.updateRoomRating(rId)),
+            uniqueRoomIds.map((rId) => recalculateRoomRating(this.prisma, rId)),
           );
         }
       }
@@ -198,7 +204,7 @@ export class ReviewsService {
     if (fraudResult.action === 'flag') {
       await this.notificationsService.create({
         userId: reviewerId,
-        type: 'REVIEW_FLAGGED_FRAUD',
+        type: NotificationType.REVIEW_FLAGGED_FRAUD,
         title: 'Đánh giá đang chờ kiểm duyệt',
         content: `Đánh giá của bạn trên phòng "${room.title}" đang được kiểm duyệt và sẽ hiển thị sau khi được xác nhận.`,
         link: `/rooms/${roomId}`,
@@ -224,13 +230,13 @@ export class ReviewsService {
       },
     });
 
-    await this.updateRoomRating(roomId);
+    await recalculateRoomRating(this.prisma, roomId);
 
     // Gửi thông báo cho chủ phòng khi có đánh giá mới được xác nhận (chỉ khi review được approve)
     if (fraudResult.action === 'approve' && room.ownerId !== reviewerId) {
       await this.notificationsService.create({
         userId: room.ownerId,
-        type: 'NEW_REVIEW',
+        type: NotificationType.NEW_REVIEW,
         title: 'Đánh giá mới',
         content: `Phòng "${room.title}" vừa nhận được một đánh giá mới ${dto.rating} sao.`,
         link: `/rooms/${roomId}`,
@@ -298,7 +304,7 @@ export class ReviewsService {
             new Set(reviewsToInvalidate.map((r) => r.roomId)),
           );
           await Promise.all(
-            uniqueRoomIds.map((rId) => this.updateRoomRating(rId)),
+            uniqueRoomIds.map((rId) => recalculateRoomRating(this.prisma, rId)),
           );
         }
       }
@@ -320,7 +326,7 @@ export class ReviewsService {
       },
     });
 
-    await this.updateRoomRating(review.roomId);
+    await recalculateRoomRating(this.prisma, review.roomId);
 
     if (dto.comment) {
       this.analyzeSentiment(review.id, dto.comment).catch(console.error);
@@ -329,34 +335,24 @@ export class ReviewsService {
     return updated;
   }
 
-  async remove(id: string, userId: string, role: string) {
+  async remove(
+    id: string,
+    userId: string,
+    user: { role?: string | null; capabilities?: string[] | null },
+  ) {
     const review = await this.prisma.review.findUnique({ where: { id } });
     if (!review) throw new NotFoundException('Review not found');
 
-    if (role !== 'ADMIN' && review.reviewerId !== userId)
+    // REQ: `ADR-011` (xoá đánh giá người khác cần năng lực kiểm duyệt)
+    const canModerate = can(user, CAPABILITIES.REVIEW_MODERATE);
+    if (!canModerate && review.reviewerId !== userId)
       throw new ForbiddenException('Cannot delete this review');
 
     await this.prisma.review.delete({ where: { id } });
 
-    await this.updateRoomRating(review.roomId);
+    await recalculateRoomRating(this.prisma, review.roomId);
 
     return { message: 'Review deleted successfully' };
-  }
-
-  private async updateRoomRating(roomId: string) {
-    const result = await this.prisma.review.aggregate({
-      where: { roomId, isVerified: true },
-      _avg: { rating: true },
-      _count: { id: true },
-    });
-
-    await this.prisma.room.update({
-      where: { id: roomId },
-      data: {
-        avgRating: result._avg.rating ?? 0,
-        reviewCount: result._count.id,
-      },
-    });
   }
 
   private async analyzeSentiment(reviewId: string, comment: string) {
@@ -365,16 +361,34 @@ export class ReviewsService {
 Đánh giá: "${comment}"`;
 
       const result = await this.aiService.generateText(prompt);
-      const sentiment = result.trim().toLowerCase();
+      const raw = result.trim().toLowerCase();
 
-      if (['positive', 'negative', 'neutral'].includes(sentiment)) {
+      // API-002: cột `sentiment` là enum `Sentiment`; giá trị lạ từ AI bị bỏ
+      const sentiment = toSentiment(raw);
+      if (sentiment) {
         await this.prisma.review.update({
           where: { id: reviewId },
           data: { sentiment },
         });
       }
     } catch (error) {
-      console.log('Sentinent analysis failed:', error);
+      // PIT-106: không nuốt im lặng, log có `reviewId` và mức `warn`
+      const reason = error instanceof Error ? error.message : String(error);
+      this.logger.warn(`Chấm cảm xúc lỗi cho đánh giá ${reviewId}: ${reason}`);
     }
+  }
+}
+
+/** Đổi chuỗi AI trả về sang enum `Sentiment`, trả `null` nếu không khớp. */
+function toSentiment(value: string): Sentiment | null {
+  switch (value) {
+    case 'positive':
+      return Sentiment.positive;
+    case 'negative':
+      return Sentiment.negative;
+    case 'neutral':
+      return Sentiment.neutral;
+    default:
+      return null;
   }
 }

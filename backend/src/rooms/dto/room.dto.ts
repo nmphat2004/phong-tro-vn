@@ -1,16 +1,27 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { RoomStatus } from '@prisma/client';
+import { RoomStatus, RoomType } from '@prisma/client';
 import { Transform, Type } from 'class-transformer';
 import {
   IsArray,
+  IsDecimal,
   IsEnum,
+  IsIn,
+  IsInt,
   IsNotEmpty,
   IsNumber,
   IsOptional,
   IsString,
+  Matches,
   Min,
   Max,
 } from 'class-validator';
+
+/**
+ * Tiền ở biên API là **chuỗi thập phân** (BR-MONEY-002, `LC-006`/`ADR-018`,
+ * `ENG-004`). Tối đa 2 phần lẻ vì CSDL đích là `NUMERIC(18,2)`; không đi qua
+ * `Number()` nên không có sai số dấu phẩy động.
+ */
+export const MONEY_DECIMAL_PATTERN = /^\d{1,16}(\.\d{1,2})?$/;
 
 export class CreateRoomDto {
   @ApiProperty({ example: 'Phòng trọ cao cấp quận 1' })
@@ -18,39 +29,49 @@ export class CreateRoomDto {
   @IsString()
   title: string;
 
-  @ApiProperty({ example: 'Phòng trọ' })
+  // REQ: API-002 (loại phòng là enum `RoomType`, không còn chuỗi tự do)
+  @ApiProperty({ enum: RoomType, example: 'room' })
   @IsNotEmpty()
-  @IsString()
-  type: string;
+  @IsEnum(RoomType)
+  type: RoomType;
 
   @ApiProperty({ example: 'Phòng rộng rãi, thoáng mát...' })
   @IsOptional()
   @IsString()
   description?: string;
 
-  @ApiProperty({ example: 3500000 })
+  @ApiProperty({ example: '3500000.00', type: String })
   @IsNotEmpty()
-  @Min(0)
-  @Type(() => Number)
-  price: number;
+  @IsDecimal({ decimal_digits: '1,2', force_decimal: false })
+  @Matches(MONEY_DECIMAL_PATTERN, {
+    message: 'Giá thuê phải là chuỗi số, tối đa 2 chữ số thập phân',
+  })
+  @Matches(/[1-9]/, { message: 'Giá thuê phải lớn hơn 0' })
+  price: string;
 
-  @ApiProperty({ required: false })
+  @ApiProperty({ required: false, example: '4000.00', type: String })
   @IsNotEmpty()
-  @Min(0)
-  @Type(() => Number)
-  electricityCost: number;
+  @IsDecimal({ decimal_digits: '1,2', force_decimal: false })
+  @Matches(MONEY_DECIMAL_PATTERN, {
+    message: 'Tiền điện phải là chuỗi số, tối đa 2 chữ số thập phân',
+  })
+  electricityCost: string;
 
-  @ApiProperty({ required: false })
+  @ApiProperty({ required: false, example: '100000.00', type: String })
   @IsNotEmpty()
-  @Min(0)
-  @Type(() => Number)
-  waterCost: number;
+  @IsDecimal({ decimal_digits: '1,2', force_decimal: false })
+  @Matches(MONEY_DECIMAL_PATTERN, {
+    message: 'Tiền nước phải là chuỗi số, tối đa 2 chữ số thập phân',
+  })
+  waterCost: string;
 
-  @ApiProperty({ required: false })
+  @ApiProperty({ required: false, example: '3500000.00', type: String })
   @IsNotEmpty()
-  @Min(0)
-  @Type(() => Number)
-  deposit: number;
+  @IsDecimal({ decimal_digits: '1,2', force_decimal: false })
+  @Matches(MONEY_DECIMAL_PATTERN, {
+    message: 'Tiền cọc phải là chuỗi số, tối đa 2 chữ số thập phân',
+  })
+  deposit: string;
 
   @ApiProperty({ example: '3 tháng', required: false })
   @IsOptional()
@@ -118,39 +139,48 @@ export class UpdateRoomDto {
   @IsString()
   title?: string;
 
-  @ApiProperty({ required: false })
+  @ApiProperty({ required: false, enum: RoomType })
   @IsOptional()
-  @IsString()
-  type?: string;
+  @IsEnum(RoomType)
+  type?: RoomType;
 
   @ApiProperty({ required: false })
   @IsOptional()
   @IsString()
   description?: string;
 
-  @ApiProperty({ required: false })
+  @ApiProperty({ required: false, type: String, example: '4200000.00' })
   @IsOptional()
-  @Min(0)
-  @Type(() => Number)
-  price?: number;
+  @IsDecimal({ decimal_digits: '1,2', force_decimal: false })
+  @Matches(MONEY_DECIMAL_PATTERN, {
+    message: 'Giá thuê phải là chuỗi số, tối đa 2 chữ số thập phân',
+  })
+  @Matches(/[1-9]/, { message: 'Giá thuê phải lớn hơn 0' })
+  price?: string;
 
-  @ApiProperty({ required: false })
+  @ApiProperty({ required: false, type: String, example: '4500.00' })
   @IsOptional()
-  @Min(0)
-  @Type(() => Number)
-  electricityCost?: number;
+  @IsDecimal({ decimal_digits: '1,2', force_decimal: false })
+  @Matches(MONEY_DECIMAL_PATTERN, {
+    message: 'Tiền điện phải là chuỗi số, tối đa 2 chữ số thập phân',
+  })
+  electricityCost?: string;
 
-  @ApiProperty({ required: false })
+  @ApiProperty({ required: false, type: String, example: '120000.00' })
   @IsOptional()
-  @Min(0)
-  @Type(() => Number)
-  waterCost?: number;
+  @IsDecimal({ decimal_digits: '1,2', force_decimal: false })
+  @Matches(MONEY_DECIMAL_PATTERN, {
+    message: 'Tiền nước phải là chuỗi số, tối đa 2 chữ số thập phân',
+  })
+  waterCost?: string;
 
-  @ApiProperty({ required: false })
+  @ApiProperty({ required: false, type: String, example: '4200000.00' })
   @IsOptional()
-  @Min(0)
-  @Type(() => Number)
-  deposit?: number;
+  @IsDecimal({ decimal_digits: '1,2', force_decimal: false })
+  @Matches(MONEY_DECIMAL_PATTERN, {
+    message: 'Tiền cọc phải là chuỗi số, tối đa 2 chữ số thập phân',
+  })
+  deposit?: string;
 
   @ApiProperty({ example: '3 tháng', required: false })
   @IsOptional()
@@ -213,37 +243,52 @@ export class UpdateRoomDto {
   imageHashes?: string[];
 }
 
+/** DTO cho chủ phòng đổi trạng thái tin của mình (`BR-ROOM-005`, `ENG-010`). */
+export class ChangeRoomStatusDto {
+  @ApiProperty({ enum: ['AVAILABLE', 'HIDDEN', 'RENTED'] })
+  @IsEnum(RoomStatus)
+  status: RoomStatus;
+}
+
 export class SearchRoomDto {
   @ApiProperty({ required: false, example: 'Quận 1' })
   @IsOptional()
   @IsString()
   keyword?: string;
 
-  @ApiProperty({ required: false, example: 500000 })
-  @Type(() => Number)
-  @Min(0)
+  @ApiProperty({ required: false, type: String, example: '500000.00' })
+  @Matches(MONEY_DECIMAL_PATTERN, {
+    message: 'Giá tối thiểu phải là chuỗi số, tối đa 2 chữ số thập phân',
+  })
   @IsOptional()
-  minPrice?: number;
+  minPrice?: string;
 
-  @ApiProperty({ required: false, example: 5000000 })
-  @Type(() => Number)
-  @Min(0)
+  @ApiProperty({ required: false, type: String, example: '5000000.00' })
+  @Matches(MONEY_DECIMAL_PATTERN, {
+    message: 'Giá tối đa phải là chuỗi số, tối đa 2 chữ số thập phân',
+  })
   @IsOptional()
-  maxPrice?: number;
+  maxPrice?: string;
 
   @ApiProperty({ required: false, example: 1 })
   @Type(() => Number)
+  @IsInt()
   @Min(1)
   @IsOptional()
   minArea?: number;
 
   @ApiProperty({ required: false, example: 50 })
   @Type(() => Number)
+  @IsInt()
+  @Min(1)
   @IsOptional()
   maxArea?: number;
 
   @ApiProperty({ required: false, example: 3 })
   @Type(() => Number)
+  @IsNumber()
+  @Min(0)
+  @Max(5)
   @IsOptional()
   minRating?: number;
 
@@ -267,19 +312,22 @@ export class SearchRoomDto {
   })
   amenities?: string[];
 
-  @ApiProperty({ required: false, example: 'Phòng trọ' })
+  // REQ: API-002 (lọc theo loại phòng dùng enum, không nhận chuỗi lạ)
+  @ApiProperty({ required: false, enum: RoomType, example: 'room' })
   @IsOptional()
-  @IsString()
-  roomType?: string;
+  @IsEnum(RoomType)
+  roomType?: RoomType;
 
   @ApiProperty({ required: false, example: 1 })
   @Type(() => Number)
+  @IsInt()
   @Min(1)
   @IsOptional()
   page?: number = 1;
 
   @ApiProperty({ required: false, example: 10 })
   @Type(() => Number)
+  @IsInt()
   @Min(1)
   @Max(100)
   @IsOptional()
@@ -290,6 +338,6 @@ export class SearchRoomDto {
     enum: ['newest', 'price_asc', 'price_desc', 'rating'],
   })
   @IsOptional()
-  @IsString()
+  @IsIn(['newest', 'price_asc', 'price_desc', 'rating'])
   sortBy?: string = 'newest';
 }

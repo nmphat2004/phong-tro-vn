@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { AiService } from './ai.service';
+import { moneyToStatNumber } from '../common/money-stat';
 
 // Seasonal Index thị trường phòng trọ VN
 // Tính từ thực tế: tháng 8-9 nhập học = cao nhất, tháng 2 Tết = thấp nhất
@@ -56,7 +57,8 @@ export class SeasonalService {
 
     const avgPrice =
       rooms.length > 0
-        ? rooms.reduce((s, r) => s + Number(r.price), 0) / rooms.length
+        ? rooms.reduce((s, r) => s + moneyToStatNumber(r.price), 0) /
+          rooms.length
         : 3_500_000; // fallback
 
     const currentMonth = new Date().getMonth() + 1;

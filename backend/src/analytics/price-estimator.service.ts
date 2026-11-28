@@ -1,6 +1,8 @@
 import { Injectable } from '@nestjs/common';
+import { RoomType } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { AiService } from './ai.service';
+import { moneyToStatNumber } from '../common/money-stat';
 
 // Interface định nghĩa các hệ số hồi quy tuyến tính (Linear Regression Coefficients)
 export interface Coefficients {
@@ -45,7 +47,7 @@ export class PriceEstimatorService {
     floor: number, // Tầng đặt phòng trọ
     address: string, // Địa chỉ của phòng trọ
     currentPrice?: number, // Giá hiện tại của phòng trọ (nếu có, để so sánh)
-    type?: string, // Loại hình phòng trọ (room, house, apartment...)
+    type?: RoomType, // Loại hình phòng trọ (enum `RoomType` — API-002)
     amenities?: string, // Danh sách tiện ích cụ thể dưới dạng chuỗi văn bản
     description?: string, // Mô tả chi tiết của phòng trọ
     electricityCost?: number, // Chi phí tiền điện
@@ -534,7 +536,7 @@ YÊU CẦU: Trả về JSON duy nhất (không markdown, không giải thích th
 
   // Hàm lấy dữ liệu huấn luyện từ Database
   // Chiến lược: Ưu tiên filter quận+loại hình → nếu < 5 kết quả → fallback chỉ filter loại hình
-  private async getTrainingData(address: string, type?: string) {
+  private async getTrainingData(address: string, type?: RoomType) {
     // Trích xuất quận/huyện từ địa chỉ đầy đủ của phòng trọ
     const district = this.extractDistrict(address);
 
@@ -579,7 +581,7 @@ YÊU CẦU: Trả về JSON duy nhất (không markdown, không giải thích th
     // Chuyển đổi cấu trúc dữ liệu thô từ database thành cấu trúc tham số đầu vào cho thuật toán định giá
     return {
       data: rooms.map((r: any) => ({
-        price: Number(r.price), // Ép giá phòng về kiểu dữ liệu số
+        price: moneyToStatNumber(r.price), // Hồi quy OLS cần số thực; chỉ để ước lượng
         area: type === 'shared' ? Math.min(r.area || 20, 15) : r.area || 20, // Giới hạn diện tích KTX/ở ghép ở mức 15m² vì tính theo giường
         amenityCount: r.amenities.length, // Đếm tổng số tiện nghi của phòng trọ này
         floor: r.floor || 1, // Tầng mặc định là tầng 1 nếu bị thiếu

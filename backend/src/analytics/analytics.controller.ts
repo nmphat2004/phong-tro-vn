@@ -4,6 +4,10 @@ import { SeasonalService } from './seasonal.service';
 import { NeighborhoodService } from './neighborhood.service';
 import { PriceEstimatorService } from './price-estimator.service';
 import { GeocodingService } from './geocoding.service';
+import {
+  PriceEstimateQueryDto,
+  decimalToEstimateNumber,
+} from './dto/price-estimate-query.dto';
 
 @ApiTags('Analytics')
 @Controller('analytics')
@@ -29,34 +33,23 @@ export class AnalyticsController {
     return this.neighborhoodService.analyze(parseFloat(lat), parseFloat(lng));
   }
 
-  // GET /analytics/price-estimate?area=25&amenityCount=4&floor=3&address=Quận 1&currentPrice=4500000
+  // GET /analytics/price-estimate?area=25&amenityCount=4&floor=3&address=Quận 1&currentPrice=4500000.00
   @Get('price-estimate')
   @ApiOperation({ summary: 'Estimate fair price for a room' })
-  getPriceEstimate(
-    @Query('area') area: string,
-    @Query('amenityCount') amenityCount: string,
-    @Query('floor') floor: string,
-    @Query('address') address: string,
-    @Query('currentPrice') currentPrice?: string,
-    @Query('type') type?: string,
-    @Query('amenities') amenities?: string,
-    @Query('description') description?: string,
-    @Query('electricityCost') electricityCost?: string,
-    @Query('waterCost') waterCost?: string,
-    @Query('deposit') deposit?: string,
-  ) {
+  getPriceEstimate(@Query() query: PriceEstimateQueryDto) {
+    // REQ: BR-PRICE-007 (ước lượng chỉ để gợi ý, không ghi đè giá phòng)
     return this.priceEstimatorService.estimate(
-      parseFloat(area),
-      parseInt(amenityCount),
-      parseInt(floor),
-      address,
-      currentPrice ? parseFloat(currentPrice) : undefined,
-      type,
-      amenities,
-      description,
-      electricityCost ? parseFloat(electricityCost) : undefined,
-      waterCost ? parseFloat(waterCost) : undefined,
-      deposit ? parseFloat(deposit) : undefined,
+      query.area,
+      query.amenityCount ?? 0,
+      query.floor ?? 0,
+      query.address,
+      decimalToEstimateNumber(query.currentPrice),
+      query.type,
+      query.amenities,
+      query.description,
+      decimalToEstimateNumber(query.electricityCost),
+      decimalToEstimateNumber(query.waterCost),
+      decimalToEstimateNumber(query.deposit),
     );
   }
 

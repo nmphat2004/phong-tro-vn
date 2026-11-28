@@ -12,6 +12,7 @@ import { ApiTags, ApiBearerAuth, ApiOperation } from '@nestjs/swagger';
 import { AdminService } from './admin.service';
 import { JwtGuard } from '../auth/guards/jwt.guard';
 import { AdminGuard } from '../auth/guards/admin.guard';
+import { ReportStatus } from '@prisma/client';
 
 @ApiTags('Admin')
 @Controller('admin')
@@ -131,9 +132,13 @@ export class AdminController {
     );
   }
 
+  // REQ: API-002 (trạng thái báo cáo là enum `ReportStatus`)
   @Put('reports/:id/status')
   @ApiOperation({ summary: 'Update report status' })
-  updateReportStatus(@Param('id') id: string, @Body('status') status: string) {
+  updateReportStatus(
+    @Param('id') id: string,
+    @Body('status') status: ReportStatus,
+  ) {
     return this.adminService.updateReportStatus(id, status);
   }
 }

@@ -1,0 +1,253 @@
+import {
+  BadRequestException,
+  ForbiddenException,
+  Logger,
+  NotFoundException,
+} from '@nestjs/common';
+import { RoomStatus } from '@prisma/client';
+import { ROOM_STATUS_LABELS } from '@phongtro/shared-types';
+import { PrismaService } from 'src/prisma/prisma.service';
+import { CreateRoomDto, UpdateRoomDto } from './dto/room.dto';
+import { FakeListingService } from '../fraud/fake-listing.service';
+import { canOwnerChangeStatus } from './room-status';
+import { CAPABILITIES, can } from '../auth/capabilities';
+
+const logger = new Logger('RoomsWrite');
+
+/**
+ * Chấm gian lận sau khi ghi tin. Lỗi ở bước này **không** chặn việc đăng tin
+ * (người dùng đã ghi xong dữ liệu), nhưng phải để lại vết có `roomId` và mức
+ * `warn` thay vì nuốt im lặng (`PIT-104`, `ENG-015`).
+ *
+ * `ENG-016`: khi chấm xong thì ghi `fraudAnalyzedAt`; chấm lỗi thì để `NULL` —
+ * nhờ vậy biết tin nào chưa được chấm thay vì chấm lại toàn bộ.
+ *
+ * REQ: BR-ROOM-010 (đăng lại hay sửa tin phải chấm lại gian lận)
+ */
+async function analyzeRoomQuietly(
+  prisma: PrismaService,
+  fakeListingService: FakeListingService,
+  roomId: string,
+  action: 'create' | 'update',
+): Promise<void> {
+  try {
+    await fakeListingService.analyzeRoom(roomId);
+    await prisma.room.update({
+      where: { id: roomId },
+      data: { fraudAnalyzedAt: new Date() },
+    });
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : String(error);
+    logger.warn(`Chấm gian lận lỗi khi ${action} tin ${roomId}: ${reason}`);
+  }
+}
+
+/**
+ * Ghi phòng: tạo, sửa, xoá (ENG-001). Chủ phòng không tự đổi trạng thái
+ * (BR-ROOM-012) nên trường đó bị bóc khỏi DTO trước khi ghi.
+ */
+export async function createRoom(
+  prisma: PrismaService,
+  fakeListingService: FakeListingService,
+  ownerId: string,
+  dto: CreateRoomDto,
+) {
+  const { lat, lng } = dto;
+
+  const room = await prisma.room.create({
+    data: {
+      ownerId,
+      title: dto.title,
+      type: dto.type,
+      price: dto.price,
+      electricityCost: dto.electricityCost,
+      waterCost: dto.waterCost,
+      deposit: dto.deposit,
+      minStay: dto.minStay ?? '',
+      description: dto.description,
+      address: dto.address,
+      rule: dto.rule,
+      lat,
+      lng,
+      area: dto.area,
+      floor: dto.floor,
+      images: dto.imageUrls
+        ? {
+            create: dto.imageUrls.map((url, index) => ({
+              url,
+              hash: dto.imageHashes?.[index] || null,
+              isPrimary: url === dto.primaryImageUrl || index === 0,
+            })),
+          }
+        : undefined,
+      amenities: dto.amenityIds
+        ? {
+            create: dto.amenityIds.map((amenityId) => ({ amenityId })),
+          }
+        : undefined,
+    },
+    include: {
+      images: true,
+      amenities: { include: { amenity: true } },
+      owner: {
+        select: {
+          id: true,
+          fullName: true,
+          phone: true,
+          avatarUrl: true,
+        },
+      },
+    },
+  });
+
+  // Tự động phân tích tin đăng ảo ngay sau khi tạo
+  await analyzeRoomQuietly(prisma, fakeListingService, room.id, 'create');
+
+  // Lấy lại phòng đã được cập nhật trạng thái
+  const updatedRoom = await prisma.room.findUnique({
+    where: { id: room.id },
+    include: {
+      images: true,
+      amenities: { include: { amenity: true } },
+      owner: {
+        select: {
+          id: true,
+          fullName: true,
+          phone: true,
+          avatarUrl: true,
+        },
+      },
+    },
+  });
+
+  return updatedRoom || room;
+}
+
+export async function updateRoom(
+  prisma: PrismaService,
+  fakeListingService: FakeListingService,
+  id: string,
+  ownerId: string,
+  dto: UpdateRoomDto,
+) {
+  // Chủ phòng không tự đặt trạng thái qua API sửa tin (BR-ROOM-004).
+  // Đổi trạng thái đi qua `changeOwnerRoomStatus` để kiểm bảng chuyển (BR-ROOM-005).
+  const { amenityIds, imageUrls, status: _status, ...rest } = dto;
+  void _status;
+  const { lat, lng } = rest;
+
+  const room = await prisma.room.findUnique({ where: { id } });
+  if (!room) throw new NotFoundException('Room not found');
+  if (room.ownerId !== ownerId) throw new ForbiddenException('Not your room');
+
+  const updatedRoom = await prisma.room.update({
+    where: { id },
+    data: {
+      ...rest,
+      lat,
+      lng,
+      amenities: amenityIds
+        ? {
+            deleteMany: {},
+            create: amenityIds.map((amenityId) => ({
+              amenityId,
+            })),
+          }
+        : undefined,
+      images: imageUrls
+        ? {
+            deleteMany: {},
+            create: imageUrls.map((url, index) => ({
+              url,
+              hash: dto.imageHashes?.[index] || null,
+              isPrimary: index === 0,
+            })),
+          }
+        : undefined,
+    },
+    include: {
+      images: true,
+      amenities: { include: { amenity: true } },
+    },
+  });
+
+  // Tự động phân tích lại tin đăng ảo sau khi chỉnh sửa
+  await analyzeRoomQuietly(prisma, fakeListingService, id, 'update');
+
+  // Lấy lại phòng đã được cập nhật trạng thái
+  const finalRoom = await prisma.room.findUnique({
+    where: { id },
+    include: {
+      images: true,
+      amenities: { include: { amenity: true } },
+    },
+  });
+
+  return finalRoom || updatedRoom;
+}
+
+/**
+ * "Xoá" tin là **xoá mềm** (API-007, `BR-ROOM-008`, `LC-011`): đặt `deletedAt`
+ * và ẩn khỏi tìm kiếm, giữ nguyên đánh giá/hội thoại/báo cáo để còn chứng từ
+ * khi khách khiếu nại. Xoá cứng chỉ nên làm sau thời hạn lưu trữ (`LC-010`).
+ */
+export async function removeRoom(
+  prisma: PrismaService,
+  id: string,
+  ownerId: string,
+  user: { role?: string | null; capabilities?: string[] | null },
+) {
+  const room = await prisma.room.findUnique({ where: { id } });
+  if (!room) throw new NotFoundException('Room not found');
+  if (room.deletedAt) {
+    throw new NotFoundException('Room not found');
+  }
+
+  // REQ: `ADR-011` (xoá tin của người khác cần năng lực `room.delete_any`)
+  const canDeleteAny =
+    can(user, CAPABILITIES.ROOM_DELETE_ANY) ||
+    can(user, CAPABILITIES.ROOM_MODERATE);
+  if (!canDeleteAny && room.ownerId !== ownerId) {
+    throw new ForbiddenException('Not your room');
+  }
+
+  await prisma.room.update({
+    where: { id },
+    data: { deletedAt: new Date(), status: RoomStatus.HIDDEN },
+  });
+  return { message: 'Room deleted successfully' };
+}
+
+/**
+ * Chủ phòng đổi trạng thái tin của mình theo bảng chuyển đã chốt.
+ *
+ * REQ: BR-ROOM-005 (AVAILABLE ↔ HIDDEN, AVAILABLE → RENTED; RENTED → AVAILABLE
+ * và mọi chuyển sang PENDING đều bị từ chối)
+ */
+export async function changeOwnerRoomStatus(
+  prisma: PrismaService,
+  id: string,
+  ownerId: string,
+  nextStatus: RoomStatus,
+) {
+  const room = await prisma.room.findUnique({ where: { id } });
+  if (!room) throw new NotFoundException('Room not found');
+  if (room.ownerId !== ownerId) throw new ForbiddenException('Not your room');
+
+  if (room.status === nextStatus) return room;
+
+  if (!canOwnerChangeStatus(room.status, nextStatus)) {
+    throw new BadRequestException(
+      `Không thể chuyển tin từ "${ROOM_STATUS_LABELS[room.status]}" sang "${ROOM_STATUS_LABELS[nextStatus]}". Việc này cần quản trị viên duyệt.`,
+    );
+  }
+
+  return prisma.room.update({
+    where: { id },
+    data: { status: nextStatus },
+    include: {
+      images: true,
+      amenities: { include: { amenity: true } },
+    },
+  });
+}

@@ -1,5 +1,11 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
+import {
+  FRAUD_THRESHOLDS,
+  REVIEW_WEIGHTS,
+  clampScore,
+  scoreToAction,
+} from './fraud.config';
 
 // Định nghĩa Interface đại diện cho kết quả phân tích mức độ nghi ngờ của một đánh giá (review)
 export interface FakeReviewResult {
@@ -67,10 +73,10 @@ export class FakeReviewService {
     const ageDays =
       (referenceTime - new Date(reviewer.createdAt).getTime()) / 86400000; // Chia cho 86,400,000 ms để đổi sang đơn vị ngày
     if (ageDays < 1) {
-      details.accountAge = 30; // Tài khoản tạo chưa đầy 24 giờ: phạt tối đa 30 điểm
+      details.accountAge = REVIEW_WEIGHTS.accountUnderDay; // Tài khoản tạo chưa đầy 24 giờ: phạt tối đa
       reasons.push('Tài khoản tạo trong 24 giờ'); // Ghi nhận lý do
     } else if (ageDays < 7) {
-      details.accountAge = 15; // Tài khoản tạo chưa đầy 7 ngày: phạt 15 điểm
+      details.accountAge = REVIEW_WEIGHTS.accountUnderWeek; // Tài khoản tạo chưa đầy 7 ngày
       reasons.push('Tài khoản tạo trong 7 ngày'); // Ghi nhận lý do
     } else {
       details.accountAge = 0; // Tài khoản trên 7 ngày: không phạt điểm
@@ -82,10 +88,10 @@ export class FakeReviewService {
     const hoursSinceReg =
       (referenceTime - new Date(reviewer.createdAt).getTime()) / 3600000; // Chia cho 3,600,000 ms để đổi sang đơn vị giờ
     if (hoursSinceReg < 1) {
-      details.reviewTooSoon = 25; // Viết đánh giá trong vòng 1 giờ đầu tiên: phạt nặng 25 điểm (nghi vấn spammer/bot)
+      details.reviewTooSoon = REVIEW_WEIGHTS.reviewWithinHour; // Viết đánh giá trong vòng 1 giờ đầu tiên
       reasons.push('Review ngay sau khi tạo tài khoản (< 1 giờ)'); // Ghi nhận lý do
     } else if (hoursSinceReg < 6) {
-      details.reviewTooSoon = 10; // Viết đánh giá trong vòng 6 giờ đầu tiên: phạt 10 điểm
+      details.reviewTooSoon = REVIEW_WEIGHTS.reviewWithinSixHours; // Viết đánh giá trong vòng 6 giờ đầu tiên
       reasons.push('Review trong vòng 6 giờ đầu sau đăng ký'); // Ghi nhận lý do
     } else {
       details.reviewTooSoon = 0; // Sau 6 giờ: không phạt điểm
@@ -99,10 +105,10 @@ export class FakeReviewService {
       return diff >= 0 && diff < 86400000; // Trả về true nếu nằm trong khoảng từ 0 đến 24 giờ (86,400,000 ms)
     }).length; // Đếm tổng số đánh giá thỏa mãn điều kiện trên
     if (last24h >= 5) {
-      details.reviewSpeed = 20; // Có từ 5 đánh giá trở lên trong 24 giờ: phạt tối đa 20 điểm (hành vi spam rõ rệt)
+      details.reviewSpeed = REVIEW_WEIGHTS.speedHeavy; // Từ 5 đánh giá trở lên trong 24 giờ
       reasons.push(`${last24h} review trong 24 giờ (bất thường)`); // Ghi nhận lý do kèm số lượng
     } else if (last24h >= 3) {
-      details.reviewSpeed = 10; // Có từ 3 đến 4 đánh giá trong 24 giờ: phạt 10 điểm
+      details.reviewSpeed = REVIEW_WEIGHTS.speedLight; // Từ 3 đến 4 đánh giá trong 24 giờ
       reasons.push(`${last24h} review trong 24 giờ`); // Ghi nhận lý do kèm số lượng
     } else {
       details.reviewSpeed = 0; // Dưới 3 đánh giá trong ngày: bình thường, không phạt điểm
@@ -116,7 +122,7 @@ export class FakeReviewService {
       const allFive =
         reviewHistory.every((r) => r.rating === 5) && rating === 5;
       if (allFive) {
-        details.allFiveStar = 15; // Đúng là toàn bộ đánh giá đạt 5 sao: phạt 15 điểm (nghi vấn seeding ảo hàng loạt)
+        details.allFiveStar = REVIEW_WEIGHTS.allFiveStar; // Toàn bộ đánh giá đạt 5 sao
         reasons.push('Tất cả review đều 5 sao (bất thường)'); // Ghi nhận lý do
       } else {
         details.allFiveStar = 0; // Có sự đan xen điểm số khác: không phạt điểm
@@ -127,10 +133,10 @@ export class FakeReviewService {
     // ── Rule 5: Nội dung đánh giá quá ngắn hoặc để trống (0–15 điểm) ─────────────────
     // REQ: BR-FRAUD-006 (ENG-014)
     if (!comment || comment.trim().length === 0) {
-      details.shortComment = 15; // Đánh giá hoàn toàn trống hoặc chỉ chứa khoảng trắng: phạt tối đa 15 điểm
+      details.shortComment = REVIEW_WEIGHTS.emptyComment; // Đánh giá trống hoặc chỉ có khoảng trắng
       reasons.push('Không có nội dung nhận xét'); // Ghi nhận lý do
     } else if (comment.trim().length < 15) {
-      details.shortComment = 10; // Đánh giá có nội dung nhưng quá ngắn (dưới 15 ký tự): phạt 10 điểm
+      details.shortComment = REVIEW_WEIGHTS.shortComment; // Nội dung dưới 15 ký tự
       reasons.push('Nhận xét quá ngắn (dưới 15 ký tự)'); // Ghi nhận lý do
     } else {
       details.shortComment = 0; // Nội dung đủ dài: không phạt điểm
@@ -152,7 +158,7 @@ export class FakeReviewService {
       rating === 5 &&
       spamKeywords.some((k) => comment?.toLowerCase().includes(k)); // Chuyển chữ thường để so khớp chính xác
     if (hasSpam) {
-      details.spamKeyword = 15; // Phát hiện chứa từ khóa ảo ở đánh giá 5 sao: phạt 15 điểm
+      details.spamKeyword = REVIEW_WEIGHTS.spamKeyword; // Nội dung chứa từ khoá seeding ở đánh giá 5 sao
       reasons.push('Nội dung chứa từ khóa đánh giá ảo'); // Ghi nhận lý do
     } else {
       details.spamKeyword = 0; // Không chứa từ khóa spam: không phạt điểm
@@ -162,7 +168,7 @@ export class FakeReviewService {
     // ── Rule 7: Chủ phòng trọ tự đánh giá phòng của mình (0–50 điểm) ─────────────────────
     // So sánh ID người sở hữu phòng trọ với ID của tài khoản đang viết đánh giá
     if (room.ownerId === reviewerId) {
-      details.selfReview = 50; // Trùng khớp hoàn toàn (chủ trọ tự nâng bi phòng mình): phạt cực nặng 50 điểm
+      details.selfReview = REVIEW_WEIGHTS.selfReview; // Chủ trọ tự đánh giá phòng mình
       reasons.push('Chủ trọ tự đánh giá phòng của mình'); // Ghi nhận lý do
     } else {
       details.selfReview = 0; // Người dùng khác đánh giá: không phạt điểm
@@ -180,12 +186,12 @@ export class FakeReviewService {
       );
 
       if (uniqueReviewers.size >= 3) {
-        details.ipSharing = 35; // Có từ 3 tài khoản khác trở lên dùng chung IP đánh giá: phạt tối đa 35 điểm (seeding hàng loạt)
+        details.ipSharing = REVIEW_WEIGHTS.ipSharingHeavy; // Từ 3 tài khoản khác trở lên dùng chung IP
         reasons.push(
           `Phát hiện ${uniqueReviewers.size} tài khoản khác đánh giá từ cùng địa chỉ IP trong 24 giờ`, // Ghi nhận lý do kèm số lượng tài khoản trùng IP
         );
       } else if (uniqueReviewers.size >= 2) {
-        details.ipSharing = 15; // Có đúng 2 tài khoản khác dùng chung IP đánh giá: phạt 15 điểm
+        details.ipSharing = REVIEW_WEIGHTS.ipSharingLight; // Đúng 2 tài khoản khác dùng chung IP
         reasons.push(
           `Phát hiện ${uniqueReviewers.size} tài khoản khác đánh giá từ cùng địa chỉ IP trong 24 giờ`, // Ghi nhận lý do
         );
@@ -195,18 +201,14 @@ export class FakeReviewService {
       score += details.ipSharing; // Cộng dồn điểm phạt của Rule 8 vào tổng điểm
     }
 
-    // Giới hạn điểm phạt tối đa là 100 điểm, ngay cả khi tổng điểm cộng dồn vượt quá 100
-    score = Math.min(100, score);
+    // Chặn trần và quy ra hành động qua cấu hình dùng chung (ENG-017)
+    score = clampScore(score);
 
     // Trả về đối tượng kết quả phân tích đầy đủ
     return {
       score, // Tổng điểm phạt (0 đến 100)
-      isSuspicious: score >= 60, // Đánh dấu là đáng ngờ nếu điểm phạt đạt từ 60 trở lên
-      // Xác định hành động dựa trên điểm phạt:
-      // - Điểm >= 80: Từ chối/Ẩn ngay (reject)
-      // - Điểm từ 60 đến dưới 80: Gắn cờ chờ kiểm tra (flag)
-      // - Điểm dưới 60: Duyệt bình thường (approve)
-      action: score >= 80 ? 'reject' : score >= 60 ? 'flag' : 'approve',
+      isSuspicious: score >= FRAUD_THRESHOLDS.flag,
+      action: scoreToAction(score),
       reasons, // Danh sách các nguyên nhân chi tiết dẫn đến điểm phạt này
       details, // Chi tiết điểm phạt của từng quy tắc
     };

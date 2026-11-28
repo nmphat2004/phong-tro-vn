@@ -1,5 +1,9 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
+import {
+  moneyListToStatNumbers,
+  moneyToStatNumber,
+} from '../common/money-stat';
 
 // Trọng số cho từng nhóm feature trong cosine similarity
 const WEIGHT_PRICE = 3;
@@ -95,7 +99,7 @@ export class RecommendationService {
 
   // Xây dựng vector đặc trưng của người dùng
   private buildUserProfile(rooms: any[]): UserProfile {
-    const prices = rooms.map((r) => Number(r.price)).filter(Boolean); // trả về 1 mảng chứa giá của các phòng và loại bỏ các giá trị ko hợp lệ
+    const prices = moneyListToStatNumbers(rooms.map((r) => r.price)); // giá đã lọc 0/không hợp lệ
     const areas = rooms.map((r) => r.area).filter(Boolean);
 
     // Tần suất amenity trong phòng đã thích
@@ -136,7 +140,7 @@ export class RecommendationService {
 
     // Vector B — room features
     const vectorB = [
-      Number(room.price) / priceNorm,
+      moneyToStatNumber(room.price) / priceNorm,
       (room.area || 20) / areaNorm,
       ...profile.amenitySet.map((a) => (roomAmenities.includes(a) ? 1 : 0)),
     ];
@@ -168,7 +172,7 @@ export class RecommendationService {
   // Giải thích lý do gợi ý
   private buildReason(room: any, profile: UserProfile): string {
     const reasons: string[] = [];
-    const price = Number(room.price);
+    const price = moneyToStatNumber(room.price);
     const roomAmenities = room.amenities?.map((a: any) => a.amenity.name) || [];
 
     // Giá phù hợp (trong khoảng ±20%)

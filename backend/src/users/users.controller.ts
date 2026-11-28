@@ -13,6 +13,7 @@ import {
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { UserService } from './users.service';
 import { JwtGuard } from 'src/auth/guards/jwt.guard';
+import { CAPABILITIES, can } from 'src/auth/capabilities';
 
 @ApiTags('Users')
 @Controller('users')
@@ -48,7 +49,8 @@ export class UserController {
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Xóa tài khoản (xóa mềm)' })
   async deleteAccount(@Req() req: any) {
-    if (req.user.role === 'ADMIN') {
+    // REQ: `ADR-011` — tài khoản có năng lực kiểm duyệt không tự xoá (mất người duyệt)
+    if (can(req.user, CAPABILITIES.ROOM_MODERATE)) {
       throw new ForbiddenException('Admin không thể tự xóa tài khoản');
     }
     return this.userService.delete(req.user.id);

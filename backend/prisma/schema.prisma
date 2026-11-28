@@ -21,6 +21,41 @@ enum RoomStatus {
   PENDING
 }
 
+/// API-002: loại hình phòng, thay cột `Room.type` tự do.
+enum RoomType {
+  room
+  house
+  shared
+  apartment
+  mini
+  service
+}
+
+/// API-002: trạng thái báo cáo, thay cột `Report.status` tự do.
+enum ReportStatus {
+  pending
+  resolved
+  dismissed
+}
+
+/// API-002: loại thông báo, thay cột `Notification.type` tự do.
+enum NotificationType {
+  NEW_MESSAGE
+  SAVED_ROOM
+  NEW_REVIEW
+  REVIEW_FLAGGED_FRAUD
+  ROOM_HIDDEN_FRAUD
+  ROOM_PENDING_FRAUD
+  ROOM_APPROVED_FRAUD
+}
+
+/// API-002: sắc thái đánh giá do AI chấm, thay cột `Review.sentiment` tự do.
+enum Sentiment {
+  positive
+  negative
+  neutral
+}
+
 model User {
   id           String   @id @default(uuid())
   fullName     String
@@ -28,6 +63,9 @@ model User {
   passwordHash String?
   googleId     String?  @unique
   role         Role     @default(RENTER)
+  /// ENG-009 (`ADR-011`): năng lực cấp thêm ngoài bộ mặc định của `role`.
+  /// Rỗng thì suy từ `role` (xem `backend/src/auth/capabilities.ts`).
+  capabilities String[] @default([])
   phone        String?
   avatarUrl    String?
   isVerified   Boolean  @default(false)
@@ -53,7 +91,7 @@ model Room {
   id          String     @id @default(uuid())
   ownerId     String
   title       String
-  type       String
+  type        RoomType
   description String?
   price       Decimal
   electricityCost       Decimal
@@ -70,6 +108,11 @@ model Room {
   avgRating   Float      @default(0)
   reviewCount Int        @default(0)
   viewCount   Int        @default(0)
+  /// API-007: xoá mềm. `null` = còn hiệu lực; có giá trị = đã xoá (giữ chứng từ).
+  deletedAt   DateTime?
+  /// ENG-016: thời điểm chấm gian lận thành công gần nhất. NULL = chưa chấm
+  /// được lần nào, nên biết tin nào cần chấm lại.
+  fraudAnalyzedAt DateTime?
   createdAt   DateTime   @default(now())
   updatedAt   DateTime   @updatedAt
 
@@ -128,7 +171,7 @@ model Review {
   locationRating Int      @default(0)
   landlordRating Int      @default(0)
   comment        String?
-  sentiment      String?
+  sentiment      Sentiment?
   isVerified     Boolean  @default(false)
   rentalVerified Boolean  @default(false)
   ipAddress      String?
@@ -176,12 +219,14 @@ model Report {
   roomId     String
   reporterId String
   reason     String
-  status     String   @default("pending")
+  status     ReportStatus @default(pending)
   createdAt  DateTime @default(now())
 
   room     Room @relation(fields: [roomId], references: [id], onDelete: Cascade)
   reporter User @relation(fields: [reporterId], references: [id])
 
+  // API-005: một người chỉ báo một phòng một lần (BR-ROOM-009)
+  @@unique([roomId, reporterId])
   @@map("reports")
 }
 
@@ -212,7 +257,7 @@ model ConversationRead {
 model Notification {
   id        String   @id @default(uuid())
   userId    String
-  type      String
+  type      NotificationType
   title     String
   content   String
   link      String?
@@ -241,11 +286,14 @@ model NotificationPreference {
 model PasswordResetCode {
   id        String   @id @default(uuid())
   email     String
-  code      String
+  /// API-009: lưu **băm** của mã OTP, không lưu mã thô.
+  codeHash  String
+  /// API-009: số lần nhập sai; quá 5 thì vô hiệu mã.
+  attempts  Int      @default(0)
   expiresAt DateTime
   used      Boolean  @default(false)
   createdAt DateTime @default(now())
 
-  @@index([email, code])
+  @@index([email])
   @@map("password_reset_codes")
 }

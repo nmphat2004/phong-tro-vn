@@ -2,6 +2,13 @@ import { Injectable } from '@nestjs/common';
 import { Room, RoomStatus } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { NotificationsService } from '../notifications/notifications.service';
+import {
+  FRAUD_THRESHOLDS,
+  LISTING_WEIGHTS,
+  clampScore,
+  scoreToAction,
+} from './fraud.config';
+import { moneyToStatNumber } from '../common/money-stat';
 
 // Interface định nghĩa cấu trúc dữ liệu kết quả phân tích tin đăng ảo
 export interface FakeListingResult {
@@ -50,10 +57,10 @@ export class FakeListingService {
         new Date(room.owner.createdAt).getTime()) /
       86400000;
     if (accountAgeDays < 1) {
-      details.newAccount = 25; // Nếu tài khoản mới tạo dưới 24 giờ: phạt tối đa 25 điểm
+      details.newAccount = LISTING_WEIGHTS.newAccountUnderDay;
       reasons.push('Tài khoản chủ trọ tạo trong vòng 24 giờ');
     } else if (accountAgeDays < 7) {
-      details.newAccount = 15; // Nếu tài khoản mới tạo dưới 7 ngày: phạt 15 điểm
+      details.newAccount = LISTING_WEIGHTS.newAccountUnderWeek;
       reasons.push('Tài khoản chủ trọ tạo trong vòng 7 ngày');
     } else {
       details.newAccount = 0; // Tài khoản tạo trên 7 ngày: không phạt điểm
@@ -70,23 +77,23 @@ export class FakeListingService {
     // ── Rule 3: Thiếu thông tin hoặc hình ảnh xác thực quan trọng (0–35 điểm; docs/business-rules.md mục 5) ──
     let missingScore = 0; // Biến tạm tính tổng điểm phạt thiếu thông tin
     if (!room.description || room.description.length < 50) {
-      missingScore += 10; // Phạt 10 điểm nếu thiếu mô tả hoặc mô tả quá sơ sài
+      missingScore += LISTING_WEIGHTS.shortDescription;
       reasons.push('Mô tả quá ngắn hoặc không có');
     }
     // Kiểm tra số lượng ảnh đăng tải của phòng trọ
     if (room.images.length === 0) {
-      missingScore += 15; // Không đăng ảnh nào: phạt nặng 15 điểm
+      missingScore += LISTING_WEIGHTS.noImages;
       reasons.push('Không có ảnh đính kèm');
     } else if (room.images.length === 1) {
-      missingScore += 15; // Chỉ đăng đúng 1 ảnh: phạt 15 điểm (dễ là tin đăng ảo lấy bừa 1 ảnh trên mạng)
+      missingScore += LISTING_WEIGHTS.oneImage;
       reasons.push('Chỉ có 1 ảnh đính kèm (nghi ngờ tin đăng ảo)');
     } else if (room.images.length === 2) {
-      missingScore += 8; // Chỉ đăng đúng 2 ảnh: phạt 8 điểm (quá ít thông tin trực quan cho khách thuê)
+      missingScore += LISTING_WEIGHTS.twoImages;
       reasons.push('Chỉ có 2 ảnh đính kèm (ít thông tin xác thực)');
     }
     // Kiểm tra xem tin đăng có tọa độ địa điểm (lat/lng) trên bản đồ hay không
     if (!room.lat || !room.lng) {
-      missingScore += 5; // Không định vị trên bản đồ: phạt 5 điểm
+      missingScore += LISTING_WEIGHTS.missingCoords;
       reasons.push('Không có tọa độ địa chỉ');
     }
     details.missingInfo = missingScore; // Lưu tổng điểm phạt thiếu thông tin của Rule 3
@@ -106,7 +113,7 @@ export class FakeListingService {
       room.title.toLowerCase().includes(k),
     );
     if (hasSpam) {
-      details.spamTitle = 15; // Nếu chứa từ khóa clickbait: phạt 15 điểm
+      details.spamTitle = LISTING_WEIGHTS.spamTitle;
       reasons.push('Tiêu đề chứa từ khóa clickbait');
     } else {
       details.spamTitle = 0; // Tiêu đề bình thường: không phạt
@@ -125,10 +132,10 @@ export class FakeListingService {
       },
     });
     if (ownerRoomCount > 10) {
-      details.bulkPosting = 15; // Đăng trên 10 tin trong 1 tuần: phạt tối đa 15 điểm (biểu hiện của spam)
+      details.bulkPosting = LISTING_WEIGHTS.bulkPostingHeavy;
       reasons.push(`Đăng ${ownerRoomCount} phòng trong 7 ngày (bất thường)`);
     } else if (ownerRoomCount > 5) {
-      details.bulkPosting = 8; // Đăng trên 5 tin trong 1 tuần: phạt 8 điểm
+      details.bulkPosting = LISTING_WEIGHTS.bulkPostingLight;
       reasons.push(`Đăng ${ownerRoomCount} phòng trong 7 ngày`);
     } else {
       details.bulkPosting = 0; // Đăng dưới hoặc bằng 5 tin: không phạt điểm
@@ -182,17 +189,17 @@ export class FakeListingService {
         );
 
         if (hasDifferentOwnerDuplicate) {
-          duplicateScore = 60; // Phạt nặng 60 điểm nếu trùng ảnh từ phòng của chủ trọ khác (đảm bảo bị gắn cờ nghi ngờ)
+          duplicateScore = LISTING_WEIGHTS.duplicateOtherOwner;
           reasons.push(
             `Phát hiện trùng lặp ${duplicateCount} ảnh từ phòng của chủ trọ khác (nghi ngờ giả mạo tin đăng)`,
           );
         } else if (duplicateCount >= 3) {
-          duplicateScore = 20; // Trùng từ 3 ảnh trở lên của chính mình: phạt tối đa 20 điểm
+          duplicateScore = LISTING_WEIGHTS.duplicateSelfMany;
           reasons.push(
             `${duplicateCount} ảnh trùng lặp với ${uniqueRooms.size} tin đăng khác của bạn`,
           );
         } else {
-          duplicateScore = 15; // Trùng ít hơn 3 ảnh của chính mình: phạt 15 điểm
+          duplicateScore = LISTING_WEIGHTS.duplicateSelfFew;
           reasons.push(
             `${duplicateCount} ảnh trùng lặp với ${uniqueRooms.size} tin đăng khác của bạn`,
           );
@@ -202,12 +209,17 @@ export class FakeListingService {
     details.duplicateImages = duplicateScore; // Lưu điểm phạt trùng ảnh của Rule 6
     score += duplicateScore; // Cộng điểm phạt của Rule 6 vào tổng điểm
 
-    // Đảm bảo tổng điểm phạt tối đa không bao giờ vượt quá 100 điểm
-    score = Math.min(100, score);
+    // Chặn trần điểm qua cấu hình dùng chung (ENG-017)
+    score = clampScore(score);
 
-    // Xác định trạng thái phòng trọ mong muốn dựa trên điểm phạt:
+    // Xác định trạng thái phòng trọ mong muốn dựa trên điểm phạt
+    const action = scoreToAction(score);
     let expectedStatus: RoomStatus =
-      score >= 80 ? 'HIDDEN' : score >= 60 ? 'PENDING' : 'AVAILABLE';
+      action === 'reject'
+        ? 'HIDDEN'
+        : action === 'flag'
+          ? 'PENDING'
+          : 'AVAILABLE';
 
     // Nếu phòng đang ở trạng thái RENTED, và dự kiến là AVAILABLE, giữ nguyên RENTED
     if (room.status === 'RENTED' && expectedStatus === 'AVAILABLE') {
@@ -272,9 +284,8 @@ export class FakeListingService {
     // Trả về kết quả phân tích đầy đủ cho phía gọi API sử dụng
     return {
       score,
-      isSuspicious: score >= 60, // Đánh dấu là đáng ngờ nếu điểm số đạt từ 60 trở lên
-      // Phân loại hành động: từ chối (reject) nếu điểm >= 80, gắn cờ kiểm tra (flag) nếu >= 60, duyệt luôn (approve) nếu dưới 60
-      action: score >= 80 ? 'reject' : score >= 60 ? 'flag' : 'approve',
+      isSuspicious: score >= FRAUD_THRESHOLDS.flag,
+      action: scoreToAction(score),
       reasons,
       details,
       duplicateRooms,
@@ -310,24 +321,25 @@ export class FakeListingService {
     // Nếu không tìm được tối thiểu 3 phòng tương tự (cùng loại, cùng quận) để đối chiếu thì không đủ cơ sở dữ liệu -> bỏ qua
     if (similar.length < 3) return { score: 0, reason: '' };
 
-    // Chuyển đổi giá của danh sách phòng tương tự sang kiểu số và tính giá trung bình
-    const prices = similar.map((r) => Number(r.price));
+    // Chuyển giá sang số để tính trung bình khu vực (chỉ để so sánh, không ghi
+    // CSDL — BR-PRICE-007)
+    const prices = similar.map((r) => moneyToStatNumber(r.price));
     const avgPrice = prices.reduce((a, b) => a + b, 0) / prices.length;
-    const roomPrice = Number(room.price);
+    const roomPrice = moneyToStatNumber(room.price);
     // Tính tỷ lệ chênh lệch giá giữa phòng hiện tại với trung bình khu vực (cùng loại phòng)
     const diff = (roomPrice - avgPrice) / avgPrice;
 
     // Nếu giá phòng hiện tại quá rẻ (thấp hơn giá trung bình khu vực trên 50%)
     if (diff < -0.5) {
       return {
-        score: 25, // Phạt tối đa 25 điểm (nghi vấn chiêu trò đăng giá cực rẻ để câu tương tác)
+        score: LISTING_WEIGHTS.priceAnomalyTooCheap,
         reason: `Giá thấp hơn thị trường ${Math.round(Math.abs(diff) * 100)}% (quá bất thường)`,
       };
     }
     // Nếu giá phòng hiện tại quá đắt (cao hơn giá trung bình khu vực trên 100% - tức đắt gấp đôi trở lên)
     if (diff > 1.0) {
       return {
-        score: 10, // Phạt 10 điểm (nghi vấn tin ảo, tuy nhiên ít nghiêm trọng hơn tin siêu rẻ)
+        score: LISTING_WEIGHTS.priceAnomalyTooExpensive,
         reason: `Giá cao hơn thị trường ${Math.round(diff * 100)}%`,
       };
     }

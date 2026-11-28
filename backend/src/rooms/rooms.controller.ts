@@ -2,7 +2,6 @@ import {
   Body,
   Controller,
   Delete,
-  ForbiddenException,
   Get,
   Param,
   Post,
@@ -13,7 +12,12 @@ import {
 } from '@nestjs/common';
 import { RoomsService } from './rooms.service';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
-import { CreateRoomDto, SearchRoomDto, UpdateRoomDto } from './dto/room.dto';
+import {
+  ChangeRoomStatusDto,
+  CreateRoomDto,
+  SearchRoomDto,
+  UpdateRoomDto,
+} from './dto/room.dto';
 import { JwtGuard } from 'src/auth/guards/jwt.guard';
 import { LandlordGuard } from 'src/auth/guards/landlord.guard';
 
@@ -69,7 +73,22 @@ export class RoomsController {
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Delete room' })
   remove(@Param('id') id: string, @Req() req: any) {
-    return this.roomsService.remove(id, req.user.id, req.user.role);
+    return this.roomsService.remove(id, req.user.id, req.user);
+  }
+
+  // REQ: BR-ROOM-005 (chủ phòng tự ẩn/hiện hoặc đánh dấu đã cho thuê)
+  @Put(':id/status')
+  @UseGuards(JwtGuard, LandlordGuard)
+  @ApiBearerAuth()
+  @ApiOperation({
+    summary: 'Owner changes own room status (limited transitions)',
+  })
+  changeStatus(
+    @Param('id') id: string,
+    @Req() req: any,
+    @Body() body: ChangeRoomStatusDto,
+  ) {
+    return this.roomsService.changeStatus(id, req.user.id, body.status);
   }
 
   @Post(':id/report')
@@ -81,9 +100,6 @@ export class RoomsController {
     @Req() req: any,
     @Body() body: { reason: string },
   ) {
-    if (req.user.role === 'ADMIN') {
-      throw new ForbiddenException('Admin không thể báo cáo phòng');
-    }
-    return this.roomsService.reportRoom(id, req.user.id, body.reason);
+    return this.roomsService.reportRoom(id, req.user.id, req.user, body.reason);
   }
 }
