@@ -4,6 +4,15 @@ Mới nhất ở trên. Mẫu mục ở [update-rules.md](../../update-rules.md)
 
 <!-- Thêm mục mới ngay dưới dòng này. -->
 
+### Đọc ngưỡng gian lận từ biến môi trường (DeepSeek Harness)
+
+- Việc: `ENG-017`. Thêm `fraudThresholds()` đọc `FRAUD_REJECT_SCORE` (mặc định 80) và `FRAUD_FLAG_SCORE` (mặc định 60) từ biến môi trường, đọc lại mỗi lần gọi nên đổi biến có hiệu lực ngay không cần deploy. Giá trị sai hoặc ngoài dải thì **dùng mặc định, không ném** (cấu hình hỏng không được làm sập việc chấm); `flag` bị kẹp ≤ `reject` để không có vùng chồng lấn. `scoreToAction`/`clampScore` dùng hàm này thay hằng số.
+- Mã: `ENG-017`; `BR-FRAUD-001`, `BR-FRAUD-009`
+- File: `backend/src/fraud/fraud.config.ts`, `backend/src/fraud/fraud.config.spec.ts`
+- Kiểm: `npx jest src/fraud` 28/28 đạt (thêm 4 ca ngưỡng env: mặc định, đổi được, giá trị hỏng về mặc định, `flag ≤ reject`); `npm test` 25 suite / **182 test** đạt; `npx eslint src --max-warnings=0` exit 0
+- Commit: chưa commit
+- Còn lại: trọng số từng luật vẫn là hằng số trong code — chỉ ngưỡng quyết định (flag/reject) chỉnh được từ env; đổi trọng số phải deploy lại.
+
 ### Lưu kết quả chấm gian lận, admin không chấm lại (DeepSeek Harness)
 
 - Việc: `ENG-016`. Trước đây mỗi lần admin mở danh sách tin/đánh giá, hệ thống chấm lại **toàn bộ** — trang 10 dòng = 60+ truy vấn cho một lần F5. Nay có bảng `fraud_scores` (`roomId` **hoặc** `reviewId`, `score`, `action`, `details` JSONB, `reasons`, `createdAt`) và service `FraudScoreService`: chấm xong thì lưu; `latestForRooms`/`latestForReviews` đọc bản mới nhất của cả trang bằng **một** truy vấn `distinct`. Nút "chấm lại" của admin cũng ghi vào bảng. `rooms.write.ts` lưu điểm ngay sau khi tạo/sửa tin.

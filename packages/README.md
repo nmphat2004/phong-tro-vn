@@ -10,7 +10,7 @@ Luật của khu vực ở [AGENTS.md](AGENTS.md). Quyết định nền ở [AD
 
 | Gói | Nội dung | Trạng thái |
 |---|---|---|
-| `shared-types` (`@phongtro/shared-types`) | `Role`, `RoomStatus` + mảng giá trị, `ROLE_LABELS`, `ROOM_STATUS_LABELS`, `isRole`, `isRoomStatus`; `MoneyString`, `RoomMoney`, `MONEY_DECIMAL_PATTERN`, `isMoneyString`, `moneyToStatNumber` | có, build + test đạt (16 test) |
+| `shared-types` (`@phongtro/shared-types`) | `Role`, `RoomStatus` + mảng giá trị, `ROLE_LABELS`, `ROOM_STATUS_LABELS`, `isRole`, `isRoomStatus`; `ReportStatus`/`NotificationType` + nhãn (`API-002`); `MoneyString`, `RoomMoney`, `MONEY_DECIMAL_PATTERN`, `isMoneyString`, `moneyToStatNumber` | có, build + test đạt (26 test) |
 | `money` (`@phongtro/money`) | `toDong`/`fromDong`/`sumMoney`/`subtractMoney`/`multiplyMoney`/`compareMoney`/`firstMonthTotal` — tính trên **bigint đồng**, làm tròn nửa lên (`BR-MONEY-006`), không dùng `number` | có, build + test đạt (22 test) |
 
 Vẫn **chưa** tách: kiểu phản hồi `Room`/`Review`/`Conversation` (còn chép tay ở `frontend/src/types/index.ts`), hằng số nghiệp vụ.

@@ -3,6 +3,7 @@ import {
   LISTING_WEIGHTS,
   REVIEW_WEIGHTS,
   clampScore,
+  fraudThresholds,
   scoreToAction,
 } from './fraud.config';
 
@@ -63,5 +64,50 @@ describe('fraud.config (ENG-017)', () => {
         Object.values(weights).every((value) => value <= FRAUD_THRESHOLDS.max),
       ).toBe(true);
     }
+  });
+
+  // ENG-017: chỉnh ngưỡng bằng biến môi trường, không cần deploy lại
+  describe('ngưỡng từ biến môi trường', () => {
+    const originalReject = process.env.FRAUD_REJECT_SCORE;
+    const originalFlag = process.env.FRAUD_FLAG_SCORE;
+
+    afterEach(() => {
+      if (originalReject === undefined) delete process.env.FRAUD_REJECT_SCORE;
+      else process.env.FRAUD_REJECT_SCORE = originalReject;
+      if (originalFlag === undefined) delete process.env.FRAUD_FLAG_SCORE;
+      else process.env.FRAUD_FLAG_SCORE = originalFlag;
+    });
+
+    it('không đặt biến thì dùng mặc định 80/60', () => {
+      delete process.env.FRAUD_REJECT_SCORE;
+      delete process.env.FRAUD_FLAG_SCORE;
+
+      expect(fraudThresholds()).toEqual({ reject: 80, flag: 60, max: 100 });
+    });
+
+    it('biến môi trường đổi được ngưỡng và có hiệu lực ngay', () => {
+      process.env.FRAUD_REJECT_SCORE = '90';
+      process.env.FRAUD_FLAG_SCORE = '70';
+
+      expect(scoreToAction(75)).toBe('flag');
+      expect(scoreToAction(85)).toBe('flag');
+      expect(scoreToAction(90)).toBe('reject');
+    });
+
+    it('giá trị sai hoặc ngoài dải thì dùng mặc định, không ném', () => {
+      process.env.FRAUD_REJECT_SCORE = 'khong-phai-so';
+      process.env.FRAUD_FLAG_SCORE = '999';
+
+      // Cả hai đều hỏng/ngoài dải nên về mặc định 80/60
+      expect(fraudThresholds()).toEqual({ reject: 80, flag: 60, max: 100 });
+    });
+
+    it('flag luôn ≤ reject để không có vùng chồng lấn', () => {
+      process.env.FRAUD_REJECT_SCORE = '50';
+      process.env.FRAUD_FLAG_SCORE = '80';
+
+      const thresholds = fraudThresholds();
+      expect(thresholds.flag).toBeLessThanOrEqual(thresholds.reject);
+    });
   });
 });

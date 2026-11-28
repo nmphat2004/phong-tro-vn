@@ -4,11 +4,17 @@
  * nào (`ENG-008`).
  */
 import {
+  CHAT_NOTIFICATION_TYPE,
+  NOTIFICATION_TYPES,
+  REPORT_STATUSES,
+  REPORT_STATUS_LABELS,
   ROLE_LABELS,
   ROOM_STATUSES,
   ROOM_STATUS_LABELS,
   ROLES,
   isMoneyString,
+  isNotificationType,
+  isReportStatus,
   isRole,
   isRoomStatus,
   moneyToStatNumber,
@@ -60,6 +66,29 @@ check(
 );
 check('moneyToStatNumber rỗng trả 0', moneyToStatNumber(null) === 0);
 check('moneyToStatNumber hỏng trả 0', moneyToStatNumber('abc') === 0);
+
+// API-002: enum trạng thái báo cáo và loại thông báo dùng chung hai app
+check(
+  'REPORT_STATUSES khớp enum Prisma',
+  REPORT_STATUSES.join(',') === 'pending,resolved,dismissed',
+);
+check(
+  'mỗi trạng thái báo cáo có nhãn tiếng Việt',
+  REPORT_STATUSES.every((s) => Boolean(REPORT_STATUS_LABELS[s])),
+);
+check('isReportStatus nhận resolved', isReportStatus('resolved'));
+check('isReportStatus từ chối chuỗi lạ', !isReportStatus('closed'));
+
+check(
+  'NOTIFICATION_TYPES có ROOM_FLAGGED_FRAUD (dữ liệu cũ)',
+  (NOTIFICATION_TYPES as readonly string[]).includes('ROOM_FLAGGED_FRAUD'),
+);
+check('isNotificationType nhận SAVED_ROOM', isNotificationType('SAVED_ROOM'));
+check('isNotificationType từ chối chuỗi lạ', !isNotificationType('SPAM'));
+check(
+  'loại thông báo tin nhắn là NEW_MESSAGE (BR-CHAT-007)',
+  CHAT_NOTIFICATION_TYPE === 'NEW_MESSAGE',
+);
 
 if (failed > 0) {
   console.error(`\n${failed} test lỗi`);

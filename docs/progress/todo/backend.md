@@ -22,13 +22,13 @@ Cột "Điều kiện" nói khi nào được bắt đầu. Cột "Liên quan" d
 | ENG-011 | ~~DTO tìm kiếm nhận `limit` vượt 100, `sortBy` lạ~~ — đã thêm `@IsInt`/`@IsIn`/`@Max` ([done/backend/rooms.md](../done/backend/rooms.md)). Còn lại: gỡ mặc định trùng ở `rooms.search.ts` (`PIT-108`) | Cùng lúc với `ENG-004` phần 2 | `rooms.search.ts` |
 | ENG-015 | ~~`rooms.write.ts` nuốt lỗi chấm gian lận bằng `console.error`~~ — đã thay bằng `Logger.warn` có `roomId` ([done/backend/rooms.md](../done/backend/rooms.md)). Còn lại: cột `fraudAnalyzedAt` để biết lần nào chấm hỏng, chuyển sang `ENG-016` | Cùng `ENG-016` | `rooms.write.ts` |
 | ENG-016 | ~~Không lưu kết quả chấm gian lận~~ — đã có bảng `fraud_scores` + `FraudScoreService`; admin đọc bản mới nhất bằng một truy vấn thay vì chấm lại toàn bộ ([done/backend/fraud.md](../done/backend/fraud.md)). Còn lại: job dọn dòng cũ và job đối soát định kỳ (`API-003`) | Khi bảng phình | [data-model.md](../../architecture/data-model.md) |
-| ENG-017 | ~~Trọng số và ngưỡng viết cứng ở hai service~~ — đã gom vào `src/fraud/fraud.config.ts` ([done/backend/fraud.md](../done/backend/fraud.md)). Còn lại: đọc ngưỡng từ biến môi trường | Khi cần chỉnh ngưỡng không deploy | `fake-listing.service.ts`, `fake-review.service.ts` |
+| ENG-017 | ~~Trọng số và ngưỡng viết cứng ở hai service~~ — đã gom vào `src/fraud/fraud.config.ts`, và ngưỡng quyết định (flag/reject) đọc được từ `FRAUD_FLAG_SCORE`/`FRAUD_REJECT_SCORE` không cần deploy lại ([done/backend/fraud.md](../done/backend/fraud.md)). Còn lại: trọng số từng luật vẫn là hằng số | Khi cần chỉnh trọng số không deploy | `fake-listing.service.ts`, `fake-review.service.ts` |
 
 ## 2. Dữ liệu và CSDL (`API`)
 
 | Mã | Việc | Điều kiện | Liên quan |
 |---|---|---|---|
-| API-002 | ~~Bốn cột chuỗi tự do~~ — đã là enum `RoomType`/`ReportStatus`/`NotificationType`/`Sentiment`, đã áp lên Supabase ([done/backend/db.md](../done/backend/db.md)). Còn lại: web chưa có kiểu enum dùng chung cho `ReportStatus`/`NotificationType` | Khi chạm `/admin/reports` | `packages/shared-types` |
+| API-002 | ~~Bốn cột chuỗi tự do~~ — đã là enum `RoomType`/`ReportStatus`/`NotificationType`/`Sentiment`, đã áp lên Supabase; kiểu `ReportStatus`/`NotificationType` + nhãn tiếng Việt đã có trong `packages/shared-types` và màn `/admin/reports` dùng chúng. **Đã đóng** ([done/backend/db.md](../done/backend/db.md)) | — | — |
 | API-003 | ~~`Room.avgRating` / `reviewCount` tính lại ở hai bản sao hàm~~ — đã gộp một hàm `recalculateRoomRating` ([done/backend/reviews.md](../done/backend/reviews.md)). Còn lại: **job đối soát định kỳ** phát hiện dòng lệch | Sau `ENG-015` (cần hàng đợi) | `PIT-602`; [data-model.md](../../architecture/data-model.md) mục 3.2 |
 | API-004 | ~~Thiếu `CHECK`, `DECIMAL(65,30)` rộng~~ — đã `NUMERIC(18,2)` + 4 CHECK, áp lên Supabase, đã thử ghi giá âm bị chặn ([done/backend/db.md](../done/backend/db.md)) | — | — |
 | API-005 | ~~`reports` thiếu unique~~ — đã thêm unique + bắt `P2002`, áp lên Supabase ([done/backend/db.md](../done/backend/db.md)). Còn lại: chưa có test tích hợp đua hai connection thật | Khi CI có DB | `rooms.report.ts` |

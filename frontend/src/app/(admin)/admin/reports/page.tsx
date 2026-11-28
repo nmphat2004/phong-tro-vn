@@ -13,12 +13,19 @@ import { formatRelativeTime } from '@/lib/time-format';
 import { useState } from 'react';
 import { EyeOff, Trash2, X } from 'lucide-react';
 import Link from 'next/link';
+import {
+	REPORT_STATUS_LABELS,
+	REPORT_STATUSES,
+	type ReportStatus,
+} from '@phongtro/shared-types';
 
-const STATUS_TABS = [
+/** Nhãn trạng thái lấy từ gói dùng chung (`API-002`) — một nguồn cho cả hai app. */
+const STATUS_TABS: { key: ReportStatus | 'all'; label: string }[] = [
 	{ key: 'all', label: 'Tất cả' },
-	{ key: 'pending', label: 'Đang chờ' },
-	{ key: 'resolved', label: 'Đã duyệt' },
-	{ key: 'dismissed', label: 'Bỏ qua' },
+	...REPORT_STATUSES.map((status) => ({
+		key: status,
+		label: REPORT_STATUS_LABELS[status],
+	})),
 ];
 
 const ITEMS_PER_PAGE = 10;

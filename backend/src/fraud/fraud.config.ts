@@ -17,6 +17,40 @@ export interface FraudThresholds {
   max: number;
 }
 
+/**
+ * Đọc một ngưỡng từ biến môi trường, có giá trị mặc định.
+ *
+ * `ENG-017`: chỉnh ngưỡng khi đang chạy (ví dụ đang bị báo oan hàng loạt) mà
+ * không phải build lại. Biến sai/ngoài dải thì **dùng mặc định**, không ném
+ * lỗi — cấu hình hỏng không được làm sập việc chấm gian lận.
+ */
+function envScore(
+  name: string,
+  fallback: number,
+  min: number,
+  max: number,
+): number {
+  const raw = process.env[name];
+  if (!raw) return fallback;
+  const parsed = Number.parseInt(raw, 10);
+  if (!Number.isFinite(parsed) || parsed < min || parsed > max) return fallback;
+  return parsed;
+}
+
+/**
+ * Ngưỡng đang dùng. Đọc lại mỗi lần gọi để đổi biến môi trường có hiệu lực mà
+ * không cần khởi động lại (đọc `process.env` rất rẻ).
+ *
+ * `FRAUD_REJECT_SCORE` (mặc định 80), `FRAUD_FLAG_SCORE` (mặc định 60).
+ * `flag` bị kẹp nhỏ hơn `reject` để không có vùng chồng lấn.
+ */
+export function fraudThresholds(): FraudThresholds {
+  const reject = envScore('FRAUD_REJECT_SCORE', 80, 1, 100);
+  const flag = Math.min(envScore('FRAUD_FLAG_SCORE', 60, 0, 100), reject);
+  return { reject, flag, max: 100 };
+}
+
+/** Ngưỡng mặc định (giữ tên cũ cho chỗ chỉ cần hằng số). */
 export const FRAUD_THRESHOLDS: FraudThresholds = {
   reject: 80,
   flag: 60,
@@ -92,15 +126,19 @@ export type FraudAction = 'approve' | 'flag' | 'reject';
 /**
  * Chặn tổng điểm ở `max` rồi quy ra hành động.
  *
+ * `ENG-017`: ngưỡng đọc từ `fraudThresholds()` nên đổi biến môi trường là có
+ * hiệu lực ngay, không cần deploy lại.
+ *
  * REQ: BR-FRAUD-001 (điểm ≥ `flag` → `PENDING`, ≥ `reject` → `HIDDEN`)
  */
 export function scoreToAction(score: number): FraudAction {
-  if (score >= FRAUD_THRESHOLDS.reject) return 'reject';
-  if (score >= FRAUD_THRESHOLDS.flag) return 'flag';
+  const thresholds = fraudThresholds();
+  if (score >= thresholds.reject) return 'reject';
+  if (score >= thresholds.flag) return 'flag';
   return 'approve';
 }
 
 /** Điểm đã chặn trần, dùng trước khi cộng dồn tiếp. */
 export function clampScore(score: number): number {
-  return Math.min(FRAUD_THRESHOLDS.max, score);
+  return Math.min(fraudThresholds().max, score);
 }
