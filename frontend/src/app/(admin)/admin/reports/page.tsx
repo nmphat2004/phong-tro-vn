@@ -17,11 +17,11 @@ import {
 	REPORT_STATUS_LABELS,
 	REPORT_STATUSES,
 	type ReportStatus,
-} from '@phongtro/shared-types';
+} from '@phongtro/shared-types';import { ADMIN_REPORTS_MESSAGES as M } from '@/lib/messages/admin-reports';
 
 /** Nhãn trạng thái lấy từ gói dùng chung (`API-002`) — một nguồn cho cả hai app. */
 const STATUS_TABS: { key: ReportStatus | 'all'; label: string }[] = [
-	{ key: 'all', label: 'Tất cả' },
+	{ key: 'all', label: M.tabAll },
 	...REPORT_STATUSES.map((status) => ({
 		key: status,
 		label: REPORT_STATUS_LABELS[status],
@@ -51,7 +51,7 @@ export default function AdminReportsPage() {
 		mutationFn: ({ id, status }: { id: string; status: string }) =>
 			updateReportStatus(id, status),
 		onSuccess: () => {
-			toast.success('Cập nhật trạng thái báo cáo thành công');
+			toast.success(M.statusUpdated);
 			invalidateAll();
 		},
 	});
@@ -59,7 +59,7 @@ export default function AdminReportsPage() {
 	const { mutate: handleHideRoom } = useMutation({
 		mutationFn: (roomId: string) => changeRoomStatus(roomId, 'HIDDEN'),
 		onSuccess: () => {
-			toast.success('Đã ẩn phòng khỏi hệ thống');
+			toast.success(M.roomHidden);
 			invalidateAll();
 		},
 	});
@@ -67,7 +67,7 @@ export default function AdminReportsPage() {
 	const { mutate: handleDeleteRoom } = useMutation({
 		mutationFn: (roomId: string) => removeRoom(roomId),
 		onSuccess: () => {
-			toast.success('Đã xóa phòng khỏi hệ thống');
+			toast.success(M.roomRemoved);
 			invalidateAll();
 		},
 	});
@@ -75,7 +75,7 @@ export default function AdminReportsPage() {
 	const { mutate: handleShowRoom } = useMutation({
 		mutationFn: (roomId: string) => changeRoomStatus(roomId, 'AVAILABLE'),
 		onSuccess: () => {
-			toast.success('Đã hiện lại phòng');
+			toast.success(M.roomShown);
 			invalidateAll();
 		},
 	});
@@ -88,7 +88,7 @@ export default function AdminReportsPage() {
 	const handleResolveAndDelete = (reportId: string, roomId: string) => {
 		if (
 			confirm(
-				'Bạn có chắc muốn XÓA VĨNH VIỄN phòng này? Hành động không thể hoàn tác.',
+				M.confirmDelete,
 			)
 		) {
 			handleStatusUpdate({ id: reportId, status: 'resolved' });
@@ -111,7 +111,7 @@ export default function AdminReportsPage() {
 	return (
 		<div>
 			<h1 className='text-2xl sm:text-3xl font-bold text-foreground mb-8'>
-				Quản lý báo cáo
+				{M.pageTitle}
 			</h1>
 
 			{/* Status Tabs */}
@@ -145,7 +145,7 @@ export default function AdminReportsPage() {
 					</div>
 				: filteredReports.length === 0 ?
 					<div className='py-16 text-center text-muted-foreground text-sm'>
-						Không có báo cáo nào trong danh mục này
+						{M.empty}
 					</div>
 				:	<>
 						<div className='overflow-x-auto'>
@@ -153,22 +153,22 @@ export default function AdminReportsPage() {
 								<thead>
 									<tr className='border-b border-border'>
 										<th className='text-left px-4 sm:px-6 py-4 text-xs font-semibold text-muted-foreground uppercase tracking-wider'>
-											Phòng
+											{M.columnRoom}
 										</th>
 										<th className='hidden md:table-cell text-left px-6 py-4 text-xs font-semibold text-muted-foreground uppercase tracking-wider'>
-											Người báo cáo
+											{M.columnReporter}
 										</th>
 										<th className='lg:table-cell text-left px-6 py-4 text-xs font-semibold text-muted-foreground uppercase tracking-wider'>
-											Lý do
+											{M.columnReason}
 										</th>
 										<th className='hidden md:table-cell text-left px-6 py-4 text-xs font-semibold text-muted-foreground uppercase tracking-wider'>
-											Ngày báo cáo
+											{M.columnDate}
 										</th>
 										<th className='text-left px-4 sm:px-6 py-4 text-xs font-semibold text-muted-foreground uppercase tracking-wider'>
-											Trạng thái
+											{M.columnStatus}
 										</th>
 										<th className='text-left px-4 sm:px-6 py-4 text-xs font-semibold text-muted-foreground uppercase tracking-wider'>
-											Hành động
+											{M.columnActions}
 										</th>
 									</tr>
 								</thead>
@@ -187,7 +187,7 @@ export default function AdminReportsPage() {
 														{report.room.title}
 													</Link>
 												:	<span className='text-sm font-medium text-muted-foreground italic'>
-														Phòng đã bị xóa
+														{M.roomDeleted}
 													</span>
 												}
 											</td>
@@ -221,11 +221,12 @@ export default function AdminReportsPage() {
 															'bg-green-500/15 text-green-600'
 														:	'bg-secondary text-muted-foreground'
 													}`}>
-													{report.status === 'pending' ?
-														'Đang chờ'
-													: report.status === 'resolved' ?
-														'Đã duyệt'
-													:	'Bỏ qua'}
+													{
+														// Nhãn lấy từ gói chung (API-002), không viết tay
+														REPORT_STATUS_LABELS[
+															report.status as ReportStatus
+														] ?? report.status
+													}
 												</span>
 											</td>
 											<td className='px-4 sm:px-6 py-4'>
@@ -241,10 +242,10 @@ export default function AdminReportsPage() {
 																			report.room.id,
 																		)
 																	}
-																	title='Ẩn phòng & đánh dấu đã xử lý'
+																	title={M.hideRoomTitle}
 																	className='px-3 py-1.5 bg-orange-500 text-white text-xs font-semibold rounded-lg hover:bg-orange-600 transition-colors flex items-center gap-1'>
 																	<EyeOff className='w-3 h-3' />
-																	<span className='hidden sm:inline'>Ẩn phòng</span>
+																	<span className='hidden sm:inline'>{M.hideRoom}</span>
 																</button>
 															)}
 															{/* Xóa phòng + resolve report */}
@@ -256,10 +257,10 @@ export default function AdminReportsPage() {
 																			report.room.id,
 																		)
 																	}
-																	title='Xóa vĩnh viễn phòng'
+																	title={M.deleteRoomTitle}
 																	className='px-3 py-1.5 bg-red-600 text-white text-xs font-semibold rounded-lg hover:bg-red-700 transition-colors flex items-center gap-1'>
 																	<Trash2 className='w-3 h-3' />
-																	<span className='hidden sm:inline'>Xóa phòng</span>
+																	<span className='hidden sm:inline'>{M.deleteRoom}</span>
 																</button>
 															)}
 															{/* Dismiss (bỏ qua) */}
@@ -270,10 +271,10 @@ export default function AdminReportsPage() {
 																		status: 'dismissed',
 																	})
 																}
-																title='Bỏ qua báo cáo'
+																title={M.dismissTitle}
 																className='px-3 py-1.5 bg-card text-muted-foreground text-xs font-semibold rounded-lg border border-border hover:bg-secondary transition-colors flex items-center gap-1'>
 																<X className='w-3 h-3' />
-																<span className='hidden sm:inline'>Bỏ qua</span>
+																<span className='hidden sm:inline'>{M.dismiss}</span>
 															</button>
 														</>
 													:	<button
@@ -288,7 +289,7 @@ export default function AdminReportsPage() {
 																}
 															}}
 															className='px-3 py-1.5 bg-card text-muted-foreground text-xs font-semibold rounded-lg border border-border hover:bg-secondary transition-colors'>
-															Mở lại
+															{M.reopen}
 														</button>
 													}
 												</div>

@@ -4,6 +4,17 @@ Mới nhất ở trên. Mẫu mục ở [update-rules.md](../../update-rules.md)
 
 <!-- Thêm mục mới ngay dưới dòng này. -->
 
+### Tách nhãn màn quản lý báo cáo của admin (DeepSeek Harness)
+
+- Việc: `WEB-001` bước 1 cho `(admin)/admin/reports` — màn nhiều chuỗi tiếng Việt nhất trong nhóm admin (`src/lib/messages/admin-reports.ts`): tiêu đề, cột bảng, nút hành động, thông báo toast, câu xác nhận xoá. Nhãn **trạng thái** không đưa vào file này mà lấy từ `REPORT_STATUS_LABELS` của `@phongtro/shared-types` — trước đó màn viết tay lại 3 nhãn, lệch nguồn với gói chung.
+- Mã: `WEB-001`, `API-002`; `SCR-ADMIN-05`, `PIT-201`
+- File: `frontend/src/lib/messages/admin-reports.ts`, `frontend/src/app/(admin)/admin/reports/page.tsx`
+- Kiểm: `npx tsc --noEmit` exit 0; `npm run lint` 0 error; `npm run build` đạt 17 route; kiểm bằng script Node xác nhận không còn chuỗi tiếng Việt viết cứng ngoài className/import
+- Commit: chưa commit
+- **Lỗi đã sửa**: file nhãn ban đầu có hai khoá cùng tên `roomDeleted` (một cho "Phòng đã bị xóa", một cho toast xoá) — `tsc` bắt được `TS1117`, đã đổi toast thành `roomRemoved`.
+- Còn lại: `(admin)/users`, `(admin)/rooms`, `(admin)/reviews`, `(admin)/dashboard`, `(auth)/*`, `profile`, `chat` vẫn viết chuỗi cứng — làm mỗi lần chạm màn đó.
+
+
 ### Tách nhãn thẻ phòng (DeepSeek Harness)
 
 - Việc: `WEB-001` bước 1 tiếp cho `room-card.tsx` — ba nhãn trạng thái ("Còn phòng", "Đã thuê", "Đã cho thuê") chuyển vào `src/lib/messages/room-card.ts`. Giữ hai nhãn "đã thuê" khác nhau vì bản lưới cần câu đầy đủ, bản danh sách cần chữ ngắn cho vừa badge.
