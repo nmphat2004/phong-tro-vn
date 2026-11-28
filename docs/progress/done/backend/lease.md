@@ -4,6 +4,16 @@ Mục mới nhất ở trên. Mẫu mục ở [update-rules.md](../../update-rul
 
 <!-- Thêm mục mới ngay dưới đây. -->
 
+### Chỉ số điện nước gắn hợp đồng, người thuê xem được (DeepSeek Harness)
+
+- Việc: hoàn `FR-LEASE-003` đầy đủ phần đọc. Trước đây chỉ số gắn **phòng** nên không biết ai là người thuê để cho họ xem. Nay `meter_readings` có thêm `leaseId`: chủ phòng ghi chỉ số gắn vào một hợp đồng; **người thuê của hợp đồng đó xem được** chỉ số của mình; người ngoài và người thuê cũ (hợp đồng khác) nhận `403`. Chủ phòng vẫn thấy tất cả chỉ số của phòng. Ràng buộc: hợp đồng phải **thuộc đúng phòng và đúng chủ phòng** đang ghi, sai thì `400` — tránh gắn chỉ số sang kỳ thuê của người khác.
+- Mã: `FR-LEASE-003`; `AC-METER-008`, `AC-METER-009`, `AC-METER-010`, `BR-LEASE-010`
+- File: `backend/prisma/schema.prisma`, migration `20261128000012_add_lease_id_to_meter_readings`, `backend/src/rooms/{rooms.meter.ts,rooms.meter.spec.ts,dto/meter-reading.dto.ts}`, `backend/test/meter-readings.e2e-spec.ts`
+- Kiểm: migrate 19/19 áp; `npx jest src/rooms/rooms.meter` **14/14**; `npm test` 28 suite / **220 test**; `npm run test:e2e` **44/44** (thêm 4 ca: gắn hợp đồng, người thuê xem được `charge=300000`, người ngoài 403, gắn nhầm phòng 400)
+- Commit: chưa commit
+- Còn lại: (1) **chưa có màn nhập chỉ số gắn hợp đồng** — panel hiện tại trên `/dashboard` chưa có ô chọn hợp đồng, nên người thuê chưa thực sự thấy được chỉ số từ giao diện (API đã sẵn); (2) chưa sinh `utility_invoices` và chưa có bước hai bên đối chiếu hoá đơn.
+
+
 ### Hợp đồng thuê và phụ lục, xuất PDF tiếng Việt (DeepSeek Harness)
 
 - Việc: `FR-LEASE-001`. Bảng `lease_contracts` (`roomId`, `landlordId`, `renterId`, `status` `DRAFT|SIGNED|ENDED`, `startDate`, `endDate`, `months`, `monthlyRent`, `deposit`, `terms` JSONB, `electricityCost`, `waterCost`, `waterChargeType`, `occupants`, ba mốc ký) và `lease_amendments` (`contractId`, `changes` JSONB, `reason`). API `POST /lease`, `GET /lease`, `GET /lease/:id`, `POST /lease/:id/sign`, `POST /lease/:id/amendments`, `GET /lease/:id/pdf`. Quyền theo năng lực: ai là bên của hợp đồng thì xem/sign được, kiểm trong service.

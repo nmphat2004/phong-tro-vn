@@ -214,11 +214,61 @@ describe('rooms.meter (FR-LEASE-003)', () => {
       ]);
     });
 
-    it('người thuê không xem được (bản gọn chưa có hợp đồng để biết ai thuê)', async () => {
+    // FR-LEASE-003 đầy đủ: người thuê CÓ hợp đồng thì xem được chỉ số của
+    // hợp đồng đó; người không có hợp đồng thì không.
+    it('AC-METER-008: người thuê có hợp đồng xem được chỉ số của hợp đồng mình', async () => {
+      const prisma = makePrisma({
+        readings: [
+          {
+            id: 'mr1',
+            kind: 'ELECTRICITY',
+            period: new Date('2026-11-01T00:00:00.000Z'),
+            leaseId: 'lease1',
+            previous: new Prisma.Decimal('1234.00'),
+            current: new Prisma.Decimal('1289.00'),
+            unitPrice: new Prisma.Decimal('3500.00'),
+            note: null,
+            createdAt: new Date('2026-11-05T00:00:00.000Z'),
+          },
+        ],
+      });
+      // Người thuê có một hợp đồng với phòng này
+      (
+        prisma as unknown as {
+          leaseContract: { findMany: jest.Mock };
+        }
+      ).leaseContract = {
+        findMany: jest.fn().mockResolvedValue([{ id: 'lease1' }]),
+      };
+
+      const result = await listMeterReadings(prisma, 'room1', {
+        id: 'nguoi-thue',
+        role: 'RENTER',
+      });
+
+      expect(result).toHaveLength(1);
+      expect(result[0].leaseId).toBe('lease1');
+      // Truy vấn chỉ lấy chỉ số gắn hợp đồng của người này
+      const findMany = (
+        prisma as unknown as { meterReading: { findMany: jest.Mock } }
+      ).meterReading.findMany;
+      expect(findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { roomId: 'room1', leaseId: { in: ['lease1'] } },
+        }) as unknown,
+      );
+    });
+
+    it('người không có hợp đồng với phòng thì không xem được', async () => {
       const prisma = makePrisma();
+      (
+        prisma as unknown as {
+          leaseContract: { findMany: jest.Mock };
+        }
+      ).leaseContract = { findMany: jest.fn().mockResolvedValue([]) };
 
       await expect(
-        listMeterReadings(prisma, 'room1', { id: 'renter1', role: 'RENTER' }),
+        listMeterReadings(prisma, 'room1', { id: 'nguoi-la', role: 'RENTER' }),
       ).rejects.toBeInstanceOf(ForbiddenException);
     });
 

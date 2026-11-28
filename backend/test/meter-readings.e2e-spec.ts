@@ -158,4 +158,120 @@ describe('Chỉ số điện nước (FR-LEASE-003, e2e)', () => {
       })
       .expect(403);
   });
+
+  // REQ: FR-LEASE-003 đầy đủ (chỉ số gắn hợp đồng → người thuê xem được)
+  describe('chỉ số gắn hợp đồng', () => {
+    let leaseId: string;
+    let renterToken: string;
+    let outsiderToken: string;
+
+    beforeAll(async () => {
+      const stamp = Date.now();
+      const renter = await request(http)
+        .post('/auth/register')
+        .send({
+          fullName: 'Người Thuê Chỉ Số',
+          email: `meter.renter.${stamp}@example.com`,
+          password,
+          role: 'RENTER',
+        })
+        .expect(201);
+      renterToken = renter.body.accessToken as string;
+
+      const outsider = await request(http)
+        .post('/auth/register')
+        .send({
+          fullName: 'Người Ngoài Chỉ Số',
+          email: `meter.outsider.${stamp}@example.com`,
+          password,
+          role: 'RENTER',
+        })
+        .expect(201);
+      outsiderToken = outsider.body.accessToken as string;
+
+      const lease = await request(http)
+        .post('/lease')
+        .set('Authorization', `Bearer ${token}`)
+        .send({
+          roomId,
+          renterId: renter.body.user.id as string,
+          startDate: '2026-12-01',
+          months: 12,
+        })
+        .expect(201);
+      leaseId = lease.body.id as string;
+    });
+
+    it('AC-METER-009 (e2e): chủ phòng ghi chỉ số gắn vào hợp đồng', async () => {
+      const res = await request(http)
+        .post(`/rooms/${roomId}/meter-readings`)
+        .set('Authorization', `Bearer ${token}`)
+        .send({
+          kind: 'WATER',
+          period: '2026-12',
+          previous: '100.00',
+          current: '112.00',
+          unitPrice: '25000.00',
+          leaseId,
+        })
+        .expect(201);
+
+      expect(res.body.leaseId).toBe(leaseId);
+    });
+
+    it('AC-METER-010 (e2e): người thuê xem được chỉ số của hợp đồng mình', async () => {
+      const res = await request(http)
+        .get(`/rooms/${roomId}/meter-readings`)
+        .set('Authorization', `Bearer ${renterToken}`)
+        .expect(200);
+
+      const rows = res.body as { leaseId: string | null; charge: string }[];
+      expect(rows.length).toBeGreaterThanOrEqual(1);
+      expect(rows.every((row) => row.leaseId === leaseId)).toBe(true);
+      expect(rows[0].charge).toBe('300000');
+    });
+
+    it('người ngoài không có hợp đồng thì 403', async () => {
+      await request(http)
+        .get(`/rooms/${roomId}/meter-readings`)
+        .set('Authorization', `Bearer ${outsiderToken}`)
+        .expect(403);
+    });
+
+    it('không gắn được chỉ số vào hợp đồng của phòng khác', async () => {
+      const otherRoom = await request(http)
+        .post('/rooms')
+        .set('Authorization', `Bearer ${token}`)
+        .send({
+          title: 'Phòng khác để kiểm gắn nhầm hợp đồng',
+          type: 'room',
+          address: '99 Lý Tự Trọng, Quận 1, TP.HCM',
+          rule: 'x',
+          description:
+            'Phòng khác dùng để kiểm việc gắn chỉ số nhầm sang hợp đồng phòng này.',
+          price: '3000000.00',
+          electricityCost: '3500.00',
+          waterCost: '25000.00',
+          waterChargeType: 'PER_M3',
+          deposit: '3000000.00',
+          area: 20,
+          lat: 10.77,
+          lng: 106.7,
+        })
+        .expect(201);
+
+      await request(http)
+        .post(`/rooms/${otherRoom.body.id as string}/meter-readings`)
+        .set('Authorization', `Bearer ${token}`)
+        .send({
+          kind: 'WATER',
+          period: '2026-12',
+          previous: '1.00',
+          current: '2.00',
+          unitPrice: '25000.00',
+          leaseId,
+        })
+        .expect(400);
+    });
+  });
 });

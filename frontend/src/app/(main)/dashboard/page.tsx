@@ -8,6 +8,7 @@ import {
 	Loader2,
 	MoreVertical,
 	Gauge,
+	FileText,
 	Pencil,
 	Trash2,
 	EyeOff,
@@ -26,6 +27,8 @@ import { ROOM_STATUS_LABELS, isRoomStatus } from '@phongtro/shared-types';
 import { getConversations } from '@/lib/api/chat.api';
 import { PriceTag } from '@/components/room/price-tag';
 import { MeterReadingPanel } from '@/components/room/meter-reading-panel';
+import { LeaseCreatePanel } from '@/components/room/lease-create-panel';
+import { LEASE_CREATE_MESSAGES } from '@/lib/messages/lease-create';
 import {
 	DropdownMenu,
 	DropdownMenuContent,
@@ -42,6 +45,8 @@ const DashboardPage = () => {
 	const [filterStatus, setFilterStatus] = useState('all');
 	// Tin đang mở bảng ghi chỉ số điện nước (FR-LEASE-003)
 	const [meterRoomId, setMeterRoomId] = useState<string | null>(null);
+	// Tin đang mở form tạo hợp đồng thuê (FR-LEASE-001)
+	const [leaseRoomId, setLeaseRoomId] = useState<string | null>(null);
 
 	// Người có năng lực đăng tin mới xem được bảng điều khiển chủ phòng (WEB-007)
 	const isLandlord = can(user, CAPABILITIES.ROOM_CREATE);
@@ -346,6 +351,16 @@ const DashboardPage = () => {
 														<Gauge className='w-4 h-4 mr-2' />
 														Ghi chỉ số điện nước
 													</DropdownMenuItem>
+													<DropdownMenuItem
+														className='cursor-pointer'
+														onClick={() =>
+															setLeaseRoomId((prev) =>
+																prev === listing.id ? null : listing.id
+															)
+														}>
+														<FileText className='w-4 h-4 mr-2' />
+														{LEASE_CREATE_MESSAGES.menuItem}
+													</DropdownMenuItem>
 													<DropdownMenuSeparator />
 													<DropdownMenuItem
 														className='text-red-500 cursor-pointer'
@@ -369,6 +384,16 @@ const DashboardPage = () => {
 															: '0.00'
 													}
 													onClose={() => setMeterRoomId(null)}
+												/>
+											</div>
+										)}
+										{leaseRoomId === listing.id && (
+											<div className='w-full'>
+												<LeaseCreatePanel
+													roomId={listing.id}
+													monthlyRent={listing.price}
+													deposit={listing.deposit}
+													onClose={() => setLeaseRoomId(null)}
 												/>
 											</div>
 										)}

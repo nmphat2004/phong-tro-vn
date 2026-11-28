@@ -5,6 +5,7 @@ import {
   IsNotEmpty,
   IsOptional,
   IsString,
+  IsUUID,
   Matches,
 } from 'class-validator';
 
@@ -53,4 +54,13 @@ export class CreateMeterReadingDto {
   @IsString()
   @IsNotEmpty()
   note?: string;
+
+  // REQ: FR-LEASE-003 (gắn chỉ số vào hợp đồng để người thuê xem được)
+  @ApiProperty({
+    required: false,
+    description: 'Gắn chỉ số vào một hợp đồng thuê của phòng này',
+  })
+  @IsOptional()
+  @IsUUID()
+  leaseId?: string;
 }

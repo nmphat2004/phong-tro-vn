@@ -177,6 +177,7 @@ model LeaseContract {
   landlord User   @relation("LandlordLeases", fields: [landlordId], references: [id])
   renter   User   @relation("RenterLeases", fields: [renterId], references: [id])
   amendments LeaseAmendment[]
+  meterReadings MeterReading[]
 
   @@unique([roomId, renterId, startDate])
   @@index([roomId, status])
@@ -213,6 +214,9 @@ enum MeterKind {
 model MeterReading {
   id       String    @id @default(uuid())
   roomId   String
+  /// Hợp đồng thuê của kỳ ghi chỉ số này. `null` = chỉ số ghi rời của phòng
+  /// (dữ liệu cũ, chưa gắn hợp đồng).
+  leaseId  String?
   kind     MeterKind
   /// Tháng ghi, luôn là ngày 1 của tháng theo giờ UTC.
   period   DateTime
@@ -224,11 +228,14 @@ model MeterReading {
   note     String?
   createdAt DateTime @default(now())
 
-  room Room @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  room  Room           @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  lease LeaseContract? @relation(fields: [leaseId], references: [id], onDelete: Cascade)
 
-  // Mỗi phòng chỉ một chỉ số mỗi loại mỗi tháng (BR-LEASE-010)
+  // Mỗi phòng chỉ một chỉ số mỗi loại mỗi tháng (BR-LEASE-010). Khi đã gắn hợp
+  // đồng thì CSDL có thêm unique theo `leaseId` (migration 20261128000012).
   @@unique([roomId, kind, period])
   @@index([roomId, period])
+  @@index([leaseId])
   @@map("meter_readings")
 }
 

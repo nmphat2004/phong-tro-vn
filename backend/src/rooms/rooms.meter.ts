@@ -42,6 +42,8 @@ export interface CreateMeterReadingInput {
   current: string;
   unitPrice: string;
   note?: string;
+  /** Gắn chỉ số vào một hợp đồng thuê (`FR-LEASE-003` đầy đủ). */
+  leaseId?: string;
 }
 
 /**
@@ -87,6 +89,22 @@ export async function recordMeterReading(
 
   const period = monthStart(input.period);
 
+  // FR-LEASE-003: nếu gắn hợp đồng thì hợp đồng phải thuộc đúng phòng này và
+  // đúng chủ phòng đang ghi — tránh gắn nhầm sang kỳ thuê của người khác.
+  if (input.leaseId) {
+    const lease = await prisma.leaseContract.findUnique({
+      where: { id: input.leaseId },
+      select: { id: true, roomId: true, landlordId: true },
+    });
+    if (!lease) throw new NotFoundException('Lease not found');
+    if (lease.roomId !== roomId) {
+      throw new BadRequestException('Hợp đồng không thuộc phòng này');
+    }
+    if (lease.landlordId !== room.ownerId) {
+      throw new BadRequestException('Hợp đồng không thuộc chủ phòng này');
+    }
+  }
+
   return prisma.meterReading.upsert({
     where: {
       roomId_kind_period: { roomId, kind: input.kind, period },
@@ -96,9 +114,11 @@ export async function recordMeterReading(
       current,
       unitPrice,
       note: input.note ?? null,
+      leaseId: input.leaseId ?? null,
     },
     create: {
       roomId,
+      leaseId: input.leaseId ?? null,
       kind: input.kind,
       period,
       previous,
@@ -112,8 +132,10 @@ export async function recordMeterReading(
 /**
  * Danh sách chỉ số đã ghi của một phòng, kèm tiêu thụ và thành tiền.
  *
- * Ai xem được: chủ phòng và người có năng lực kiểm duyệt. Người thuê **không**
- * xem được ở đây vì bản gọn chưa có hợp đồng để biết ai là người thuê phòng.
+ * Ai xem được: chủ phòng, người có năng lực kiểm duyệt, và **người thuê đang có
+ * hợp đồng** với phòng này trên chỉ số của đúng hợp đồng đó (`FR-LEASE-003`).
+ * Người thuê cũ đã hết hợp đồng không xem được chỉ số của kỳ thuê cũ, vì mỗi kỳ
+ * là một hợp đồng riêng.
  */
 export async function listMeterReadings(
   prisma: PrismaService,
@@ -127,12 +149,32 @@ export async function listMeterReadings(
   if (!room || room.deletedAt) throw new NotFoundException('Room not found');
 
   const isOwner = room.ownerId === user.id;
-  if (!isOwner && !can(user, CAPABILITIES.ROOM_MODERATE)) {
-    throw new ForbiddenException('Chỉ chủ phòng xem được chỉ số của phòng này');
+  const canModerate = can(user, CAPABILITIES.ROOM_MODERATE);
+
+  // Người thuê: lấy các hợp đồng của chính họ với phòng này
+  const myLeases =
+    isOwner || canModerate
+      ? []
+      : await prisma.leaseContract.findMany({
+          where: { roomId, renterId: user.id ?? '' },
+          select: { id: true },
+        });
+
+  if (!isOwner && !canModerate && myLeases.length === 0) {
+    throw new ForbiddenException(
+      'Chỉ chủ phòng hoặc người thuê của phòng này xem được chỉ số',
+    );
   }
 
+  // Người thuê chỉ thấy chỉ số gắn hợp đồng của mình; chủ phòng thấy tất cả
+  const myLeaseIds = myLeases.map((lease) => lease.id);
+  const where =
+    isOwner || canModerate
+      ? { roomId }
+      : { roomId, leaseId: { in: myLeaseIds } };
+
   const readings = await prisma.meterReading.findMany({
-    where: { roomId },
+    where,
     orderBy: [{ period: 'desc' }, { kind: 'asc' }],
   });
 
@@ -140,6 +182,7 @@ export async function listMeterReadings(
     id: reading.id,
     kind: reading.kind,
     period: reading.period,
+    leaseId: reading.leaseId,
     previous: reading.previous.toString(),
     current: reading.current.toString(),
     unitPrice: reading.unitPrice.toString(),
