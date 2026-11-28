@@ -14,11 +14,11 @@ Cột "Trạng thái" chú thích file đã có nhãn `// SCR:` đầu chưa; đ
 |---|---|---|---|---|---|
 | SCR-ROOM-01 | Trang chủ | `/` | `(main)` | `rooms` (`GET /rooms`, `GET /rooms/amenities`), `recommendation` (`GET /recommendations`, `/popular`) | dùng `src/lib/catalog/` (`WEB-008`) |
 | SCR-ROOM-02 | Tìm phòng | `/rooms` | `(main)` | `rooms` (`GET /rooms` với bộ lọc giá/diện tích/quận/phường/tiện ích/sắp xếp) | đã tách `_components/` (`WEB-002`, `WEB-008`) |
-| SCR-ROOM-03 | Chi tiết phòng | `/rooms/[id]` | `(main)` | `rooms` (`GET /rooms/:id`), `reviews` (`GET /rooms/:roomId/reviews`, `/eligibility`), `analytics` (`GET /analytics/geocode`, `/neighborhood`, `/price-estimate`), `users` (`saved-rooms`) | 847 dòng, `WEB-002` |
-| SCR-ROOM-04 | Đăng tin | `/post` | `(main)` | `rooms` (`POST /rooms`), `upload` (`POST /upload/images`), `analytics` (`GET /analytics/price-estimate`, `/geocode`) | 1.076 dòng, `WEB-002` |
-| SCR-ROOM-05 | Sửa tin | `/post/[id]` | `(main)` | `rooms` (`GET /rooms/:id`, `PUT /rooms/:id`) | 889 dòng, `WEB-002` |
+| SCR-ROOM-03 | Chi tiết phòng | `/rooms/[id]` | `(main)` | `rooms` (`GET /rooms/:id`), `reviews` (`GET /rooms/:roomId/reviews`, `/eligibility`), `analytics` (`GET /analytics/geocode`, `/neighborhood`, `/price-estimate`), `users` (`saved-rooms`) | 847 dòng, `WEB-002`; giá/điện/nước/cọc qua `formatMoney`, bản đồ ô `tile.openstreetmap.org` (`WEB-005`, `WEB-006`) |
+| SCR-ROOM-04 | Đăng tin | `/post` | `(main)` | `rooms` (`POST /rooms`), `upload` (`POST /upload/images`), `analytics` (`GET /analytics/price-estimate`, `/geocode`) | 1.076 dòng, `WEB-002`; xem trước bản đồ dùng `tile.openstreetmap.org` (`WEB-005`) |
+| SCR-ROOM-05 | Sửa tin | `/post/[id]` | `(main)` | `rooms` (`GET /rooms/:id`, `PUT /rooms/:id`) | 889 dòng, `WEB-002`; ngày qua `src/lib/time-format.ts` (`WEB-006`) |
 | SCR-ROOM-06 | Bảng điều khiển chủ phòng | `/dashboard` | `(main)` | `rooms` (`GET /rooms/my-rooms`, `PUT /rooms/:id`), `chat` (`GET /chat/conversations`) | nút đổi trạng thái không có tác dụng (`PIT-104` database / `ENG-010`) |
-| SCR-CHAT-01 | Hộp thư và cửa sổ chat | `/chat` | `(main)` | `chat` (REST `/chat/*` + Socket.io namespace `chat`) | 576 dòng, `WEB-002` |
+| SCR-CHAT-01 | Hộp thư và cửa sổ chat | `/chat` | `(main)` | `chat` (REST `/chat/*` + Socket.io namespace `chat`) | 576 dòng, `WEB-002`; giờ qua `formatTime`/`formatDateTime` (`WEB-006`) |
 | SCR-USER-01 | Trang cá nhân | `/profile` | `(main)` | `users` (`GET/PUT/DELETE /users/me`, saved-rooms), `notifications`, `auth` (`change-password`) | gồm tab hồ sơ, phòng đã lưu, thông báo, bảo mật (`components/profiles/*`) |
 | SCR-AUTH-01 | Đăng nhập | `/login` | `(auth)` | `auth` (`POST /auth/login`, `/google`) | chuyển `ADMIN` sang `/admin/dashboard` |
 | SCR-AUTH-02 | Đăng ký | `/register` | `(auth)` | `auth` (`POST /auth/register`) | chọn vai trò `RENTER`/`LANDLORD` ngay khi đăng ký |

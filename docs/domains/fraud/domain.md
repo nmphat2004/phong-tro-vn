@@ -38,7 +38,7 @@ phu_thuoc:
 - **Bài toán:** tin đăng ảo và đánh giá ảo làm mất giá trị của cả nền tảng. Với nhóm người thuê sinh viên, một tin "siêu rẻ" không tồn tại hoặc một loạt đánh giá 5 sao của chủ tự tạo là thiệt hại trực tiếp (mất cọc, mất thời gian đi xem).
 - **Mục tiêu đo được:** chưa có số. Ứng viên: tỷ lệ tin vào `PENDING`/`HIDDEN` trên tổng tin đăng mỗi tuần; tỷ lệ khiếu nại xác nhận tin là ảo; thời gian admin xử lý hàng chờ.
 - **Phạm vi:** hai bộ luật điểm (tin đăng, đánh giá); tính kết quả `approve`/`flag`/`reject`; đổi trạng thái phòng theo kết quả; thông báo cho chủ phòng; chấm lại một tin theo yêu cầu.
-- **Ngoài phạm vi:** lưu kết quả chấm (không có bảng); duyệt cuối (`admin`); tính `avgRating` (`reviews`); dựng câu hỏi/hiển thị tay (`frontend`); chặn số tin đăng ở mức cứng (chưa có, xem `LC-009`).
+- **Ngoài phạm vi:** lưu kết quả chấm (không có bảng); duyệt cuối (`admin`); tính `avgRating` (`reviews`); dựng câu hỏi/hiển thị tay (`frontend`); chặn số tin đăng ở mức cứng (thuộc `rooms`, xem `BR-ROOM-012` / `LC-009` đã chốt).
 
 ---
 
@@ -177,8 +177,8 @@ sequenceDiagram
 
 | Bước | Ai | Việc | Điểm chặn / ném lỗi | Nguồn |
 |---|---|---|---|---|
-| 1 | `RoomsService` | Ghi phòng kèm `imageHashes` → `RoomImage.hash` | — | `rooms/rooms.service.ts:20–64` |
-| 2 | `RoomsService` | Gọi `analyzeRoom`; lỗi bị nuốt bằng `console.error` | không chặn đăng tin | `rooms.service.ts:66–71` (create), `:133–138` (update) |
+| 1 | `RoomsService` | Ghi phòng kèm `imageHashes` → `RoomImage.hash` | — | `rooms/rooms.write.ts` `createRoom` |
+| 2 | `RoomsService` | Gọi `analyzeRoom`; lỗi bị nuốt bằng `console.error` | không chặn đăng tin | `rooms.write.ts:65-69` (create), `:139-143` (update) |
 | 3 | `FakeListingService` | Không tìm thấy phòng → `cleanResult()` (điểm 0) | — | `fake-listing.service.ts:39` |
 | 4 | `FakeListingService` | Ghi `status` mới | `persist = true` mới ghi | `fake-listing.service.ts:217` |
 | 5 | `FakeListingService` | Giữ `RENTED` nếu kết quả là `AVAILABLE` | — | `fake-listing.service.ts:212–214` |
@@ -313,13 +313,13 @@ Rủi ro "lỗi ở dịch vụ ngoài" không áp dụng. Rủi ro ở đây l�
 | — | `extractDistrict` ở `fake-listing.service.ts` chỉ nhận 4 tên quận ngoài mẫu `Quận N` | Tin ở quận khác (Thủ Đức, Bình Tân…) bị **bỏ toàn bộ** luật giá | Dùng chung danh sách 24 quận của `price-estimator.service.ts` |
 | — | `Guest`/`dân` không phân biệt: `checkPriceAnomaly` so với mọi `status` trừ `HIDDEN`, gồm cả `RENTED` và `PENDING` | Giá trung bình khu vực bị kéo bởi tin đang chờ duyệt | Chỉ lấy `AVAILABLE` |
 
-Các mã `ENG-013…019` cấp ở [docs/progress/todo/backend.md](../../progress/todo/backend.md) (nơi duy nhất cấp `ENG-`); `DOC-005` cấp ở [docs/progress/todo/docs.md](../../progress/todo/docs.md).
+Các mã `ENG-013/014/018/019` đã xong, ghi ở [done/backend/fraud.md](../../progress/done/backend/fraud.md); `ENG-015…017` cấp ở [docs/progress/todo/backend.md](../../progress/todo/backend.md) (nơi duy nhất cấp `ENG-`); `DOC-005` cấp ở [docs/progress/todo/docs.md](../../progress/todo/docs.md).
 
 ---
 
 # 14. Kiểm thử
 
-Hiện **không có test nào** trong `backend/src` ([ADR-016](../../architecture/decisions.md)). `ENG-003` xếp test bộ luật gian lận thứ hai trong danh sách ưu tiên sau điều kiện đánh giá.
+Module `fraud` đã có 3 file unit test / 12 test (`fake-listing.service.spec.ts`, `fake-review.service.spec.ts`, `fraud.controller.spec.ts`, thuộc 24 unit test hiện có của backend); riêng `AC-FRAUD-009` tích hợp vẫn chưa có ([ADR-016](../../architecture/decisions.md)).
 
 | Mã AC | Kịch bản | Mức | Đã có |
 |---|---|---|---|

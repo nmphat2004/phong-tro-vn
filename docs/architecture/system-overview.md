@@ -17,7 +17,7 @@ flowchart TB
         AX["axios: baseURL NEXT_PUBLIC_API_URL, Bearer token từ localStorage"]
     end
     subgraph BE["backend/ — NestJS 11, một tiến trình"]
-        C["11 controller REST dưới /api"]
+        C["11 controller REST (route gốc /rooms, /auth, ...)"]
 
         subgraph MOD["11 module"]
             M1["auth, users, rooms, reviews, chat"]
@@ -32,11 +32,11 @@ flowchart TB
     EXT2["Google Gemini: cảm xúc, định giá, phân tích"]
     EXT3["Nominatim + Overpass (OpenStreetMap): toạ độ, tiện ích quanh"]
     EXT4["Gmail qua nodemailer: mã đặt lại mật khẩu"]
-    TILE["Ô bản đồ mt1.google.com trong Leaflet"]
+    TILE["Ô bản đồ tile.openstreetmap.org trong Leaflet (WEB-005)"]
     GAPI["Google Identity (@react-oauth/google)"]
 
     U --> P --> ST --> AX
-    AX -- "HTTP /api" --> C
+    AX -- "HTTP REST" --> C
     U -- "Socket.io /chat" --> GW
     C --> MOD --> PR --> DB
     GW --> MOD
@@ -50,11 +50,11 @@ flowchart TB
 
 Điểm cần đọc đúng trên sơ đồ:
 
-- Chuỗi thật là **Next.js → `/api` (REST) hoặc `/chat` (Socket.io) → controller → service → Prisma → PostgreSQL**. Không có BFF, không có API gateway, không có service trung gian.
-- Cổng mặc định của API là `8080` (`backend/src/main.ts`), tiền tố `/api` do Nest đặt mặc định; tài liệu Swagger ở `/api/docs`.
+- Chuỗi thật là **Next.js → REST (`/rooms`, `/auth`, ...) hoặc `/chat` (Socket.io) → controller → service → Prisma → PostgreSQL**. Không có BFF, không có API gateway, không có service trung gian.
+- Cổng mặc định của API là `8080` (`backend/src/main.ts`), không đặt tiền tố `/api` toàn cục; tài liệu Swagger ở `/api/docs`.
 - `frontend/src/lib/axios.ts` lấy `NEXT_PUBLIC_API_URL` làm gốc, gắn `Authorization: Bearer <accessToken>` lấy từ `localStorage` (`frontend/src/stores/auth.store.ts`).
 - Socket.io: client nối với `auth: { token }` (`frontend/src/hooks/useSocket.ts`), máy chủ xác thực bằng `JWT_SECRET` (`backend/src/chat/chat.gateway.ts`).
-- Bản đồ hiển thị bằng **Leaflet** (`frontend/src/components/room/room-map.tsx`), ô bản đồ tải từ `mt1.google.com`; toạ độ lấy từ `/analytics/geocode` (Nominatim) khi phòng chưa có `lat`/`lng`. Không có Google Maps SDK ở code hiện tại.
+- Bản đồ hiển thị bằng **Leaflet** (`frontend/src/components/room/room-map.tsx`), `LC-003` đã chốt dùng ô bản đồ `tile.openstreetmap.org` (`WEB-005`, thay `mt1.google.com`); toạ độ lấy từ `/analytics/geocode` (Nominatim) khi phòng chưa có `lat`/`lng`. Không có Google Maps SDK ở code hiện tại.
 - Đăng nhập Google chạy hai phía: `@react-oauth/google` ở web lấy credential, gửi `POST /auth/google`, backend xác thực bằng `google-auth-library`.
 
 ## 2. Mười một module backend
@@ -79,8 +79,7 @@ Module `prisma` là module hạ tầng (không nghiệp vụ), cung cấp `Prism
 
 Điểm lệch cần biết trước khi đọc code:
 
-- `rooms.service.ts` dài **1.883 dòng**, vượt xa trần 500 dòng mà thiết kế bộ tài liệu đặt ra (mục 7.3 của thiết kế; khuôn NEO là `docs/conventions/coding-rules.md`). Đây là file lớn nhất backend.
-- `chat.gateway.ts` tắt 5 luật ESLint ở đầu file và vẫn `console.log`; `chat.service.ts` tắt 4 luật.
+- `rooms.service.ts` từng dài 1.883 dòng; `ENG-001` đã tách thành `rooms.search.ts`, `rooms.write.ts`, `rooms.report.ts`, `rooms.district-map.ts` và hai bảng dữ liệu địa danh, mọi file trong `backend/src/rooms/` nay dưới trần 500 dòng (trừ `rooms.ward-names.ts` chỉ chứa dữ liệu tra cứu, có ghi `LIMIT:`).
 - `admin.service.ts` copy nguyên hàm `updateRoomRating` từ `reviews.service.ts` — hai bản phải sửa cùng lúc.
 - `AiService` ném lỗi trong hàm dựng nếu thiếu `GEMINI_API_KEY` (`backend/src/analytics/ai.service.ts`), nên toàn bộ backend không khởi động được khi thiếu biến này. Đây là hành vi "thiếu cấu hình là cấm" nhưng chặn cả những luồng không dùng AI (đăng nhập, đăng tin) — xem `BR-DATA-005`.
 
@@ -129,7 +128,7 @@ Ba loại trạng thái "không nằm trong CSDL" đang tồn tại cần biết
 | Bộ đệm ước lượng giá | `PriceEstimatorService.aiEstimateCache` | Như trên |
 | Danh sách socket đang nối | `ChatGateway.connectedUsers` | Một bản chạy thì đủ; thêm bản thứ hai thì tin nhắn chỉ tới đúng tiến trình |
 
-Có **Redis trong README gốc** và trong danh sách tính năng, nhưng **không có trong code**: `backend/src` không import client Redis, `docker-compose.yml` chỉ dựng `postgres`. Chưa có gì chạy trên Redis. Bộ đệm thật đang nằm in-memory như bảng trên; dùng Redis thật là câu hỏi chờ chốt `LC-004` ở [docs/progress/pending/tech.md](../progress/pending/tech.md).
+Không dùng Redis ở giai đoạn hiện tại (`LC-004` đã chốt, [ADR-017](decisions.md)): `backend/src` không import client Redis, `docker-compose.yml` chỉ dựng `postgres`. Bộ đệm thật giữ in-memory như bảng trên cho tới khi chạy nhiều instance backend.
 
 ## 6. Dịch vụ ngoài
 
@@ -142,7 +141,7 @@ Có **Redis trong README gốc** và trong danh sách tính năng, nhưng **khô
 | Overpass API | Tìm tiện ích trong bán kính quanh phòng (hai máy chủ dự phòng) | `backend/src/analytics/neighborhood.service.ts` |
 | Gmail SMTP qua nodemailer | Gửi mã đặt lại mật khẩu 6 số, hiệu lực 10 phút | `backend/src/auth/mail.service.ts` |
 
-Không có SendGrid. README gốc nhắc Google Maps cho bản đồ, nhưng code hiện tại dùng Leaflet + ô bản đồ `mt1.google.com` + Nominatim/Overpass, xem ADR-010.
+Không có SendGrid. Bản đồ dùng Leaflet + ô `tile.openstreetmap.org` (`LC-003` đã chốt, `WEB-005`) + Nominatim/Overpass, xem ADR-010.
 
 ## 7. Nợ kỹ thuật
 
@@ -150,13 +149,12 @@ Không có SendGrid. README gốc nhắc Google Maps cho bản đồ, nhưng cod
 
 | Mã | Việc | Ảnh hưởng |
 |---|---|---|
-| `ENG-002` | Đồng bộ schema ↔ migration | Trạng thái `PENDING` và các cột thiếu có thể làm hỏng luồng thật; chi tiết ở [data-model.md](data-model.md) mục 4 và mã `API-001` |
 | `ENG-010` | Chủ phòng đổi trạng thái qua API không có tác dụng | Ba nút ở `/dashboard` báo thành công nhưng không đổi gì |
 | `API-003` | Gộp hàm tính lại `avgRating` | Hai bản sao ở `reviews` và `admin` |
-| `ENG-001` | Tách `rooms.service.ts` (1.883 dòng) | Chạm trần 500 dòng, khó review |
-| `ENG-009` | Phân quyền `Role` enum → năng lực (chờ `LC-001`) | Thêm vai trò phải sửa nhiều chỗ |
+| `ENG-009` | Phân quyền `Role` enum → năng lực (`LC-001` đã chốt, `ADR-011`) | Thêm vai trò phải sửa nhiều chỗ |
 | `ENG-008` | Dựng `packages/` và workspace | Hiện chép kiểu dữ liệu tay giữa hai app |
-| `ENG-006` | Bỏ mật khẩu CSDL khỏi `docker-compose.yml`, thêm `.env.example` | `POSTGRES_PASSWORD: 2004` nằm trong file được commit |
 | `ENG-012` | `AiService` ném lỗi khi thiếu `GEMINI_API_KEY` trong hàm dựng | Thiếu khoá AI là cả backend không khởi động |
+
+Đã đóng ở M1: `ENG-001` (tách `rooms.service.ts`, xem [done/backend/rooms.md](../progress/done/backend/rooms.md)), `ENG-002` (đồng bộ schema ↔ migration, xem [done/backend/db.md](../progress/done/backend/db.md)) và `ENG-006` (tham số hóa `docker-compose.yml` + thêm `backend/.env.example`, xem [done/backend/infra.md](../progress/done/backend/infra.md)).
 
 Khung ghim phiên bản chính xác (`^x.y.z` → `x.y.z`) **chưa có mã riêng**; ghi ở [tech-stack.md](../tech-stack.md) mục 6 và xin số mới ở `backend.md`/`frontend.md` khi bắt đầu làm.

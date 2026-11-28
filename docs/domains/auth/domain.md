@@ -90,9 +90,9 @@ Xem tính năng đề xuất ở [features-roadmap.md](../../proposals/features-
 | Quyết định | Mã | Lý do | Ảnh hưởng tới module |
 |---|---|---|---|
 | JWT access 15 phút + refresh 7 ngày, payload `{ sub, email, role }` | [ADR-008](../../architecture/decisions.md) | Đã chạy, đủ đơn giản | Vai trò trong token cũ tối đa 15 phút; đổi vai trò phải xoay token (web làm ở `personal.tsx` dòng 74–80) |
-| Web lưu token ở `localStorage` (cách lưu **chờ chốt**) | [ADR-009](../../architecture/decisions.md) | Chưa chốt; `localStorage` đọc được bằng JavaScript | `frontend/src/lib/axios.ts` interceptor 401 gọi `/auth/refresh` một lần cho cả hàng đợi |
+| Web lưu token ở `localStorage` + `Bearer` cho đợt hiện tại; chuyển cookie `HttpOnly` là việc riêng trước mở công khai | [ADR-009](../../architecture/decisions.md) | Đã chốt giữ Bearer cho đợt hiện tại; chuyển cookie `HttpOnly` là hạng mục bảo mật riêng trước mở công khai | `frontend/src/lib/axios.ts` interceptor 401 gọi `/auth/refresh` một lần cho cả hàng đợi |
 | Thiếu `JWT_SECRET` thì ứng dụng dừng | `BR-DATA-005` | Nguyên tắc N6, cấm chạy nới lỏng | `strategies/jwt.strategy.ts` dòng 11–14 ném lỗi trong hàm dựng |
-| Phân quyền theo `Role` enum | [ADR-011](../../architecture/decisions.md), `LC-001` | Ba vai trò đủ dùng | Guard so tên vai trò, là nợ khi chuyển sang năng lực |
+| Phân quyền theo `Role` enum (`LC-001` đã chốt chuyển sang năng lực) | [ADR-011](../../architecture/decisions.md), `LC-001` | Code hiện dùng ba vai trò; `LC-001` đã chốt chuyển sang `User.capabilities` (`ENG-009`) | Guard so tên vai trò, cấm thêm nhánh mới (`ENG-009`) |
 | Phản hồi quên mật khẩu luôn cùng một câu | `BR-USER-005` | Chống dò email | `forgotPassword` trả cùng thông điệp ở cả hai nhánh |
 
 ---
@@ -320,7 +320,7 @@ Không có.
 | Vòng đời token | access 15 phút, refresh 7 ngày, không danh sách thu hồi | đọc payload | `generateTokens` |
 | Bảo mật — token | lưu `localStorage`, chưa HttpOnly | review, `ADR-009` | `frontend/src/lib/axios.ts` |
 | Bảo mật — OTP | 10⁶ khả năng, không đếm số lần thử, không giới hạn tần suất xin mã | chưa có | `auth.service.ts` |
-| Bảo mật — CSDL | `password_reset_codes` **chưa có migration** | `ENG-002` | [data-model.md](../../architecture/data-model.md) mục 4 |
+| Bảo mật — CSDL | `password_reset_codes` đã đồng bộ migration (`20261127000002_sync_schema_with_migrations`) | `ENG-002` / `API-001` đã đóng | [data-model.md](../../architecture/data-model.md) mục 4 |
 | Dữ liệu cá nhân | email lưu trong `password_reset_codes` vĩnh viễn (không có việc dọn) | chưa có | `schema.prisma` dòng 241–251 |
 
 ---
@@ -333,9 +333,9 @@ Không có.
 | `BR-USER-006` | Không đếm số lần thử mã, không giới hạn tần suất xin mã | dò 10⁶ mã; spam email | thêm cột `attempts` và chặn theo email/IP |
 | `BR-DATA-005` | Chỉ `JWT_SECRET` được kiểm; `JWT_REFRESH_SECRET`, `GOOGLE_CLIENT_ID`, `MAIL_USER`, `MAIL_PASS` thiếu thì lỗi mờ ở lúc dùng | khởi động "thành công" nhưng hỏng khi gọi | kiểm cả bộ trong `ConfigModule` validate |
 | `BR-DATA-003` | `login`/`googleLogin` bóc `passwordHash` sau khi đọc cả bản ghi | thêm cột nhạy cảm là tự lộ | `select` tường minh |
-| `ENG-002` | `password_reset_codes` và `users.googleId` chưa có migration | trên máy chủ sạch, đăng nhập Google và quên mật khẩu hỏng | migration đồng bộ theo [data-model.md](../../architecture/data-model.md) mục 4 |
-| `ENG-003` | Không có test | sửa guard/token không ai phát hiện | test theo mục 14 |
-| `ENG-009` | Guard so `user.role` | chờ `LC-001` | chuyển sang năng lực khi chốt |
+| `ENG-002` | `password_reset_codes` và `users.googleId` đã có migration (`20261127000002_sync_schema_with_migrations`) | Đã đóng ở M1 (`ENG-002` / `API-001`) | đã xong — xem [done/backend/db.md](../../progress/done/backend/db.md) |
+| `ENG-003` | Chưa có unit test cho `auth` | sửa guard/token không ai phát hiện | phần còn lại của `ENG-003`: viết test theo mục 14 |
+| `ENG-009` | Guard so `user.role` | `LC-001` đã chốt (`ADR-011`) | triển khai chuyển sang `User.capabilities` ở `ENG-009` |
 | — | Không có endpoint đăng xuất, không danh sách thu hồi refresh | token còn sống tới 7 ngày sau khi "đăng xuất" | đăng xuất chỉ xoá ở trình duyệt là đủ với `ADR-009` hay cần chặn ở server — **chưa có mã, cần chủ dự án chốt** |
 | — | `MailService` cấu hình cứng `service: 'gmail'`, không có chế độ thử | không test được luồng quên mật khẩu offline | thêm `MAIL_TRANSPORT` cho môi trường dev |
 | — | `verifyResetCode` và `resetPassword` chép cùng một truy vấn kiểm mã | sửa một chỗ, quên chỗ kia | gom thành `findValidCode(email, code)` |
@@ -343,14 +343,14 @@ Không có.
 | — | `googleLogin` khai `payload: any` và tắt 3 luật `no-unsafe-*` đầu file `auth.service.ts` | che lỗi kiểu | thêm kiểu `GooglePayload` |
 | — | `jwt.guard.ts` thông điệp viết sai chính tả `'Invalid or exprired token'` | câu lỗi lộ ra người dùng | sửa chữ; **chưa xác minh** web có hiện nguyên câu này không |
 | — | `AdminGuard`/`LandlordGuard` `return false` khi không có `user` (không ném lỗi) | Nest trả 403 thay vì 401 | đặt `JwtGuard` trước là đủ; ghi để không sửa nhầm |
-| `LC-001` | Bảng năng lực thay vai trò | — | chờ chốt |
+| `LC-001` | Bảng năng lực thay vai trò | đã chốt (`ADR-011`) | triển khai ở `ENG-009` và `WEB-007` |
 | — | FR đề xuất đặt ở [features-roadmap.md](../../proposals/features-roadmap.md), bố cục màn ở [screen-map.md](../../frontend/screen-map.md) | — | — |
 
 ---
 
 # 14. Kiểm thử
 
-Hiện **không có test nào** trong `backend/src` và `frontend/` ([ADR-016](../../architecture/decisions.md)).
+Backend hiện có 6 bộ unit test (24 test cho `fraud`, `reviews`, `analytics`) và smoke test E2E ở `backend/test/app.e2e-spec.ts`; module `auth` và `frontend/` hiện chưa có test riêng ([ADR-016](../../architecture/decisions.md), phần còn lại của `ENG-003` / `WEB-003`).
 
 | Mã AC | Kịch bản | Mức | Đã có |
 |---|---|---|---|

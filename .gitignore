@@ -7,13 +7,21 @@ node_modules/
 
 # Environment
 .env
-.env.local
-.env.*.local
+.env.*
+.env*.local
+!.env.example
+!backend/.env.example
 
 # Build
 .next/
 dist/
 build/
+
+# Playwright (WEB-003)
+frontend/test-results/
+frontend/playwright-report/
+frontend/blob-report/
+frontend/.playwright/
 
 # Logs
 *.log

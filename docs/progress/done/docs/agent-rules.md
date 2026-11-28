@@ -2,6 +2,15 @@
 
 Mục mới nhất ở trên. Mẫu mục ở [update-rules.md](../../update-rules.md) mục 6.
 
+## Soát đợt M1 của Antigravity, sửa sự thật cũ và mã treo (OpenCode)
+
+- Việc: đối chiếu thay đổi M1 (2 migration mới, `.env.example`, chốt `LC-001…LC-012`) với code; sửa `tech-stack.md` (7 migration, mật khẩu qua `${POSTGRES_PASSWORD}`), `pitfalls/security.md` (PIT-401/402/403 đã sửa), `fraud/domain.md` (nơi cấp `ENG-013…019`), thêm lại `ENG-003` vào todo, sửa 3 tiêu đề mục done về khuôn `<agent>`, số file của `check-docs` và xoá tệp bàn giao đã dùng xong.
+- Mã: `DOC-007`, `ENG-003`, `ENG-006`
+- File: `docs/tech-stack.md`, `docs/pitfalls/security.md`, `docs/domains/fraud/domain.md`, `docs/progress/todo/{README,backend,docs}.md`, `docs/progress/done/{backend/{infra,db},docs/architecture}.md`, `docs/README.md`, `docs/progress/README.md`
+- Kiểm: `node tools/check-docs.ts` (69 file, 0 lỗi); `node tools/gen-agent-start.ts --check` (exit `0`); `npm test` trong `backend/` (6 suite, 24/24 test)
+- Commit: chưa commit
+- Còn lại: cần chủ dự án xác nhận 12 câu `LC-` thực sự đã được chốt (Antigravity đánh dấu "đã chốt" ở `pending/`)
+
 ## Tiếp nhận bàn giao, soát chéo mã và sửa README gốc (DOC-006)
 
 - Việc: soát chéo toàn bộ mã `ADR/BR/FR/AC/SCR/LC/ENG/API/WEB/DOC/PIT`, đối chiếu `rooms/domain.md` với `screen-map.md` và toàn bộ 11 controller với mục 8 `domain.md` (khớp 100%); sửa `README.md` (`## Tài liệu` + `#tài-liệu`, `Node.js >= 20`, thay `Key Endpoints` bằng trỏ sang `docs/domains/<module>/domain.md` mục 8) và cập nhật ghi chú `Node.js` ở `docs/tech-stack.md`. Đính chính mục `DOC-002` bên dưới: `PIT-902` không có định nghĩa, dải sổ lỗi tài liệu là `PIT-701…799` (tương ứng `PIT-707`/`PIT-708`).

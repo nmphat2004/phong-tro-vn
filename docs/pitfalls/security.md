@@ -1,6 +1,6 @@
 # Sổ lỗi — Bảo mật
 
-> **Tóm tắt:** Lỗi đã thấy thật: `backend/.env` giữ mật khẩu CSDL, `docker-compose.yml` hardcode mật khẩu `2004`, `backend/.env.supabase` đang được git theo dõi, JWT lưu trong `localStorage` (rủi ro XSS), OTP lưu chữ thường và không giới hạn số lần thử, không có rate limit. Mỗi dòng dẫn `file:dòng` đã kiểm.
+> **Tóm tắt:** Lỗi đã thấy thật: `backend/.env` giữ mật khẩu CSDL (đã chuyển sang `${POSTGRES_PASSWORD}`, cần xoay mật khẩu cũ), `docker-compose.yml` từng hardcode mật khẩu `2004`, `backend/.env.supabase` từng được git theo dõi (đã gỡ index), JWT lưu trong `localStorage` (rủi ro XSS), OTP lưu chữ thường và không giới hạn số lần thử, không có rate limit. Mỗi dòng dẫn `file:dòng` đã kiểm.
 > **Đọc khi:** Mọi lần review bảo mật, hoặc khi chạm `.env`, token, OTP, phân quyền, trước khi đưa lên máy chủ.
 > **Không cần đọc nếu:** Sửa giao diện tĩnh không chạm dữ liệu người dùng.
 
@@ -12,9 +12,9 @@ Không đọc hay in nội dung `backend/.env`, `backend/.env.supabase`, `fronte
 
 | Mã | Lỗi | Hậu quả | Cách tránh | Nguồn | Thi hành | Gặp lại |
 |---|---|---|---|---|---|---|
-| PIT-401 | `docker-compose.yml` hardcode `POSTGRES_PASSWORD: 2004` (ngắn, dễ đoán) | Mật khẩu CSDL nằm trong lịch sử git vĩnh viễn; ai đọc repo cũng biết mật khẩu mặc định và thử trên server | `environment: POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}` đọc từ `.env`; xoay mật khẩu; xóa mật khẩu khỏi `README.md:206` (`ENG-006`, `DOC-003`) | `docker-compose.yml:9`; `README.md:206` | ghi | 0 |
-| PIT-402 | `backend/.env` đã bị `.gitignore` bỏ qua, nhưng **không có `.env.example`**, nên không ai biết cần biến nào | Người mới (hoặc agent) tạo `.env` bằng cách chép từ README kèm mật khẩu yếu; khi triển khai phải đoán biến | `backend/.env.example` chỉ có tên biến và giá trị mẫu (`ENG-006`); biến mới phải thêm vào đó | `.gitignore` (dòng `.env`); `backend/` không có `.env.example`; danh sách biến ở `README.md:199-234` | ghi | 0 |
-| PIT-403 | `backend/.env.supabase` **đang được git theo dõi** (`git ls-files` liệt kê), trong khi `.gitignore` có `.env.*.local` chứ không có mẫu `.env*` | File nối tới CSDL Supabase nằm trong repo; nếu có chuỗi kết nối kèm mật khẩu thì đã lộ, phải xoay khóa trên Supabase | `git rm --cached backend/.env.supabase`; thêm `.env*` (trừ `.env.example`) vào `.gitignore`; xoay mật khẩu nếu repo đã từng đẩy lên | `git ls-files` (kết quả gồm `backend/.env.supabase`); `.gitignore` | ghi | 0 |
+| PIT-401 | `docker-compose.yml` hardcode `POSTGRES_PASSWORD: 2004` (ngắn, dễ đoán) | Mật khẩu CSDL nằm trong lịch sử git vĩnh viễn; ai đọc repo cũng biết mật khẩu mặc định và thử trên server | Đã sửa ở `ENG-006`: `environment: POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}` đọc từ `.env`; vẫn phải xoay mật khẩu cũ trong lịch sử git và xóa khỏi `README.md:206` (`DOC-003`) | `docker-compose.yml:9` | ghi | 0 |
+| PIT-402 | `backend/.env` đã bị `.gitignore` bỏ qua, nhưng **không có `.env.example`**, nên không ai biết cần biến nào | Người mới (hoặc agent) tạo `.env` bằng cách chép từ README kèm mật khẩu yếu; khi triển khai phải đoán biến | Đã sửa ở `ENG-006`: `backend/.env.example` chỉ có tên biến và giá trị mẫu; biến mới phải thêm vào đó | `.gitignore` (dòng `.env`); `backend/.env.example` | ghi | 0 |
+| PIT-403 | `backend/.env.supabase` **đang được git theo dõi** (`git ls-files` liệt kê), trong khi `.gitignore` có `.env.*.local` chứ không có mẫu `.env*` | File nối tới CSDL Supabase nằm trong repo; nếu có chuỗi kết nối kèm mật khẩu thì đã lộ, phải xoay khóa trên Supabase | Đã sửa ở `ENG-006`: `git rm --cached backend/.env.supabase`; `.gitignore` dùng `.env*` (trừ `.env.example`); vẫn phải xoay mật khẩu vì file từng được theo dõi | `git ls-files` (không còn `backend/.env.supabase`); `.gitignore` | ghi | 0 |
 | PIT-404 | `chat.gateway.ts` đặt CORS `origin: process.env.FRONTEND_URL`; biến không đặt thì `origin` là `undefined` và Socket.io cho mọi origin | Quên biến ở production là mở WebSocket từ bất kỳ trang nào | Thiếu biến thì từ chối khởi động thay vì im lặng cho qua; kiểm cùng `main.ts:9` (`app.enableCors`) | `backend/src/chat/chat.gateway.ts:21`; `backend/src/main.ts:9` | ghi | 0 |
 
 ## Token và phiên
@@ -39,7 +39,7 @@ Không đọc hay in nội dung `backend/.env`, `backend/.env.supabase`, `fronte
 | Mã | Lỗi | Hậu quả | Cách tránh | Nguồn | Thi hành | Gặp lại |
 |---|---|---|---|---|---|---|
 | PIT-412 | IP người viết review lưu nguyên văn trong `Review.ipAddress` (`@Ip()` của Nest), không có thời hạn xóa | Dữ liệu cá nhân lưu vô thời hạn; luật chống đánh giá ảo chỉ cần IP trong 24 giờ | Job xóa/băm sau 90 ngày (`LC-010`); `select` không lấy `ipAddress` khi trả API | `backend/src/reviews/reviews.controller.ts:51`, `:64`; `backend/prisma/schema.prisma:134` | ghi | 0 |
-| PIT-413 | `findOne` phòng công khai trả `owner.phone` cho mọi người, kể cả người chưa đăng nhập | Chủ phòng bị gọi làm phiền; số điện thoại là dữ liệu cá nhân | Chỉ trả `phone` khi người xem đã đăng nhập và có hội thoại với chủ phòng, hoặc thay bằng nút "Liên hệ qua chat" | `backend/src/rooms/rooms.service.ts:164-200` (`select` gồm `phone`) | ghi | 0 |
+| PIT-413 | `findOne` phòng công khai trả `owner.phone` cho mọi người, kể cả người chưa đăng nhập | Chủ phòng bị gọi làm phiền; số điện thoại là dữ liệu cá nhân | Chỉ trả `phone` khi người xem đã đăng nhập và có hội thoại với chủ phòng, hoặc thay bằng nút "Liên hệ qua chat" | `backend/src/rooms/rooms.service.ts:42-78` (`findOne`, `select` gồm `phone`) | ghi | 0 |
 
 ## Chưa xác minh
 

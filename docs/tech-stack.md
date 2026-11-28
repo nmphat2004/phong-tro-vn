@@ -13,9 +13,11 @@ Trạng thái: **Đang dùng** = có trong code hoặc cấu hình; **Khai nhưn
 | Công nghệ | Phiên bản khai | Bản cài | Nơi dùng | Trạng thái |
 |---|---|---|---|---|
 | Node.js | không khai (`engines` không có) | — | Cả hai app | Đang dùng; README ghi "Node.js >= 20" (theo `engines` của `next` `>=20.9.0` và `@nestjs/core` `>= 20`) |
-| npm | không khai (`packageManager` không có) | — | Cả hai app, `package-lock.json` riêng | Đang dùng (ADR-006) |
+| npm | không khai (`packageManager` không có) | — | Cả hai app, `package-lock.json` riêng | Đang dùng (`ADR-006`, `LC-002` đã chốt: giữ `npm` + `file:` cho `packages/`) |
 | TypeScript | backend `^5.7.3`, frontend `^5` | 5.9.3 (cả hai) | Backend Nest, web Next | Đang dùng |
 | PostgreSQL | image `postgres:15-alpine` | tag 15 | `docker-compose.yml` | Đang dùng |
+| `@phongtro/shared-types` | `0.1.0` (ghim, `private: true`) | nội bộ `packages/shared-types` | Backend + frontend, khai `"file:../packages/shared-types"` | Đang dùng (`ENG-008`); gói chưa khai `typescript` riêng nên build mượn `tsc` của `backend/` |
+| `@playwright/test` | **`1.56.1` (ghim)** | 1.56.1 | `frontend/e2e/`, `frontend/playwright.config.ts` | Đang dùng (`WEB-003`); ba luồng: đăng nhập, tìm phòng, đăng tin |
 
 ## 2. Frontend — `frontend/` (Next.js App Router)
 
@@ -84,10 +86,10 @@ Trạng thái: **Đang dùng** = có trong code hoặc cấu hình; **Khai nhưn
 | Công nghệ | Phiên bản khai | Bản cài | Nơi dùng | Trạng thái |
 |---|---|---|---|---|
 | PostgreSQL | `postgres:15-alpine` | tag 15 | `docker-compose.yml`, dịch vụ `postgres`, cổng `5432`, volume `postgres_data` | Đang dùng |
-| Prisma Migrate | 5.22.0 | 5.22.0 | `backend/prisma/migrations/` — 5 thư mục; lệch schema, xem `ENG-002` | Đang dùng nhưng **chưa đồng bộ** |
-| Redis | — | — | README gốc nhắc "cache and session", `docker-compose.yml` **không có** dịch vụ Redis | Chỉ khai trong tài liệu (ADR-015, `LC-004` ở [pending/tech.md](progress/pending/tech.md)) |
+| Prisma Migrate | 5.22.0 | 5.22.0 | `backend/prisma/migrations/` — 7 thư mục, đã đồng bộ (`ENG-002`/`API-001`) | Đang dùng |
+| Redis | — | — | Đã chốt bỏ khỏi stack (`LC-004`, `ADR-017`); `docker-compose.yml` chỉ dựng `postgres` | Không dùng (đã chốt ở [pending/tech.md](progress/pending/tech.md)) |
 
-`docker-compose.yml` chỉ dựng một dịch vụ `postgres`; backend và frontend chạy bằng `npm` trên máy. Mật khẩu CSDL đang ghi cứng trong file được commit — nợ bảo mật, `ENG-006`.
+`docker-compose.yml` chỉ dựng một dịch vụ `postgres`; backend và frontend chạy bằng `npm` trên máy. Mật khẩu CSDL đọc từ `${POSTGRES_PASSWORD}` (mẫu ở `backend/.env.example`) — `ENG-006` đã xong; mật khẩu cũ `2004` vẫn nằm trong lịch sử git nên phải xoay.
 
 ## 5. Dịch vụ ngoài
 
@@ -98,7 +100,7 @@ Trạng thái: **Đang dùng** = có trong code hoặc cấu hình; **Khai nhưn
 | Google Identity | `@react-oauth/google` 0.13.5 (web), `google-auth-library` 10.6.2 (máy chủ) | Đăng nhập Google | Đang dùng |
 | Nominatim (OpenStreetMap) | API công cộng, `axios` | `rooms/geocoding.service.ts`, `analytics/geocoding.service.ts`, `analytics/neighborhood.service.ts` | Đang dùng |
 | Overpass API | API công cộng (`overpass-api.de`, `overpass.kumi.systems`) | `analytics/neighborhood.service.ts` | Đang dùng |
-| Ô bản đồ Google | URL `mt1.google.com/vt/...` | `frontend/src/components/room/room-map.tsx` | Đang dùng, **chưa chốt quyền dùng** — `LC-003` ở [pending/tech.md](progress/pending/tech.md) |
+| Ô bản đồ | URL `mt1.google.com/vt/...` (đang chuyển sang `tile.openstreetmap.org`) | `frontend/src/components/room/room-map.tsx` | `LC-003` đã chốt `ADR-010`: chuyển sang `tile.openstreetmap.org` ở `WEB-005` |
 | Gmail SMTP | `nodemailer` 8.0.7, `service: 'gmail'` | `backend/src/auth/mail.service.ts`; biến `MAIL_USER`, `MAIL_PASS` | Đang dùng |
 
 ## 6. Ghim bản chính xác
@@ -111,9 +113,9 @@ Hầu hết phụ thuộc khai dạng `^x.y.z`: bản thật chỉ cố định 
 |---|---|---|
 | Chuyển mọi `^x.y.z` thành `x.y.z` bằng đúng bản trong lockfile (bảng trên) | chưa có số — xin ở [todo/backend.md](progress/todo/backend.md) hoặc [todo/frontend.md](progress/todo/frontend.md) | Giữ `package-lock.json`; chạy `npm ci` sau khi sửa để kiểm |
 | Ghim ảnh `postgres:15-alpine` sang tag cụ thể (ví dụ `postgres:15.13-alpine`) | như trên | `15-alpine` trôi theo bản vá; ghim để dựng lại môi trường giống nhau |
-| Khai `engines.node` và `packageManager` ở hai `package.json` | như trên | Chưa có; `LC-002` ở [pending/tech.md](progress/pending/tech.md) chốt npm hay pnpm trước |
+| Khai `engines.node` và `packageManager` ở hai `package.json` | như trên | Chưa có; `LC-002` đã chốt giữ `npm` + `file:` dependency cho `packages/*` (`ADR-006`) |
 | Bỏ gói khai mà không dùng | như trên | Lần rà đầu: `motion`, `next-themes`, `tw-animate-css`, `@dnd-kit/*` **đều có dùng** — không bỏ |
-| Thêm `.env.example` vào `backend/` | `ENG-006` | Hiện biến môi trường chỉ có trong README gốc |
+| Thêm `.env.example` vào `backend/` | `ENG-006` (đã xong) | `backend/.env.example` đã có, chỉ ghi tên biến và giá trị mẫu |
 
 ## 7. Lệch đã biết
 
@@ -121,8 +123,8 @@ Hầu hết phụ thuộc khai dạng `^x.y.z`: bản thật chỉ cố định 
 |---|---|---|
 | README gốc ghi **Next.js 14** | `frontend/package.json` khai `next: 16.1.6`, `react: 19.2.3` | Sửa README gốc, hoặc chép sự thật này lên README và coi README là nguồn. Tài liệu này theo `package.json` |
 | README gốc ghi Tailwind mà không nêu bản | `frontend/package.json` khai `tailwindcss: ^4` → 4.2.1 | Ghi bản 4 vào README |
-| README gốc ghi **Redis** dùng cho đệm và phiên | Không có client Redis trong code; `docker-compose.yml` không có Redis; phiên là JWT ở `localStorage` | Xoá Redis khỏi README hoặc thêm thật (`LC-004` ở [pending/tech.md](progress/pending/tech.md)) |
-| README gốc ghi `NEXT_PUBLIC_GOOGLE_MAPS_API_KEY` | Code web không đọc biến này; bản đồ dùng Leaflet + ô `mt1.google.com` | Chốt nhà cung cấp ô bản đồ (`LC-003`) rồi sửa cả README và biến môi trường |
+| README gốc ghi **Redis** dùng cho đệm và phiên | Không có client Redis trong code; `docker-compose.yml` không có Redis (`LC-004` đã chốt bỏ Redis, `ADR-017`) | Đã xoá Redis khỏi tài liệu stack |
+| README gốc ghi `NEXT_PUBLIC_GOOGLE_MAPS_API_KEY` | Code web không đọc biến này; bản đồ dùng Leaflet (`LC-003` đã chốt `tile.openstreetmap.org`, `WEB-005`) | Đã chốt `ADR-010`; sửa code ở `WEB-005` |
 | README gốc ghi cổng API `4000` trong biến mẫu | `main.ts` mặc định `8080` | Sửa mẫu biến môi trường trong README |
 | README gốc ghi frontend chạy "Redis, NestJS backend, Next.js" bằng `docker-compose up` | `docker-compose.yml` chỉ có `postgres` | Sửa README |
 | `backend/package.json` khai `jest` nhưng không có test | Chỉ `test/app.e2e-spec.ts` (stub) | `ENG-003` ở [todo/backend.md](progress/todo/backend.md) |

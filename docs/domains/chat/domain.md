@@ -111,7 +111,7 @@ Ghi chú: `frontend/src/stores/chat.store.ts` có `unreadCount`, `incrementUnrea
 | Số chưa đọc chat và số thông báo tách riêng | `BR-CHAT-006` | Một tin nhắn vừa là tin vừa là thông báo, cộng cả hai là đếm hai lần | `getUnreadSummary`, `getUnreadCount` lọc `type != 'NEW_MESSAGE'` |
 | Socket dùng lại access token JWT | [ADR-008](../../architecture/decisions.md) | Có sẵn token, không thêm cơ chế xác thực thứ hai | `handleConnection` verify bằng `JWT_SECRET` |
 | Gateway và controller chạy chung tiến trình | [system-overview.md](../../architecture/system-overview.md) mục "Thành phần" | Không chia microservice | `ChatController` gọi thẳng `ChatGateway.broadcastNewMessage` |
-| Danh sách socket giữ trong `Map` ở bộ nhớ | `LC-004` ([tech.md](../../progress/pending/tech.md)) | Một bản chạy là đủ | Chạy nhiều bản thì tin chỉ tới tiến trình có socket |
+| Danh sách socket giữ trong `Map` ở bộ nhớ | `LC-004` đã chốt ([ADR-017](../../architecture/decisions.md)) | Một bản chạy là đủ | Chạy nhiều bản thì tin chỉ tới tiến trình có socket |
 
 ---
 
@@ -319,7 +319,7 @@ Lệch cần biết (xem mục 13): `typing`/`stop_typing` phát payload `{ user
 
 # 9. Phân quyền
 
-`Role` enum hiện là cách phân quyền ([ADR-011](../../architecture/decisions.md), `LC-001`). Module này **không** rẽ nhánh theo vai trò; nó kiểm theo tư cách thành viên hội thoại.
+`Role` enum hiện là cách phân quyền ([ADR-011](../../architecture/decisions.md), `LC-001` đã chốt). Module này **không** rẽ nhánh theo vai trò; nó kiểm theo tư cách thành viên hội thoại.
 
 | Vai trò | Được làm | Chỗ kiểm | Tách nhiệm |
 |---|---|---|---|
@@ -362,8 +362,8 @@ Vào từ: `/rooms/[id]` nút "Liên hệ qua chat" (`rooms/[id]/page.tsx` dòng
 | Chống trùng tin | client dedupe theo `msg.id` khi nhận `new_message` hai lần | đọc code | `chat.store.ts` dòng 46–51 |
 | Phiên socket | `Map<userId, Set<socketId>>` trong bộ nhớ một tiến trình; mất khi khởi động lại | đọc code | `chat.gateway.ts` dòng 29 |
 | Bảo mật | token qua `handshake.auth`; CORS chỉ đặt `FRONTEND_URL`, thiếu biến thì nhận mọi origin | `PIT-404` | `chat.gateway.ts` dòng 21; [pitfalls/security.md](../../pitfalls/security.md) |
-| Dữ liệu cá nhân | nội dung tin nhắn lưu vĩnh viễn, không có thời hạn xoá; xoá phòng xoá luôn hội thoại | `LC-010`, `BR-ROOM-008` | [data-model.md](../../architecture/data-model.md) mục 3.4 |
-| Log | `console.log` ghi `userId` và `socketId` mỗi lần nối/ngắt, mỗi lần join | `BR-DATA-006` | `chat.gateway.ts` dòng 73, 92, 112 |
+| Dữ liệu cá nhân | nội dung tin nhắn giữ 24 tháng (`LC-010` đã chốt); ẩn mềm phòng giữ chứng từ (`BR-ROOM-008`, `LC-011` đã chốt) | `LC-010`, `BR-ROOM-008` | [data-model.md](../../architecture/data-model.md) mục 3.4 |
+| Log | `Logger` của Nest ghi `userId` và `socketId` mỗi lần nối/ngắt, mỗi lần join (đã sửa ở `ENG-005`) | `BR-DATA-006` | `chat.gateway.ts` (`handleConnection`, `handleDisconnect`, `handleJoin`) |
 
 ---
 
@@ -371,10 +371,10 @@ Vào từ: `/rooms/[id]` nút "Liên hệ qua chat" (`rooms/[id]/page.tsx` dòng
 
 | Mã | Nội dung | Ảnh hưởng | Đề xuất |
 |---|---|---|---|
-| `ENG-005` | `chat.gateway.ts` tắt 5 luật ESLint (`no-floating-promises`, `no-unsafe-argument`, `no-unsafe-member-access`, `require-await`, `no-unsafe-assignment`) và dùng `console.log` thay `Logger` | lỗi kiểu và promise treo không bị bắt; log không có cấu trúc | bật lại từng luật, đổi sang `Logger`, khai kiểu cho payload JWT |
+| `ENG-005` | ~~`chat.gateway.ts` tắt 5 luật ESLint và dùng `console.log` thay `Logger`~~ — đã bật lại hết, đổi sang `Logger`, khai kiểu payload JWT ([done/backend/chat.md](../../progress/done/backend/chat.md)) | — | — |
 | `ENG-005` | `chat.service.ts` tắt 4 luật `no-unsafe-*` ở đầu file | che lỗi kiểu ở toàn bộ service | bật lại sau khi khai kiểu cho `req.user` |
 | `ENG-005` | `handleConnection` bắt lỗi bằng `catch {}` rỗng rồi `disconnect()` | token hết hạn, thiếu `JWT_SECRET` hay sai chữ ký đều im lặng; không ai biết vì sao client bị ngắt | log lý do ở mức `warn`, không ghi token |
-| `ENG-003` | Không có test nào cho module | `BR-CHAT-001…008` đều ghi "chưa code" ở cột thi hành | viết test theo mục 14 |
+| `ENG-003` | Chưa có unit/integration test cho module `chat` | `BR-CHAT-001…008` chưa được phủ test tự động | viết test theo mục 14 (phần còn lại của `ENG-003`) |
 | — | `canAccessConversation` và `saveMessage` trả 403 cho người ngoài nhưng `typing`, `stop_typing`, `leave_conversation` không kiểm quyền | người ngoài vẫn phát được chỉ báo gõ vào room nếu biết `conversationId` | kiểm `canAccessConversation` ở mọi sự kiện có `conversationId` |
 | — | `typing` phát `{ userId }` nhưng `useSocket.ts` đọc `{ conversationId }` | chỉ báo "đang gõ" không chạy đúng | thống nhất payload hai phía |
 | — | `useSocket.ts` không lắng nghe `user_stop_typing` và `notification_created`; `user_typing` tự tắt sau 2 giây cứng (`setTimeout` 2000) | chỉ báo gõ sai và sót tín hiệu thông báo mới | nghe đủ sự kiện, bỏ hẹn giờ phía client |
@@ -385,13 +385,13 @@ Vào từ: `/rooms/[id]` nút "Liên hệ qua chat" (`rooms/[id]/page.tsx` dòng
 | — | `limit`/`page` của `GET .../messages` không qua DTO, không khai kiểu | `limit=100000` đọc hết hội thoại; giá trị lạ thành `NaN` | thêm DTO `@IsInt @Min @Max` |
 | — | `markConversationAsRead` dùng `new Date()`; `getMessages` đọc xong mới đánh dấu | tin đến giữa hai bước bị tính là đã đọc | đánh dấu bằng `max(sentAt)` của trang vừa đọc |
 | — | Phần tử trình duyệt `?conversationId=` không kiểm người dùng có thuộc hội thoại | hiển thị khung chat rỗng thay vì báo lỗi | dựa vào lỗi 403 của `getMessages` |
-| — | Chạy nhiều bản backend thì `connectedUsers` không chia sẻ | tin chỉ tới người nhận ở cùng tiến trình | `LC-004`: Socket.io Redis adapter khi cần |
+| — | Chạy nhiều bản backend thì `connectedUsers` không chia sẻ | tin chỉ tới người nhận ở cùng tiến trình | `LC-004` đã chốt (`ADR-017`): Socket.io Redis adapter khi chạy đa tiến trình |
 
 ---
 
 # 14. Kiểm thử
 
-Không có test nào trong `backend/src` và `frontend/` ([ADR-016](../../architecture/decisions.md)). Danh sách cần viết:
+Backend hiện có 6 bộ unit test (24 test cho `fraud`, `reviews`, `analytics`) và E2E smoke test ở `backend/test/app.e2e-spec.ts`; module `chat` và `frontend/` chưa có test riêng ([ADR-016](../../architecture/decisions.md)). Danh sách cần viết:
 
 | Mã AC | Kịch bản | Mức | Đã có |
 |---|---|---|---|
@@ -416,7 +416,7 @@ Không có test nào trong `backend/src` và `frontend/` ([ADR-016](../../archit
 | `FR-CHAT-003`, `FR-CHAT-006` | `BR-CHAT-003`, `BR-CHAT-007` | `AC-CHAT-003`, `AC-CHAT-009` | — | `limit` không DTO |
 | `FR-CHAT-004`, `FR-CHAT-005` | `BR-CHAT-003`, `BR-CHAT-005`, `BR-CHAT-006` | `AC-CHAT-006` | `ADR-008` | `ENG-005` |
 | `FR-CHAT-007`, `FR-CHAT-010` | `BR-CHAT-006` | `AC-CHAT-007` | — | N+1 ở mục 12 |
-| `FR-CHAT-008`, `FR-CHAT-009` | không có mã (mục 7 ghi chú) | `AC-CHAT-008` | `LC-004` | payload lệch hai phía |
+| `FR-CHAT-008`, `FR-CHAT-009` | không có mã (mục 7 ghi chú) | `AC-CHAT-008` | `LC-004` (`ADR-017`) | payload lệch hai phía |
 | `FR-CHAT-011` | `BR-CHAT-003`, `BR-CHAT-004` | `AC-CHAT-003`, `AC-CHAT-005` | `ADR-008` | `catch {}` im lặng, `PIT-404` |
 | `FR-CHAT-012` | — | — | — | — |
 

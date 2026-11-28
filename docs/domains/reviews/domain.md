@@ -191,7 +191,7 @@ Dẫn từ [business-rules.md](../../business-rules.md) mục đánh giá; khôn
 | `BR-REVIEW-005` | Chỉ `isVerified` hiện công khai và vào `avgRating` | `findByRoom` lọc | code |
 | `BR-REVIEW-006` | `avgRating`, `reviewCount` tính lại sau mỗi thay đổi | `updateRoomRating` | code, chưa test |
 | `BR-REVIEW-007` | Người viết hoặc admin được xóa | `remove` | code |
-| `BR-REVIEW-008` | `reject` thì không lưu; cùng IP thì gỡ xác thực cũ | `create` dòng 156–195 | code; **chính sách cần chốt**, xem `LC-007` |
+| `BR-REVIEW-008` | `reject` thì không lưu; cùng IP thì gỡ xác thực cũ | `create` dòng 156–195 | code; xem `LC-007` đã chốt xác minh đã thuê 3 mức |
 | `BR-REVIEW-009` | Đã đăng là chứng từ, không cho sửa nội dung | `update` hiện **cho sửa** | lệch: chưa thi hành |
 | `BR-REVIEW-010` | `approve` báo chủ phòng, `flag` báo người viết | `create` | code |
 | `BR-REVIEW-011` | AI sắc thái là việc phụ, lỗi không làm hỏng tạo đánh giá | `.catch(console.error)` | code |
@@ -236,7 +236,7 @@ Sự kiện Socket.io: không có.
 | `AiService.generateText` (Gemini) | Gán `sentiment` | nhận xét → 1 từ + JSON | không ảnh hưởng hiển thị; lỗi bị bỏ qua | `BR-REVIEW-011` |
 | `FakeReviewService` | Chặn `reject`, ẩn `flag` | 8 luật điểm → điểm, hành động | điểm ≤ 100; `reject` ≥ 80 | `BR-FRAUD-001…004`, `ADR-012` |
 
-Nội dung nhận xét của người dùng được gửi tới Gemini — cần ghi vào chính sách dữ liệu (`BR-DATA-*`), xem `LC` ở [pending/product.md](../../progress/pending/product.md).
+Nội dung nhận xét của người dùng được gửi tới Gemini — cần ghi vào chính sách dữ liệu (`BR-DATA-008`), theo `LC-010` đã chốt ở [pending/product.md](../../progress/pending/product.md).
 
 ---
 
@@ -266,8 +266,8 @@ Nội dung nhận xét của người dùng được gửi tới Gemini — cầ
 
 | Mã | Nội dung | Ảnh hưởng | Đề xuất |
 |---|---|---|---|
-| `LC-007` | `rentalVerified` luôn `true` khi có hội thoại | tên trường nói dối về việc đã thuê | đổi tên thành `contacted` hoặc xác minh thật |
-| `LC-007`, `LC-010` | Thu hồi theo IP 24 giờ có thể gỡ đánh giá thật của người khác (WiFi chung, mạng di động) | mất đánh giá thật; chưa có thời hạn lưu IP | chốt chính sách: giới hạn theo người/tài khoản, đặt thời hạn lưu IP |
+| `LC-007` (đã chốt) | `rentalVerified` luôn `true` khi có hội thoại | tên trường nói dối về việc đã thuê | triển khai mô hình 3 mức ở `FR-TRUST-002` (`BR-TRUST-001…003`) |
+| `LC-007`, `LC-010` (đã chốt) | Thu hồi theo IP 24 giờ có thể gỡ đánh giá thật của người khác (WiFi chung, mạng di động) | mất đánh giá thật; cần job xóa IP sau 90 ngày | giới hạn theo người/tài khoản, xóa IP sau 90 ngày (`BR-DATA-002`) |
 | `ENG-003` | Không có test | — | test theo mục 14 |
 | — | `sentiment` là `String?` tự do | giá trị sai chính tả | đổi sang enum |
 | — | `analyzeSentiment` bỏ lỗi bằng `.catch(console.error)` | lỗi AI im lặng | log có cấu trúc |
@@ -293,8 +293,8 @@ Nội dung nhận xét của người dùng được gửi tới Gemini — cầ
 | Tính năng (mục 2) | Mã BR | Mã AC | ADR / LC | Nợ |
 |---|---|---|---|---|
 | `FR-REVIEW-001`, `FR-REVIEW-002` | `BR-REVIEW-001…004` | `AC-REVIEW-001…003` | — | — |
-| `FR-REVIEW-003`, `FR-REVIEW-004` | `BR-REVIEW-008`, `BR-FRAUD-001…004` | `AC-REVIEW-005` | `ADR-012` | `LC-007` |
+| `FR-REVIEW-003`, `FR-REVIEW-004` | `BR-REVIEW-008`, `BR-FRAUD-001…004` | `AC-REVIEW-005` | `ADR-012` | `LC-007` (đã chốt) |
 | `FR-REVIEW-005`, `FR-REVIEW-006` | `BR-REVIEW-005`, `BR-REVIEW-006` | `AC-REVIEW-004` | — | — |
-| `FR-REVIEW-007`, `FR-REVIEW-008` | `BR-REVIEW-007`, `BR-REVIEW-009` | — | — | `LC-011` |
+| `FR-REVIEW-007`, `FR-REVIEW-008` | `BR-REVIEW-007`, `BR-REVIEW-009` | — | — | `LC-011` (đã chốt `BR-ROOM-008`) |
 | `FR-REVIEW-009` | `BR-REVIEW-011` | `AC-REVIEW-006` | — | — |
 | `FR-REVIEW-010` | `BR-REVIEW-010` | — | — | — |

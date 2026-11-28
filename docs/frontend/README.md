@@ -37,12 +37,12 @@ Giao diện là `frontend/` (Next.js 16 App Router, React 19, Tailwind 4, shadcn
 
 ## 4. Trạng thái hiện tại (đối chiếu code, không phải đề xuất)
 
-- Chưa có `next-intl`: chữ tiếng Việt đang viết trong component, mỗi màn chạm tới thì tách ra `src/lib/messages/<module>.ts` dần (`WEB-001`).
+- Theo `LC-005` đã chốt, chưa cài `next-intl` và chưa thêm `[locale]`: tách chuỗi tiếng Việt khỏi component ra `src/lib/messages/<module>.ts` khi sửa màn (`WEB-001`).
 - Chưa có `loading.tsx`/`error.tsx`/`not-found.tsx` ở route nào (`WEB-004`).
 - Chưa có `tsc --noEmit` riêng và chưa có Playwright (`WEB-003`); kiểm hiện tại là `npm run lint` + `npm run build` + mở trang trên `npm run dev`.
 - Năm route vượt trần 500 dòng (`WEB-002`): `post/page.tsx`, `post/[id]/page.tsx`, `rooms/[id]/page.tsx`, `rooms/page.tsx`, `chat/page.tsx`.
 - Danh mục tĩnh (quận/phường, khoảng giá, loại phòng) còn ở `src/data/data.ts`; đích là `src/lib/catalog/` (`WEB-008`).
-- Phân quyền còn theo `user.role`; chuyển sang năng lực khi chốt `LC-001` (`WEB-007`, `ENG-009`).
+- Phân quyền hiện còn theo `user.role`; `LC-001` đã chốt ([ADR-011](../architecture/decisions.md)) chuyển sang năng lực (`WEB-007`, `ENG-009`).
 
 Số dòng trong bảng trên đo lại trước khi tách; đừng chép số cũ vào báo cáo.
 

@@ -27,7 +27,7 @@ Sáu nguyên tắc dưới đây là khuôn áp cho mọi dòng. Gặp luồng m
 |---|---|---|
 | N1 | **Không vượt cái đã có.** Không trừ quá số hiện có, không gắn quá số đã cấp, không lộ số đếm/giới hạn nhiều hơn thực tế | Điểm gian lận chặn ở 100 (`BR-FRAUD-001`); cọc không vượt 2 tháng tiền thuê (`BR-LEASE-002`) |
 | N2 | **Tiền là số thập phân, so bằng số tiền.** Không dùng `float`/`Number` để tính hay so tiền; độ chính xác và đơn vị ghi rõ | Bốn cột tiền của `rooms` là `DECIMAL(65,30)` (`BR-MONEY-001`); `price-estimator.service.ts` ép `Number(r.price)` chỉ để tính ước lượng, không ghi vào phòng |
-| N3 | **Người lập không tự duyệt.** Chủ phòng không tự đánh giá phòng mình, không tự báo cáo phòng mình; admin duyệt tin và đánh giá | `reviews.service.ts` chặn tự đánh giá; `rooms.service.ts` `reportRoom` chặn tự báo cáo; `admin.service.ts` là nơi duyệt |
+| N3 | **Người lập không tự duyệt.** Chủ phòng không tự đánh giá phòng mình, không tự báo cáo phòng mình; admin duyệt tin và đánh giá | `reviews.service.ts` chặn tự đánh giá; `rooms.write.ts` `updateRoom` chặn sửa tin người khác; `rooms.report.ts` `reportRoom` chặn tự báo cáo; `admin.service.ts` là nơi duyệt |
 | N4 | **Chứng từ đã ghi không sửa, chỉ ẩn hoặc đảo.** Tin nhắn, đánh giá, báo cáo đã phát không sửa nội dung; sai thì ẩn/xoá có vết hoặc tạo bản mới | `messages` không có `updatedAt`; nhưng `reviews.service.ts` `update` cho phép sửa đánh giá — lệch, xem `BR-REVIEW-009` |
 | N5 | **Hệ thống không tự quyết thay người** ở việc a tính tiền hoặc gây thiệt hại cho người dùng. Máy chỉ đề xuất, người duyệt | Gian lận `≥ 80` tự ẩn tin (`BR-FRAUD-003`) là ngoại lệ đã chấp nhận; máy **không** được đặt giá thuê (`BR-PRICE-004`) |
 | N6 | **Thiếu cấu hình là cấm, không phải "không giới hạn".** Thiếu bí mật/ngưỡng thì dừng, không mặc định nới lỏng | `jwt.strategy.ts` ném lỗi khi thiếu `JWT_SECRET`; `AiService` ném lỗi khi thiếu `GEMINI_API_KEY` (`BR-DATA-005`) |
@@ -36,17 +36,18 @@ Sáu nguyên tắc dưới đây là khuôn áp cho mọi dòng. Gặp luồng m
 
 | Mã BR | Quy tắc | Module chủ | Thi hành |
 |---|---|---|---|
-| `BR-ROOM-001` | Giá thuê, tiền điện, tiền nước, tiền cọc là số không âm, đơn vị đồng Việt Nam; lưu `Decimal`, không lưu chuỗi "3 triệu" | `rooms` | `chưa code`; DTO có `@Min(0)` + `@Type(() => Number)` trên bốn trường (`rooms/dto/room.dto.ts`, cả `CreateRoomDto` và `UpdateRoomDto`) nhưng **nhận `number`**, ép số thực; CSDL không có `CHECK`. Xem `BR-MONEY-002` |
+| `BR-ROOM-001` | Giá thuê, tiền điện, tiền nước, tiền cọc là số không âm, đơn vị đồng Việt Nam; lưu `Decimal`, không lưu chuỗi "3 triệu" | `rooms` | `chưa code`; DTO nhận **chuỗi thập phân** (`@IsDecimal` + `MONEY_DECIMAL_PATTERN`, giá > 0) ở `rooms/dto/room.dto.ts` (cả `CreateRoomDto` và `UpdateRoomDto`), service ghi nguyên chuỗi (`ENG-004`). CSDL chưa có `CHECK` (`API-004`). Xem `BR-MONEY-002` |
 | `BR-ROOM-002` | Chỉ người có vai trò `LANDLORD` hoặc `ADMIN` được tạo, sửa, xoá tin; người thuê chỉ được xem, lưu, báo cáo, chat | `rooms` | `chưa code` cho test; code: `rooms.controller.ts` gắn `JwtGuard, LandlordGuard` ở `POST`/`PUT`/`DELETE`, `my-rooms` |
-| `BR-ROOM-003` | Chủ phòng chỉ sửa và xoá phòng của chính mình; admin xoá được mọi phòng | `rooms` | `chưa code`; code: `rooms.service.ts` `update` ném `ForbiddenException` khi `room.ownerId !== ownerId`; `remove` chỉ cho `role === 'ADMIN'` hoặc chủ sở hữu |
-| `BR-ROOM-004` | Chủ phòng **không** tự đặt được `status` qua API sửa tin; mọi lần đổi trạng thái phải qua kiểm duyệt (máy chấm gian lận hoặc admin) | `rooms` | `chưa code`; code: `rooms.service.ts` `update` bóc `status` khỏi DTO trước khi ghi |
+| `BR-ROOM-003` | Chủ phòng chỉ sửa và xoá phòng của chính mình; admin xoá được mọi phòng | `rooms` | `chưa code`; code: `rooms.write.ts` `updateRoom` ném `ForbiddenException` khi `room.ownerId !== ownerId`; `removeRoom` chỉ cho `role === 'ADMIN'` hoặc chủ sở hữu |
+| `BR-ROOM-004` | Chủ phòng **không** tự đặt được `status` qua API sửa tin; mọi lần đổi trạng thái phải qua kiểm duyệt (máy chấm gian lận hoặc admin) | `rooms` | `chưa code`; code: `rooms.write.ts` `updateRoom` bóc `status` khỏi DTO trước khi ghi |
 | `BR-ROOM-005` | Bảng chuyển trạng thái đề xuất: chủ chỉ được `AVAILABLE ↔ HIDDEN` và `AVAILABLE → RENTED`; `RENTED → AVAILABLE` cần admin; `PENDING` chỉ do máy hoặc admin đặt; `HIDDEN` do máy/admin đặt thì chủ không tự gỡ về `AVAILABLE` | `rooms`, `admin` | chưa code — `admin.service.ts` `changeRoomStatus` ghi trạng thái bất kỳ, không kiểm cặp chuyển |
-| `BR-ROOM-006` | Tin đang `PENDING`, `HIDDEN` hoặc `RENTED` không xuất hiện ở tìm kiếm và gợi ý; vẫn hiện ở danh sách của chủ và panel admin | `rooms`, `recommendation` | `chưa code`; code: `rooms.service.ts` `findAll` lọc `status: 'AVAILABLE'`; `recommendation.service.ts` lọc `AVAILABLE` |
+| `BR-ROOM-006` | Tin đang `PENDING`, `HIDDEN` hoặc `RENTED` không xuất hiện ở tìm kiếm và gợi ý; vẫn hiện ở danh sách của chủ và panel admin | `rooms`, `recommendation` | `chưa code`; code: `rooms.search.ts` `searchRooms` lọc `status: 'AVAILABLE'`; `recommendation.service.ts` lọc `AVAILABLE` |
 | `BR-ROOM-007` | Tìm kiếm công khai chỉ đọc; mỗi lần mở chi tiết phòng tăng `viewCount` đúng 1 | `rooms` | `chưa code`; code: `rooms.service.ts` `findOne` gọi `update … viewCount: { increment: 1 }` — gọi lại nhiều lần (F5, bot) cũng tăng, chưa chống trùng |
-| `BR-ROOM-008` | Xoá tin phải giữ được chứng từ (chat, đánh giá, báo cáo) cho việc xử lý khiếu nại | `rooms`, `admin` | chưa code — hiện xoá cứng và cascade sang 6 bảng; xem `LC-011` và [data-model.md](architecture/data-model.md) mục 3.4 |
-| `BR-ROOM-009` | Một người chỉ báo cáo một phòng một lần; chủ phòng không báo cáo phòng mình; admin không báo cáo | `rooms` | `chưa code`; code: `rooms.service.ts` `reportRoom` chặn chủ sở hữu và chặn trùng bằng `findFirst` (không có unique ở CSDL nên hai lần gửi song song vẫn lọt), `rooms.controller.ts` chặn `ADMIN` |
-| `BR-ROOM-010` | Đăng lại hay sửa tin phải chấm lại gian lận; chủ có thể sửa để máy nâng `PENDING`/`HIDDEN` về `AVAILABLE` | `rooms`, `fraud` | `chưa code`; code: `rooms.service.ts` `create`/`update` gọi `fakeListingService.analyzeRoom(id)` sau khi ghi |
-| `BR-ROOM-011` | Kết quả sắp xếp chỉ nhận `newest`, `price_asc`, `price_desc`, `rating`; giá trị khác rơi về `newest`; phân trang mặc định 10, `limit` 1–100, trang ≥ 1, tính `totalPages` | `rooms` | `chưa code`; code: `rooms.service.ts` `findAll` tra bảng `orderBy` và rơi về `createdAt desc`; DTO `SearchRoomDto` (`rooms/dto/room.dto.ts`) chỉ gắn `@IsString` cho `sortBy` (không `@IsIn`), có `@Min(1)` cho `page` và `@Min(1) @Max(100)` cho `limit` |
+| `BR-ROOM-008` | Xóa tin là ẩn mềm (`RoomStatus.HIDDEN` + `deletedAt`), giữ nguyên chứng từ (`reviews`, `conversations`, `messages`, `reports`) cho tới hết hạn lưu trữ `LC-010` (`LC-011` đã chốt) | `rooms`, `admin` | chưa code — triển khai ở `API-007`; hiện còn xóa cứng và cascade |
+| `BR-ROOM-009` | Một người chỉ báo cáo một phòng một lần; chủ phòng không báo cáo phòng mình; admin không báo cáo | `rooms` | `chưa code`; code: `rooms.report.ts` `reportRoom` chặn chủ sở hữu và chặn trùng bằng `findFirst` (không có unique ở CSDL nên hai lần gửi song song vẫn lọt), `rooms.controller.ts` chặn `ADMIN` |
+| `BR-ROOM-010` | Đăng lại hay sửa tin phải chấm lại gian lận; chủ có thể sửa để máy nâng `PENDING`/`HIDDEN` về `AVAILABLE` | `rooms`, `fraud` | `chưa code`; code: `rooms.write.ts` `createRoom`/`updateRoom` gọi `fakeListingService.analyzeRoom(id)` sau khi ghi |
+| `BR-ROOM-011` | Kết quả sắp xếp chỉ nhận `newest`, `price_asc`, `price_desc`, `rating`; giá trị khác rơi về `newest`; phân trang mặc định 10, `limit` 1–100, trang ≥ 1, tính `totalPages` | `rooms` | `chưa code`; code: `rooms.search.ts` `searchRooms` tra bảng `orderBy` và rơi về `createdAt desc`; DTO `SearchRoomDto` (`rooms/dto/room.dto.ts`) chỉ gắn `@IsString` cho `sortBy` (không `@IsIn`), có `@Min(1)` cho `page` và `@Min(1) @Max(100)` cho `limit` |
+| `BR-ROOM-012` | Giới hạn cứng số tin đang hiển thị (`AVAILABLE`): tối đa 10 tin với tài khoản đã xác minh (`isVerified = true`), 3 tin với tài khoản chưa xác minh; vượt ngưỡng trả `409` (`LC-009` đã chốt) | `rooms`, `users` | chưa code — triển khai ở `FR-ROOM-011` |
 
 ## 3. Đánh giá
 
@@ -107,7 +108,7 @@ Ngưỡng chung cho cả hai bộ luật (`fake-listing.service.ts`, `fake-revie
 
 | Mã BR | Quy tắc | Module chủ | Thi hành |
 |---|---|---|---|
-| `BR-FRAUD-001` | Tổng điểm gian lận chặn ở 100; điểm ≥ 60 là đáng ngờ | `fraud` | `chưa code`; code: `Math.min(100, score)` và `isSuspicious: score >= 60` ở cả hai service |
+| `BR-FRAUD-001` | Tổng điểm gian lận chặn ở 100; điểm ≥ 60 là đáng ngờ (luật đăng dồn dập chỉ là tín hiệu phụ; giới hạn cứng số tin theo `BR-ROOM-012`, `LC-009`) | `fraud` | `chưa code`; code: `Math.min(100, score)` và `isSuspicious: score >= 60` ở cả hai service |
 | `BR-FRAUD-002` | Điểm ≥ 80 → `reject`: tin đăng bị ẩn (`HIDDEN`), đánh giá không được lưu | `fraud` | `chưa code`; code: `fake-listing.service.ts` đặt `expectedStatus = 'HIDDEN'`; `reviews.service.ts` ném `BadRequestException` |
 | `BR-FRAUD-003` | Điểm 60–79 → `flag`: tin chuyển `PENDING` chờ admin; đánh giá lưu với `isVerified = false` và gửi thông báo cho người viết | `fraud`, `reviews` | `chưa code`; code: `fake-listing.service.ts` `PENDING`; `reviews.service.ts` `isVerified: fraudResult.action === 'approve'` |
 | `BR-FRAUD-004` | Điểm dưới 60 → `approve`: tin về `AVAILABLE`, đánh giá `isVerified = true` | `fraud` | `chưa code`; code: hai service, nhánh `approve` |
@@ -129,6 +130,7 @@ Ngưỡng chung cho cả hai bộ luật (`fake-listing.service.ts`, `fake-revie
 | `BR-PRICE-006` | Khoảng đề xuất là −15% / +15% quanh giá ước tính; phân loại giá hiện tại: dưới −15% là `low`, −15%…15% là `fair`, 16%…30% là `high`, trên 30% là `very_high` | `analytics` | `chưa code`; code: `minPrice = estimated * 0.85`, `maxPrice = estimated * 1.15`, nhánh `percentageDiff` |
 | `BR-PRICE-007` | Ước lượng giá chỉ để gợi ý; không ghi đè `Room.price` và không chặn chủ phòng đăng giá khác | `analytics`, `rooms` | `chưa code`; code: `rooms.service.ts` không gọi dịch vụ ước lượng khi tạo/sửa tin |
 | `BR-PRICE-008` | Loại `shared` (ký túc xá/ở ghép) tính giá theo giường, diện tích tác động chặn ở 15 m² | `analytics` | `chưa code`; code: `effectiveArea = type === 'shared' ? Math.min(area, 15) : area` |
+| `BR-PRICE-009` | Kết quả ước lượng giá và huy hiệu giá hợp lý luôn kèm câu miễn trừ ("đây là ước lượng tham khảo từ dữ liệu tin đăng, không phải định giá chính thức"), số mẫu `n=<số>` và phương pháp; không hiện xác suất hay cam kết đúng; ẩn huy hiệu khi `< 5` mẫu (`LC-012` đã chốt) | `analytics` | chưa code — triển khai ở `FR-PRICE-004` |
 
 ## 7. Người dùng và tài khoản
 
@@ -156,18 +158,18 @@ Ngưỡng chung cho cả hai bộ luật (`fake-listing.service.ts`, `fake-revie
 | `BR-ADMIN-005` | Mọi thao tác kiểm duyệt của admin để lại vết (ai, khi nào, từ trạng thái nào sang trạng thái nào) | `admin` | chưa code — chưa có bảng nhật ký kiểm duyệt |
 | `BR-ADMIN-006` | Không khoá, không xoá tài khoản `ADMIN` qua API | `admin` | `chưa code`; code: `admin.service.ts` `toggleUserBan` chặn `ADMIN` |
 
-## 9. Tiền (đề xuất)
+## 9. Tiền
 
-Nhóm này **chưa có code**. Phần lớn dòng phải chốt cùng chủ dự án trước khi thi hành; số hiện tại là đề xuất mặc định.
+Đã chốt chuẩn tiền tại `LC-006` ([ADR-018](architecture/decisions.md)): lưu Prisma `Decimal` (`NUMERIC(18,2)` + `CHECK >= 0`), nhận/trả chuỗi thập phân ở biên API, không giữ tiền hay thanh toán trực tuyến (`LC-008`, `ADR-019`).
 
 | Mã BR | Quy tắc | Module chủ | Thi hành |
 |---|---|---|---|
-| `BR-MONEY-001` | Bốn cột tiền (`price`, `electricityCost`, `waterCost`, `deposit`) lưu kiểu số thập phân có độ chính xác cố định, đơn vị đồng, không dùng `float` | `rooms` | `máy: DECIMAL(65,30)` — đúng kiểu nhưng **hệ số 30 quá rộng**; đề xuất `NUMERIC(18,2)` hoặc chuyển sang `BIGINT` đồng |
-| `BR-MONEY-002` | Tiền trả ra API là **chuỗi** số thập phân (ví dụ `"3500000.00"`), không phải số thực; frontend định dạng bằng `Intl.NumberFormat('vi-VN')` | `rooms`, mọi module trả tiền | chưa code — hiện Prisma `Decimal` ra JSON dạng chuỗi nhưng không có chỗ ép kiểu và không có quy ước |
-| `BR-MONEY-003` | Giá thuê > 0; tiền điện, nước, cọc ≥ 0 | `rooms` | chưa code — DTO mới có `@Min(0)` cho cả bốn trường (giá bằng 0 vẫn qua); CSDL không có `CHECK` |
-| `BR-MONEY-004` | Đơn giá điện (đồng/kWh) và nước (đồng/m³ hoặc đồng/người) chỉ có nghĩa khi ở đơn vị tương ứng; nhãn đơn vị phải hiển thị ngay cạnh số | `rooms` | chưa code — `Room.electricityCost`/`waterCost` chỉ là số, không có cột đơn vị; `price-estimator.service.ts` đang ghi nhãn cứng `đ/kWh` và `đ/m3` |
-| `BR-MONEY-005` | Hai giá trị tiền chỉ được cộng/trừ khi cùng đơn vị; không cộng "đồng/tháng" với "đồng/kWh" | `rooms` | chưa code |
-| `BR-MONEY-006` | Làm tròn về đồng, nửa lên (HALF_UP) khi xuất ra chứng từ hay hợp đồng; so ngưỡng bằng số tiền, không bằng phần trăm đã làm tròn | mọi module có tiền | chưa code |
+| `BR-MONEY-001` | Bốn cột tiền (`price`, `electricityCost`, `waterCost`, `deposit`) lưu kiểu số thập phân có độ chính xác cố định `NUMERIC(18,2)`, đơn vị đồng, không dùng `float` | `rooms` | `LC-006`/`ADR-018` đã chốt; triển khai đưa `DECIMAL(65,30)` về `NUMERIC(18,2)` ở `API-004` |
+| `BR-MONEY-002` | Tiền trả ra và nhận vào biên API là **chuỗi** số thập phân (ví dụ `"3500000.00"`), kiểm bằng `@IsDecimal`; web định dạng duy nhất bằng `formatMoney` (`src/lib/money-format.ts`) | `rooms`, mọi module trả tiền | `LC-006`/`ADR-018` đã chốt; đã code ở `ENG-004` (DTO + service) và `WEB-006` (`formatMoney`) |
+| `BR-MONEY-003` | Giá thuê > 0; tiền điện, nước, cọc ≥ 0 | `rooms` | `LC-006`/`ADR-018` đã chốt; DTO đã kiểm (`ENG-004`, `@Matches(/[1-9]/)` cho giá); `CHECK >= 0` ở CSDL còn ở `API-004` |
+| `BR-MONEY-004` | Đơn giá điện (đồng/kWh) và nước (đồng/m³ hoặc đồng/người) chỉ có nghĩa khi ở đơn vị tương ứng; nhãn đơn vị phải hiển thị ngay cạnh số | `rooms`, `lease` | `LC-006` đã chốt; triển khai cùng `FR-MONEY-001` và `FR-LEASE-003` |
+| `BR-MONEY-005` | Hai giá trị tiền chỉ được cộng/trừ khi cùng đơn vị; không cộng "đồng/tháng" với "đồng/kWh" | `rooms`, `lease` | `LC-006` đã chốt; triển khai qua `packages/money` (`ENG-008`, `FR-MONEY-001`) |
+| `BR-MONEY-006` | Làm tròn về đồng, nửa lên (HALF_UP) khi xuất ra chứng từ hay hợp đồng; so ngưỡng bằng số tiền, không bằng phần trăm đã làm tròn | mọi module có tiền | `LC-006`/`ADR-018` đã chốt; triển khai trong `packages/money` và `lease` |
 
 ## 10. Hợp đồng thuê và cọc (đề xuất)
 
@@ -187,10 +189,20 @@ Nhóm này **chưa có code và chưa có bảng**. Mọi dòng đòi bảng m�
 | Mã BR | Quy tắc | Module chủ | Thi hành |
 |---|---|---|---|
 | `BR-DATA-001` | API công khai không trả `passwordHash`, `googleId`, địa chỉ IP người đánh giá | `auth`, `users`, `reviews` | `chưa code`; code: `users.service.ts` `select` không lấy hai cột đầu; `reviews.service.ts` không `select` `ipAddress` ở `findByRoom`, nhưng `admin.service.ts` trả cả bản ghi review cho admin (đúng vai trò) |
-| `BR-DATA-002` | Địa chỉ IP chỉ dùng để chống gian lận, không hiện cho chủ phòng hay người thuê, và phải xoá hoặc ẩn danh sau 90 ngày | `reviews` | chưa code — `ipAddress` lưu vĩnh viễn, chưa có việc xoá định kỳ |
+| `BR-DATA-002` | `Review.ipAddress` chỉ dùng chống gian lận, xóa/ẩn danh sau **90 ngày**; `Message` giữ **24 tháng**; tài khoản khóa/xóa giữ **12 tháng** rồi ẩn danh (giữ đánh giá dạng "người dùng đã xóa") (`LC-010` đã chốt) | `reviews`, `chat`, `users` | chưa code — cần job định kỳ dọn/ẩn danh |
 | `BR-DATA-003` | API khoá `passwordHash` bằng `select` tường minh; không dựa vào việc bóc sau khi truy vấn | `users`, `admin` | chưa code — `auth.service.ts` bóc bằng destructuring; thêm cột mới vào `users` là có nguy cơ lộ |
-| `BR-DATA-004` | Số điện thoại chủ phòng hiện công khai ở trang chi tiết; số của người thuê không hiện cho ai ngoài chủ phòng đang chat | `rooms`, `users`, `chat` | chưa code — `rooms.service.ts` `findOne` trả `phone` của chủ cho mọi người; `getSavedRooms` cũng trả `phone` chủ. Câu hỏi chờ chốt ở [decisions.md](architecture/decisions.md) mục "Câu hỏi chờ chốt" |
+| `BR-DATA-004` | Số điện thoại chủ phòng chỉ mở qua nút/luồng "Hiện số" cho người đã đăng nhập (có lưu vết và chống thu thập tự động), không trả trần trong payload công khai; số người thuê chỉ hiện trong hội thoại liên quan (`ADR-014` đã chốt) | `rooms`, `users`, `chat` | chưa code — hiện `findOne` và `getSavedRooms` còn trả trần `phone` của chủ (`PIT-413`) |
 | `BR-DATA-005` | Thiếu biến môi trường bắt buộc thì ứng dụng dừng hẳn ở lúc khởi động, không chạy với giá trị mặc định nới lỏng | mọi module | `chưa code`; code: `jwt.strategy.ts` ném lỗi khi thiếu `JWT_SECRET`; `ai.service.ts` ném lỗi khi thiếu `GEMINI_API_KEY` — nhưng vì ném trong constructor nên danh sách key rỗng chặn **toàn bộ** backend, kể cả luồng không dùng AI |
 | `BR-DATA-006` | Log không chứa mật khẩu, token, API key, số điện thoại, địa chỉ IP đầy đủ | mọi module | chưa code — `ai.service.ts` ghi 4 ký tự cuối của key (chấp nhận được); `chat.gateway.ts` còn `console.log` |
 | `BR-DATA-007` | Tài khoản đã xoá mềm (`isDeleted`) bị loại khỏi mọi danh sách công khai và không hiện trong kết quả tìm kiếm | `users`, `rooms`, `admin` | chưa code — `findAll` của phòng **không** lọc chủ đã bị khoá; `admin.service.ts` `getUsers` trả cả người đã xoá |
-| `BR-DATA-008` | Người dùng có quyền tải về và xoá dữ liệu cá nhân của mình (hồ sơ, phòng đã lưu, tin nhắn do mình gửi) | `users` | chưa code — chỉ có xoá mềm tài khoản |
+| `BR-DATA-008` | Người dùng có quyền tải về và xóa/ẩn danh dữ liệu cá nhân (sau thời hạn lưu chứng từ khiếu nại), kèm chính sách quyền riêng tư công khai (`LC-010` đã chốt) | `users` | chưa code — hiện chỉ có xóa mềm tài khoản |
+
+## 12. Niềm tin và xác minh đã thuê
+
+Đã chốt theo `LC-007` ([product.md](progress/pending/product.md)): áp dụng mô hình 3 mức, không yêu cầu hợp đồng ở đợt 1.
+
+| Mã BR | Quy tắc | Module chủ | Thi hành |
+|---|---|---|---|
+| `BR-TRUST-001` | Mô hình xác minh đã thuê 3 mức: (1) đã nhắn tin, (2) chủ phòng xác nhận đã cho thuê, (3) chủ phòng và người thuê cùng xác nhận; nhãn hiển thị ghi đúng mức (`LC-007` đã chốt) | `reviews` (`trust`) | chưa code — triển khai ở `FR-TRUST-002` |
+| `BR-TRUST-002` | Chỉ mức 2 và mức 3 được gắn huy hiệu "đã thuê" (`rentalVerified`); mức 1 chỉ hiển thị "đã nhắn tin"; không bắt buộc hợp đồng ở đợt 1 (`LC-007`) | `reviews` (`trust`) | chưa code — triển khai ở `FR-TRUST-002` |
+| `BR-TRUST-003` | Trạng thái xác minh đã thuê có thể thu hồi khi hai bên báo sai hoặc theo kết luận khiếu nại và phải lưu vết (`revokedAt`) (`LC-007`) | `reviews` (`trust`) | chưa code — triển khai ở `FR-TRUST-002` |

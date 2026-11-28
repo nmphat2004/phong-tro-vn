@@ -4,21 +4,21 @@
 > **Đọc khi:** Chọn tính năng tiếp theo, ước lượng việc, hoặc cần biết một tính năng đã có mã gì để không cấp trùng.
 > **Không cần đọc nếu:** Chỉ sửa lỗi trong tính năng đã có (đọc `docs/domains/<module>/domain.md`).
 
-Đây là **đề xuất**, không phải đặc tả đã chốt. Không tính năng nào ở file này có code. Trước khi làm một tính năng phải:
+Đây là **lộ trình đề xuất** ngoài CRUD (chưa có code). `LC-001…LC-012` đã chốt ở [pending/product.md](../progress/pending/product.md) và [pending/tech.md](../progress/pending/tech.md); `BR-ROOM-012`, `BR-PRICE-009`, `BR-TRUST-001…003` đã được cấp vào [business-rules.md](../business-rules.md). Trước khi làm một tính năng phải:
 
-1. Chốt câu hỏi `LC-…` liên quan ở [pending/product.md](../progress/pending/product.md) hoặc [pending/tech.md](../progress/pending/tech.md).
-2. Cấp mã `BR-…` trong [business-rules.md](../business-rules.md) — mã ghi ở đây là **dự kiến**, chỉ có hiệu lực sau khi vào file luật.
+1. Kiểm trạng thái `LC-…` đã chốt ở [pending/product.md](../progress/pending/product.md) hoặc [pending/tech.md](../progress/pending/tech.md).
+2. Cấp mã `BR-…` còn thiếu trong [business-rules.md](../business-rules.md) — mã chưa có trong file luật chỉ là **dự kiến**.
 3. Ghi một ADR nếu tính năng đổi kiến trúc, thêm dịch vụ ngoài, hoặc thêm bảng có dữ liệu nhạy cảm.
 4. Thêm dòng việc vào [todo/backend.md](../progress/todo/backend.md) hay [todo/frontend.md](../progress/todo/frontend.md) với mã `ENG-`/`WEB-` mới.
 
-Mã `FR` đã dùng ở tài liệu miền (không cấp lại): `FR-TRUST-002` = sổ xác minh đã thuê, `FR-MONEY-001` = tổng chi phí tháng, `FR-PRICE-004` = huy hiệu giá hợp lý, `FR-SEARCH-001` = thời gian đi làm, `FR-UPLOAD-007` = kiểm EXIF, `FR-REC-007/008` = ghép ở ghép và lưu tìm kiếm, `FR-REC-009` = so sánh phòng. Bảng dưới dùng đúng các mã đó để bốn tài liệu không đá nhau.
+Mã `FR` đã dùng ở tài liệu miền (không cấp lại): `FR-TRUST-002` = sổ xác minh đã thuê, `FR-MONEY-001` = tổng chi phí tháng, `FR-PRICE-004` = huy hiệu giá hợp lý, `FR-SEARCH-001` = thời gian đi làm, `FR-UPLOAD-007` = kiểm EXIF, `FR-REC-007/008` = ghép ở ghép và lưu tìm kiếm, `FR-REC-009` = so sánh phòng, `FR-AI-001` = tóm tắt đánh giá bằng AI. Bảng dưới dùng đúng các mã đó để bốn tài liệu không đá nhau.
 
 ## Nguyên tắc chung cho mọi đợt
 
 - **Một backend, một deployable.** Không tách microservice, không thêm hàng đợi sự kiện, không dựng dịch vụ riêng cho từng tính năng ([ADR-001](../architecture/decisions.md)). Module mới là một thư mục trong `backend/src/`, cùng Prisma, cùng PostgreSQL.
 - **Không để máy quyết việc có tiền hoặc việc kiện tụng.** Máy tính, gợi ý, chấm điểm; người xác nhận ([ADR-012](../architecture/decisions.md), `BR-MONEY-…`, `BR-LEASE-006`).
-- **Không chuyển tiền.** Không ví, không giữ cọc, không thanh toán hộ. Chỉ ghi nhận "hai bên xác nhận đã chuyển". Muốn thu phí thật phải giải quyết pháp lý trước (`LC-008`).
-- **Mọi tính năng mới đi kèm test** cho luật nghiệp vụ của nó. Hiện dự án chưa có test (`ENG-003`); đợt 1 không nên bắt đầu trước khi có ít nhất test cho `reviews` và `fraud`.
+- **Không chuyển tiền.** Không ví, không giữ cọc, không thanh toán hộ (`LC-008` đã chốt tại [ADR-019](../architecture/decisions.md)). Chỉ ghi nhận "hai bên xác nhận đã chuyển".
+- **Mọi tính năng mới đi kèm test** cho luật nghiệp vụ của nó (`ADR-016`); đợt 1 ưu tiên chạy sau test của `reviews` và `fraud` (`ENG-003`).
 - **Độ lớn:** S ≤ 3 ngày, M ≤ 1 tuần, L ≤ 2 tuần cho một người đã quen code. Chỉ là ước lượng, không phải cam kết.
 
 ---
@@ -34,7 +34,7 @@ Mục tiêu: người thuê tin được điều mình đọc. Đợt này làm 
 - **Bảng/API thêm:** bảng `stay_verifications` (`roomId`, `renterId`, `landlordId`, `level` 1–3, `confirmedByLandlordAt`, `confirmedByRenterAt`, `revokedAt`); `POST /rooms/:id/stay-verification`, `PUT /stay-verifications/:id/confirm`, `GET /rooms/:id/stay-verifications`.
 - **Mã BR phải cấp:** `BR-TRUST-001` (ba mức, nhãn phải ghi đúng mức), `BR-TRUST-002` (chỉ mức 2–3 được gắn "đã thuê"), `BR-TRUST-003` (thu hồi khi hai bên báo sai, có vết).
 - **Màn:** `SCR-ROOM-07` khối "đã thuê" trên `/rooms/[id]`; `SCR-DASH-01` hàng chờ xác nhận trên `/dashboard`.
-- **Cỡ:** M. **Phụ thuộc:** `LC-007`, `BR-REVIEW-002`, và `ENG-002` (schema đang lệch migration — thêm bảng mới lúc này càng lệch).
+- **Cỡ:** M. **Phụ thuộc:** `LC-007` (đã chốt `BR-TRUST-001…003`), `BR-REVIEW-002` (`ENG-002` đã đồng bộ).
 
 ## 1.2 Uy tín chủ phòng (`FR-TRUST-003`)
 
@@ -52,7 +52,7 @@ Mục tiêu: người thuê tin được điều mình đọc. Đợt này làm 
 - **Bảng/API thêm:** bảng `disputes` (`roomId`, `openedBy`, `againstUserId`, `category`, `evidenceUrls`, `status`, `dueAt`, `resolvedBy`, `resolution`, `resolvedAt`), bảng `dispute_events` (nhật ký); `POST /disputes`, `GET /disputes/mine`, `GET /admin/disputes`, `PUT /admin/disputes/:id/resolve`.
 - **Mã BR phải cấp:** `BR-TRUST-007` (SLA 48 giờ, quá hạn thì báo động nội bộ), `BR-TRUST-008` (kết luận bắt buộc có lý do và bằng chứng), `BR-TRUST-009` (không xóa khiếu nại; chỉ đóng).
 - **Màn:** `SCR-ADMIN-06` hàng chờ khiếu nại + SLA trên `/admin/complaints`; `SCR-USER-03` mở và theo dõi khiếu nại trong `/profile`.
-- **Cỡ:** L. **Phụ thuộc:** `LC-010` (giữ bằng chứng bao lâu), `LC-011` (có chứng từ khi tin bị xóa), `BR-ADMIN-005` (nhật ký kiểm duyệt — hiện chưa có).
+- **Cỡ:** L. **Phụ thuộc:** `LC-010` (đã chốt 90 ngày/24 tháng/12 tháng), `LC-011` (đã chốt `BR-ROOM-008`), `BR-ADMIN-005` (nhật ký kiểm duyệt — hiện chưa có).
 
 ## 1.4 Kiểm ảnh EXIF và ảnh trùng (`FR-UPLOAD-007`)
 
@@ -70,7 +70,7 @@ Mục tiêu: người thuê tin được điều mình đọc. Đợt này làm 
 - **Bảng/API thêm:** không cần bảng mới; `GET /rooms/quota` trả `{ used, limit, verificationLevel }`; kiểm trong `RoomsService.create`.
 - **Mã BR phải cấp:** `BR-ROOM-012` (hạn mức theo mức xác minh), sửa `BR-FRAUD-001` (phạt điểm chỉ còn là tín hiệu phụ).
 - **Màn:** `SCR-ROOM-04` hiện "còn 3/10 tin" trong `/post`.
-- **Cỡ:** S. **Phụ thuộc:** `LC-009` (chủ dự án phải chốt hạn mức), `ENG-001` (file 1.883 dòng phải tách trước khi thêm logic).
+- **Cỡ:** S. **Phụ thuộc:** `LC-009` (đã chốt `BR-ROOM-012`), `ENG-001` (file 1.883 dòng phải tách trước khi thêm logic).
 
 ---
 
@@ -85,7 +85,7 @@ Mục tiêu: người thuê biết **tổng** phải trả mỗi tháng, không 
 - **Bảng/API thêm:** bảng `room_cost_items` (`roomId`, `kind`, `amount`, `unit`, `note`), enum `CostKind` (`RENT`, `ELECTRICITY`, `WATER`, `INTERNET`, `PARKING`, `MANAGEMENT`, `GARBAGE`, `OTHER`); `GET /rooms/:id/cost-breakdown`.
 - **Mã BR phải cấp:** đã có `BR-MONEY-001…005`; cấp thêm `BR-MONEY-007` (tổng luôn là khoảng, ghi rõ giả định), `BR-MONEY-008` (không cộng khoản một lần vào tổng tháng).
 - **Màn:** `SCR-ROOM-08` khối tổng chi phí trên `/rooms/[id]`; mục khai khoản trong `SCR-ROOM-04`.
-- **Cỡ:** M. **Phụ thuộc:** `ENG-004` (tiền đang đi qua `Number`, phải đổi sang chuỗi/`Decimal` trước khi cộng), `LC-006`.
+- **Cỡ:** M. **Phụ thuộc:** `ENG-004` (tiền đang đi qua `Number`, phải đổi sang chuỗi/`Decimal` trước khi cộng), `LC-006` (đã chốt `ADR-018`).
 
 ## 2.2 Huy hiệu giá hợp lý (`FR-PRICE-004`)
 
@@ -94,7 +94,7 @@ Mục tiêu: người thuê biết **tổng** phải trả mỗi tháng, không 
 - **Bảng/API thêm:** bảng `price_estimates` (`roomId`, `estimatedPrice`, `minPrice`, `maxPrice`, `level`, `sampleSize`, `modelVersion`, `computedAt`) để không tính lại mỗi lần xem; job tính lại khi tin đổi hoặc 30 ngày.
 - **Mã BR phải cấp:** `BR-PRICE-009` (nhãn phải kèm số mẫu, ngày, câu miễn trừ), `BR-PRICE-010` (không hiện nhãn khi < 5 mẫu).
 - **Màn:** `SCR-ROOM-03` huy hiệu trên `/rooms/[id]`.
-- **Cỡ:** S–M. **Phụ thuộc:** `LC-012` (trách nhiệm khi tư vấn sai), `BR-PRICE-004` (thiếu mẫu thì AI gần như tự do).
+- **Cỡ:** S–M. **Phụ thuộc:** `LC-012` (đã chốt `BR-PRICE-009`), `BR-PRICE-004` (thiếu mẫu thì AI gần như tự do).
 
 ## 2.3 Cảnh báo giảm giá (`FR-MONEY-002`)
 
@@ -112,16 +112,16 @@ Mục tiêu: người thuê biết **tổng** phải trả mỗi tháng, không 
 - **Bảng/API thêm:** bảng `utility_benchmarks` (`district`, `kind`, `median`, `p25`, `p75`, `sampleSize`, `period`); `GET /analytics/utility-benchmark?district=`.
 - **Mã BR phải cấp:** `BR-MONEY-011` (chỉ công bố khi n ≥ 30, không công bố theo phòng), `BR-DATA-009` (dữ liệu điện nước đã ẩn danh, không truy ngược được hộ).
 - **Màn:** `SCR-ROOM-08` dòng so sánh; `SCR-ANALYTICS-04` trang `/prices/[district]` (mới).
-- **Cỡ:** M. **Phụ thuộc:** đợt 3 mục 3.3 (phải có dữ liệu nhập trước), `LC-010`.
+- **Cỡ:** M. **Phụ thuộc:** đợt 3 mục 3.3 (phải có dữ liệu nhập trước), `LC-010` (đã chốt).
 
-## 2.5 Bảo vệ cọc (`FR-MONEY-006`) — chỉ ghi nhận, không giữ tiền
+## 2.5 Bảo vệ cọc (`FR-MONEY-006`) — hoãn theo `LC-008` / `ADR-019`
 
-- **Bài toán:** mất cọc là rủi ro lớn nhất của người thuê. Nhưng nền tảng chưa có pháp lý, chưa có cổng thanh toán, và giữ tiền người khác là việc có giấy phép.
-- **Luồng chính (khi `LC-008` chốt):** hai bên ghi nhận đã đặt cọc (số tiền, ngày, hình thức, ảnh chuyển khoản) → biên nhận có mã → khi trả phòng, tất toán theo `BR-LEASE-003` → nếu tranh chấp, mở 1.3.
-- **Bảng/API thêm:** bảng `deposit_records` (`roomId`, `renterId`, `amount`, `method`, `evidenceUrls`, `confirmedByLandlord`, `confirmedByRenter`); `POST /lease/:id/deposit`, `PUT /deposits/:id/confirm`.
-- **Mã BR phải cấp:** có sẵn `BR-LEASE-001…006`; thêm `BR-MONEY-012` (nền tảng không giữ, không chuyển tiền).
+- **Trạng thái:** **Hoãn theo `LC-008` / [ADR-019](../architecture/decisions.md)** (nền tảng miễn phí giai đoạn đầu; không ví, không giữ cọc, không thanh toán trực tuyến). Khi mở lại sau này sẽ chỉ ghi nhận xác nhận hai bên, không giữ tiền.
+- **Bài toán:** mất cọc là rủi ro lớn nhất của người thuê, nhưng giữ tiền người khác và cổng thanh toán đòi pháp lý riêng.
+- **Bảng/API dự kiến (khi mở lại):** bảng `deposit_records` (`roomId`, `renterId`, `amount`, `method`, `evidenceUrls`, `confirmedByLandlord`, `confirmedByRenter`); `POST /lease/:id/deposit`, `PUT /deposits/:id/confirm`.
+- **Mã BR dự kiến:** có sẵn `BR-LEASE-001…006`; thêm `BR-MONEY-012` (nền tảng không giữ, không chuyển tiền).
 - **Màn:** `SCR-MONEY-02` trong `/lease/[contractId]`.
-- **Cỡ:** S về code, **L về pháp lý**. **Phụ thuộc:** `LC-008` chặn hẳn. Nếu chưa chốt, làm 1.3 (khiếu nại) là đủ.
+- **Cỡ:** S về code, **L về pháp lý**. **Phụ thuộc:** mở lại sau `LC-008`/`ADR-019` và pháp lý; hiện làm 1.3 (khiếu nại) là đủ.
 
 ---
 
@@ -136,7 +136,7 @@ Mục tiêu: giữ người dùng sau khi họ đã thuê. Đợt này tạo d�
 - **Bảng/API thêm:** bảng `lease_contracts` (`roomId`, `renterId`, `landlordId`, `startDate`, `endDate`, `monthlyRent`, `deposit`, `terms` JSONB, `status`, `signedAt`), bảng `lease_amendments`; `POST /lease`, `GET /lease/:id`, `GET /lease/:id/pdf`, `POST /lease/:id/sign`.
 - **Mã BR phải cấp:** có `BR-LEASE-001…006`; thêm `BR-LEASE-007` (mẫu hợp đồng phải có câu "không thay thế tư vấn pháp lý"), `BR-LEASE-008` (số tiền trên hợp đồng lấy từ `Room`, không gõ tay lại).
 - **Màn:** `SCR-MONEY-01` `/lease/[contractId]`; danh sách trong `SCR-DASH-01`.
-- **Cỡ:** L. **Phụ thuộc:** `BR-MONEY-002` (chuỗi tiền), `LC-008`, và ý kiến pháp lý về mẫu hợp đồng.
+- **Cỡ:** L. **Phụ thuộc:** `BR-MONEY-002` (chuỗi tiền), `LC-008` (đã chốt `ADR-019`: không thanh toán trực tuyến, chỉ tải PDF và ký ngoài đời), và ý kiến pháp lý về mẫu hợp đồng.
 
 ## 3.2 Biên bản nhận phòng (`FR-LEASE-002`)
 
@@ -185,9 +185,9 @@ Mục tiêu: làm phần tìm kiếm thông minh hơn hẳn danh sách lọc, d�
 - **Bài toán:** người thuê làm ở quận 1 nhưng tìm phòng theo giá, rồi phát hiện đi làm 50 phút.
 - **Luồng chính:** người dùng nhập nơi làm (địa chỉ hoặc chọn trên bản đồ) → geocode → với mỗi phòng, ước lượng thời gian đi xe máy theo khoảng cách đường chim bay × hệ số đường vòng và tốc độ theo giờ → hiện "≈ 22 phút" kèm nhãn ước lượng.
 - **Bảng/API thêm:** không bảng mới; `GET /rooms?workplaceLat=&workplaceLng=&maxCommute=`; `GET /analytics/commute?fromLat=&fromLng=&toLat=&toLng=`.
-- **Mã BR phải cấp:** `BR-SEARCH-001` (luôn ghi là ước lượng, không phải giờ tàu/xe thật), `BR-SEARCH-002` (không gọi dịch vụ chỉ đường có phí khi chưa chốt `LC-003`).
+- **Mã BR phải cấp:** `BR-SEARCH-001` (luôn ghi là ước lượng, không phải giờ tàu/xe thật), `BR-SEARCH-002` (không gọi dịch vụ chỉ đường có phí theo `LC-003` / `ADR-010`).
 - **Màn:** bộ lọc trên `SCR-ROOM-02`, hiện trên `SCR-ROOM-03`.
-- **Cỡ:** M. **Phụ thuộc:** `LC-003`, `FR-ANALYTICS-009` (geocode đã có).
+- **Cỡ:** M. **Phụ thuộc:** `LC-003` (đã chốt `ADR-010`), `FR-ANALYTICS-009` (geocode đã có).
 
 ## 4.2 Gần trường (`FR-SEARCH-002`)
 
@@ -205,7 +205,7 @@ Mục tiêu: làm phần tìm kiếm thông minh hơn hẳn danh sách lọc, d�
 - **Bảng/API thêm:** bảng `roommate_profiles` (`userId`, `gender`, `schedule`, `pets`, `smoking`, `budgetMin`, `budgetMax`, `districts`, `visible`); `GET /roommates/suggestions`, `POST /roommates/interest`.
 - **Mã BR phải cấp:** `BR-REC-001` (không hiện hồ sơ cho người chưa đăng nhập), `BR-DATA-010` (giới tính/giờ giấc là dữ liệu nhạy cảm, chỉ dùng để ghép, không hiện công khai), `BR-REC-002` (không gợi ý người đã bị chặn/khoá).
 - **Màn:** `SCR-REC-03` `/roommates`.
-- **Cỡ:** L. **Phụ thuộc:** `LC-001` (phân quyền), `LC-010`, và chính sách kiểm duyệt nội dung hồ sơ.
+- **Cỡ:** L. **Phụ thuộc:** `LC-001` (đã chốt `ADR-011`), `LC-010` (đã chốt), và chính sách kiểm duyệt nội dung hồ sơ.
 
 ## 4.4 Lưu tìm kiếm và cảnh báo phòng mới (`FR-REC-008`)
 
@@ -249,29 +249,29 @@ Mục tiêu: làm phần tìm kiếm thông minh hơn hẳn danh sách lọc, d�
 
 | Thứ tự | Việc | Mã | Chặn bởi |
 |---|---|---|---|
-| 0 | Test cho `reviews`, `fraud`, `price-estimator` | `ENG-003` | — |
-| 0 | Tách `rooms.service.ts`, đồng bộ schema ↔ migration | `ENG-001`, `ENG-002`/`API-001` | — |
-| 0 | Tiền sang chuỗi thập phân | `ENG-004` | `ENG-003`, `LC-006` |
-| 1 | Sổ xác minh đã thuê | `FR-TRUST-002` | `LC-007`, `ENG-002` |
-| 2 | Khiếu nại + SLA | `FR-TRUST-001` | `LC-010`, `LC-011`, `BR-ADMIN-005` |
+| 0 | Test cho `reviews`, `fraud`, `price-estimator` | `ENG-003` | — (24 test đầu đã có) |
+| 0 | Tách `rooms.service.ts` (`ENG-002`/`API-001`/`ENG-001` đã xong) | `ENG-001` | — (đã đóng) |
+| 0 | Tiền sang chuỗi thập phân | `ENG-004` | `ENG-003` (`LC-006` đã chốt `ADR-018`) |
+| 1 | Sổ xác minh đã thuê | `FR-TRUST-002` | `LC-007` đã chốt, `ENG-002` đã xong |
+| 2 | Khiếu nại + SLA | `FR-TRUST-001` | `LC-010`/`LC-011` đã chốt, `BR-ADMIN-005` |
 | 3 | Uy tín chủ phòng | `FR-TRUST-003` | 1, 2 |
-| 4 | Giới hạn tin + EXIF | `FR-ROOM-011`, `FR-UPLOAD-007` | `LC-009`, `ENG-001` |
+| 4 | Giới hạn tin + EXIF | `FR-ROOM-011`, `FR-UPLOAD-007` | `LC-009` đã chốt, `ENG-001` |
 | 5 | Tổng chi phí tháng | `FR-MONEY-001` | `ENG-004` |
-| 6 | Huy hiệu giá + cảnh báo giảm giá | `FR-PRICE-004`, `FR-MONEY-002` | `LC-012` |
+| 6 | Huy hiệu giá + cảnh báo giảm giá | `FR-PRICE-004`, `FR-MONEY-002` | `LC-012` đã chốt (`BR-PRICE-009`) |
 | 7 | Hợp đồng, biên bản, điện nước | `FR-LEASE-001…003` | ý kiến pháp lý |
 | 8 | Sửa chữa, tất toán | `FR-LEASE-004…005` | 7 |
 | 9 | Chuẩn điện nước quận | `FR-MONEY-003` | 7 |
-| 10 | Đi làm, gần trường, so sánh | `FR-SEARCH-001/002`, `FR-REC-009` | `LC-003` |
+| 10 | Đi làm, gần trường, so sánh | `FR-SEARCH-001/002`, `FR-REC-009` | `LC-003` đã chốt (`ADR-010`) |
 | 11 | Lưu tìm kiếm | `FR-REC-008` | lỗi tùy chọn thông báo |
-| 12 | Ghép ở ghép | `FR-REC-007` | `LC-001`, `LC-010` |
+| 12 | Ghép ở ghép | `FR-REC-007` | `LC-001`/`LC-010` đã chốt |
 | 13 | Hỏi đáp đánh giá | `FR-REVIEW-011` | `ENG-001` |
-| 14 | AI soạn tin từ ảnh | `FR-ROOM-012` | `LC-010` |
-| — | Bảo vệ cọc | `FR-MONEY-006` | `LC-008` (chưa chốt thì không làm) |
+| 14 | AI soạn tin từ ảnh | `FR-ROOM-012` | `LC-010` đã chốt |
+| — | Bảo vệ cọc | `FR-MONEY-006` | **Hoãn theo `LC-008` / `ADR-019`** |
 
 ## Những thứ cố ý không làm
 
-- **Không tách microservice, không Kafka/outbox, không Redis bắt buộc** cho bất kỳ tính năng nào ở trên. Một PostgreSQL và một NestJS là đủ ([ADR-001](../architecture/decisions.md), `LC-004`).
-- **Không thanh toán trực tuyến, không ví, không giữ cọc** cho tới khi có pháp lý và `LC-008` chốt.
+- **Không tách microservice, không Kafka/outbox, không Redis bắt buộc** cho bất kỳ tính năng nào ở trên. Một PostgreSQL và một NestJS là đủ ([ADR-001](../architecture/decisions.md), `LC-004` đã chốt `ADR-017`).
+- **Không thanh toán trực tuyến, không ví, không giữ cọc** (`LC-008` đã chốt `ADR-019`, hoãn `FR-MONEY-006`).
 - **Không dùng AI để đặt giá, duyệt tin, hay quyết khiếu nại.** AI chỉ nháp, gợi ý, chấm điểm — người quyết.
 - **Không thêm bảng mới khi chưa có test** cho luật đi kèm: bảng mới mà không có luật được kiểm thì chỉ là dữ liệu rác.
 

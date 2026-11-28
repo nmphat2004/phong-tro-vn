@@ -226,10 +226,10 @@ Cả 4 endpoint công khai. Rủi ro: hạn mức gọi Gemini/Overpass bị đ�
 |---|---|---|---|---|
 | `AiService.generateText` (Gemini `gemini-3-flash-preview`) | Điều chỉnh giá, lời khuyên khu vực/mùa vụ | thông tin phòng (diện tích, tiện nghi, địa chỉ, giá) → giá điều chỉnh + nhận xét | ±30% quanh OLS (`BR-PRICE-003`); cache 24 giờ; xoay key khi 429 | `ADR-013`, `ADR-015`, `BR-PRICE-003` |
 | Overpass API (OpenStreetMap) | POI trong 1000 m | tọa độ → danh sách điểm tiện ích | không gửi dữ liệu người dùng | `ADR-010` |
-| Nominatim / Google Maps | Geocode | địa chỉ → tọa độ | chỉ gửi địa chỉ | `ADR-010` |
+| Nominatim | Geocode | địa chỉ → tọa độ | chỉ gửi địa chỉ; gắn `User-Agent` chuẩn | `ADR-010`, `ADR-015` |
 | `AiService` khởi tạo | Toàn module | thiếu `GEMINI_API_KEY` → ném lỗi lúc khởi động | dừng hẳn, không chạy với giá trị mặc định | `BR-DATA-005` |
 
-**Dữ liệu cá nhân đi ra ngoài:** địa chỉ phòng có thể là địa chỉ nhà người cho thuê. Cần chốt có được gửi địa chỉ sang Gemini/Google hay không — ghi câu hỏi ở [pending/product.md](../../progress/pending/product.md).
+**Dữ liệu cá nhân đi ra ngoài:** địa chỉ phòng có thể là địa chỉ nhà người cho thuê — cần ghi rõ trong chính sách dữ liệu công khai theo `LC-010` đã chốt ở [pending/product.md](../../progress/pending/product.md).
 
 ---
 

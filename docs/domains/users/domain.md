@@ -265,7 +265,7 @@ Sự kiện Socket.io: không có.
 
 Giới hạn đã biết: không route nào của module kiểm `role` khi sửa hồ sơ, nên một `ADMIN` gọi `PUT /users/me` với `role: "RENTER"` **sẽ tự giáng được xuống** — trái với tinh thần "chỉ giữa `RENTER`/`LANDLORD`" của `BR-USER-001` (luật chỉ nói "không lên `ADMIN`"). Chưa có mã cho trường hợp này; ghi ở mục 13.
 
-`Role` enum là nợ khi chuyển sang năng lực ([ADR-011](../../architecture/decisions.md), `LC-001`).
+`Role` enum là nợ khi chuyển sang năng lực ([ADR-011](../../architecture/decisions.md), `LC-001` đã chốt).
 
 | Trường | Ai thấy | Ai không thấy | Mã BR |
 |---|---|---|---|
@@ -312,21 +312,21 @@ Tab được chọn bằng query `?tab=` (`profile/page.tsx` dòng 17). Componen
 | — | `changePassword` và `delete` trả **nguyên bản ghi `User`** gồm `passwordHash`, `googleId` | lộ băm mật khẩu qua phản hồi HTTP, vi phạm `BR-DATA-001`/`BR-DATA-003` | `select` tường minh hoặc trả `{ message }` |
 | — | Không có DTO/`ValidationPipe` cho `PUT /users/me` và `PUT /users/change-password` | `role` nhận chuỗi lạ (được chặn ở service), `fullName`/`phone`/`avatarUrl` nhận mọi kiểu; độ dài mật khẩu 6 không kiểm | tạo `UpdateProfileDto`, `ChangePasswordDto` với `@MinLength(6)` |
 | — | `ADMIN` tự giáng xuống `RENTER`/`LANDLORD` được | mất tài khoản quản trị, phải sửa tay trong CSDL | chặn khi `req.user.role === 'ADMIN'` nếu payload có `role` |
-| `BR-USER-007` | Cờ `isVerified` do admin gạt nhưng **không** route nào đọc nó; `personal.tsx` hiện không có nhãn "đã xác minh" | người dùng thấy khác nhau nhưng không có quyền gì khác | hoặc dùng cờ vào luật (giới hạn tin đăng, `LC-009`), hoặc ghi rõ là nhãn hiển thị |
-| `BR-DATA-008` | Không có tải về/xoá dữ liệu cá nhân; xoá tài khoản chỉ là cờ | chưa đáp ứng quyền của người dùng | chờ chính sách lưu trữ `LC-010` |
+| `BR-USER-007` | Cờ `isVerified` do admin gạt nhưng **không** route nào đọc nó; `personal.tsx` hiện không có nhãn "đã xác minh" | người dùng thấy khác nhau nhưng không có quyền gì khác | dùng cờ cho hạn mức tin `10/3` theo `LC-009` đã chốt (`BR-ROOM-012`, `FR-ROOM-011`) |
+| `BR-DATA-008` | Không có tải về/xoá dữ liệu cá nhân; xoá tài khoản chỉ là cờ | chưa đáp ứng quyền của người dùng | triển khai theo thời hạn lưu trữ `LC-010` đã chốt (12 tháng ẩn danh tài khoản khóa/xóa) |
 | `BR-DATA-007` | `getSavedRooms` trả phòng của chủ đã bị khoá | người dùng thấy tin từ tài khoản bị khoá | lọc `owner.isDeleted: false` hoặc ẩn nhãn |
 | — | `saveRoom` ném 400 "Room not found" cho phòng không tồn tại | web hiện thông điệp tiếng Anh | đổi thành 404 cùng câu tiếng Việt |
 | — | `delete` và `changePassword` không thu hồi token đang sống | người vừa xoá vẫn gọi được API ≤ 15 phút | chấp nhận với `ADR-008`, hoặc thêm danh sách thu hồi |
 | — | `unsaveRoom` không kiểm phòng có tồn tại, luôn trả `{ saved: false }` | đúng hành vi idempotent; ghi để không "sửa" thành lỗi | — |
-| `ENG-003` | Không có test | — | test theo mục 14 |
-| `ENG-009` | `Role` enum, `LC-001` | — | chờ chốt |
+| `ENG-003` | Chưa có unit test cho module `users` | — | viết test theo mục 14 (phần còn lại của `ENG-003`) |
+| `ENG-009` | `Role` enum, `LC-001` đã chốt (`ADR-011`) | — | chuyển sang năng lực |
 | — | FR đề xuất đặt ở [features-roadmap.md](../../proposals/features-roadmap.md), bố cục màn ở [screen-map.md](../../frontend/screen-map.md) | — | — |
 
 ---
 
 # 14. Kiểm thử
 
-Hiện **không có test nào** trong `backend/src` và `frontend/` ([ADR-016](../../architecture/decisions.md)).
+Backend hiện có 6 bộ unit test (24 test cho `fraud`, `reviews`, `analytics`) và E2E smoke test ở `backend/test/app.e2e-spec.ts`; module `users` và `frontend/` chưa có test riêng ([ADR-016](../../architecture/decisions.md)).
 
 | Mã AC | Kịch bản | Mức | Đã có |
 |---|---|---|---|
@@ -350,7 +350,7 @@ Hiện **không có test nào** trong `backend/src` và `frontend/` ([ADR-016](.
 | Tính năng (mục 2) | Mã BR | Mã AC | ADR / LC | Nợ |
 |---|---|---|---|---|
 | `FR-USER-001`, `FR-USER-002` | `BR-DATA-001`, `BR-DATA-003`, `BR-DATA-004` | `AC-USER-002`, `AC-USER-003` | `ADR-014` | thiếu DTO |
-| `FR-USER-003` | `BR-USER-001` | `AC-USER-001`, `AC-USER-002` | `ADR-008`, `ADR-011`, `LC-001` | `ADMIN` tự giáng |
+| `FR-USER-003` | `BR-USER-001` | `AC-USER-001`, `AC-USER-002` | `ADR-008`, `ADR-011`, `LC-001` (đã chốt) | `ADMIN` tự giáng |
 | `FR-USER-004` | `BR-USER-003`, `BR-USER-004`, `BR-USER-008` | `AC-USER-004`, `AC-USER-005`, `AC-USER-012` | — | thiếu DTO, lộ `passwordHash` |
 | `FR-USER-005` | `BR-USER-007`, `BR-DATA-008` | `AC-USER-006`, `AC-USER-007` | — | `BR-DATA-008`, lộ `passwordHash` |
 | `FR-USER-006`, `FR-USER-007`, `FR-USER-009` | `BR-DATA-007` | `AC-USER-008`, `AC-USER-009`, `AC-USER-011` | — | chủ bị khoá vẫn hiện |

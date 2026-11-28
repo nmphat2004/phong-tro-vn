@@ -4,6 +4,16 @@ Mới nhất ở trên. Mẫu mục ở [update-rules.md](../../update-rules.md)
 
 <!-- Thêm mục mới ngay dưới dòng này. -->
 
+### Gom trọng số và ngưỡng chấm gian lận một chỗ (DeepSeek Harness)
+
+- Việc: tạo `src/fraud/fraud.config.ts` chứa `FRAUD_THRESHOLDS` (60 gắn cờ / 80 ẩn / trần 100), `LISTING_WEIGHTS` (16 trọng số tin đăng), `REVIEW_WEIGHTS` (13 trọng số đánh giá) cùng `scoreToAction()`/`clampScore()`. Hai service thay toàn bộ số cứng bằng hằng có tên; ngưỡng và cách quy ra hành động chỉ còn một chỗ.
+- Mã: `ENG-017`; `BR-FRAUD-001`, `BR-FRAUD-009`, `AC-FRAUD-010`
+- File: `backend/src/fraud/fraud.config.ts`, `backend/src/fraud/fraud.config.spec.ts`, `backend/src/fraud/fake-listing.service.ts`, `backend/src/fraud/fake-review.service.ts`
+- Kiểm: `npx jest src/fraud` 18/18 đạt (12 test cũ của hai service vẫn đạt, chứng minh hành vi không đổi); `npm test` 18 suite / 123 test đạt; `npx eslint src --max-warnings=0` exit 0
+- Commit: chưa commit
+- Còn lại: ngưỡng 60/80 vẫn là hằng số trong code, chưa đọc từ biến môi trường (cần khi muốn chỉnh không cần deploy)
+
+
 ### Sửa nhận xét trần luật và bỏ `any` trong `fraud/` (Antigravity)
 
 - Việc: sửa nhận xét trần Rule 3 (`0–35`) và Rule 6 (`0–60`) trong `FakeListingService` dẫn `docs/business-rules.md` mục 5 (`ENG-018`); bỏ `as any`/`room: any` bằng `RoomStatus` và `Pick<Room, ...>` của Prisma, mở rộng kiểu `comment` nullable trong `FakeReviewService` (`ENG-019`).
@@ -19,4 +29,4 @@ Mới nhất ở trên. Mẫu mục ở [update-rules.md](../../update-rules.md)
 - File: `backend/src/fraud/fraud.controller.ts`, `backend/src/fraud/fake-review.service.ts`, `backend/src/fraud/*.spec.ts`, `docs/business-rules.md`
 - Kiểm: `npm test` (12 test của 3 suite `fraud` đạt); `npx eslint` các file đã sửa đạt; `npm run build` đạt
 - Commit: chưa commit
-- Còn lại: `AC-FRAUD-009` (tích hợp `rooms.service.ts`, chờ `ENG-001`)
+- Còn lại: `AC-FRAUD-009` (tích hợp `rooms.write.ts`, nay đã tách xong ở `ENG-001`)

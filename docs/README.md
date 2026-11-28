@@ -40,7 +40,7 @@ Số hiệu `ENG-` và `LC-` **chỉ cấp hai nơi**: [docs/progress/todo/](pro
 |---|---|---|---|
 | [architecture/system-overview.md](architecture/system-overview.md) | Sơ đồ, bảng 11 module, cây route, bốn luật ranh giới | Cần biết một yêu cầu đi qua đâu | có |
 | [architecture/data-model.md](architecture/data-model.md) | Bảng model, ERD, `RoomStatus`, số dẫn xuất, khóa chống trùng, cascade, lệch migration | Sửa schema, viết migration | có |
-| [architecture/decisions.md](architecture/decisions.md) | `ADR-001`…`ADR-016` và bảng `LC-001`…`LC-012` | Đổi kiến trúc, không hiểu vì sao code làm vậy | có |
+| [architecture/decisions.md](architecture/decisions.md) | `ADR-001`…`ADR-019` và bảng `LC-001`…`LC-012` đã chốt | Đổi kiến trúc, không hiểu vì sao code làm vậy | có |
 
 ## Miền nghiệp vụ
 
@@ -88,7 +88,7 @@ Mỗi module backend một thư mục `docs/domains/<module>/domain.md`, sinh t�
 | File | Mục đích | Đọc khi | Trạng thái |
 |---|---|---|---|
 | `docs/progress/README.md` | Luật cập nhật tiến độ | Mở phiên | có |
-| `docs/progress/handoff.md` | Bàn giao một lần: luật bắt buộc, file không được chạm, lệnh kiểm, việc còn lại của bộ tài liệu | Nhận bàn giao bộ tài liệu | có |
+| `docs/progress/todo/` | Việc cần làm và đang làm của từng khu vực | Chọn việc tiếp theo | có |
 | `docs/progress/update-rules.md` | Mẫu mục "đã làm", cách xoá dòng trong todo | Trước khi báo xong, trước khi commit | có |
 | `docs/progress/todo/README.md` | Chỉ mục file todo theo khu vực | Chọn việc | có |
 | `docs/progress/todo/backend.md` | Việc cần làm ở backend; **nơi cấp số `ENG-`** và `API-` | Làm backend | có |

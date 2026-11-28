@@ -15,7 +15,7 @@
 - **Thời gian lưu UTC**, hiển thị theo `Asia/Ho_Chi_Minh`; không lưu giờ địa phương.
 - **Phụ thuộc:** hỏi người dùng trước khi thêm gói mới; ghim phiên bản chính xác (không `^`, không `latest`); thêm hoặc đổi gói, image, công cụ thì cập nhật [docs/tech-stack.md](../tech-stack.md).
 - **Không commit** `.env`, `.env.local`, khóa, token, mật khẩu; không đọc hay in `backend/.env`, `backend/.env.supabase`, `frontend/.env.local`.
-- **Đọc có chọn lọc:** file nguồn > 200 dòng thì dùng `grep`/`Select-String` tìm symbol rồi chỉ đọc đoạn cần theo số dòng; không đọc nguyên file nguồn lớn (`backend/src/rooms/rooms.service.ts` 1.883 dòng). Không đọc `node_modules/`, `dist/`, `.next/`, lockfile, `tsconfig.tsbuildinfo`.
+- **Đọc có chọn lọc:** file nguồn > 200 dòng thì dùng `grep`/`Select-String` tìm symbol rồi chỉ đọc đoạn cần theo số dòng; không đọc nguyên file nguồn lớn (ví dụ `backend/src/rooms/rooms.ward-names.ts` 857 dòng dữ liệu tra cứu). Không đọc `node_modules/`, `dist/`, `.next/`, lockfile, `tsconfig.tsbuildinfo`.
 - **Sổ lỗi:** review thay đổi backend, frontend hay dữ liệu thì kiểm theo tệp tương ứng trong [docs/pitfalls/](../pitfalls/README.md); luồng có giá, cọc, duyệt thì kiểm thêm [docs/business-rules.md](../business-rules.md). Sửa lỗi hoặc review bắt được lỗi kiểu mới thì thêm một dòng vào đúng mục, có nguồn; lỗi đã có dòng thì tăng "Gặp lại", từ 2 lần thì đưa lên test hoặc luật máy theo bước "Bài học" của [update-rules.md](../progress/update-rules.md) mục 4.
 
 ## Luật cứng — backend
@@ -25,7 +25,7 @@
 - DTO kiểm bằng `class-validator` + `class-transformer` ở biên controller; `ValidationPipe` toàn cục (`whitelist` + `transform`, `src/main.ts`) không tắt.
 - Tiền: Prisma `Decimal` (`price`, `electricityCost`, `waterCost`, `deposit`); service trả DTO tiền dạng chuỗi thập phân. Không `@Type(() => Number)` cho trường tiền, không `Number(...)` trên tiền khi tính.
 - Giờ: `DateTime @default(now())` lưu UTC; đổi sang `Asia/Ho_Chi_Minh` chỉ ở tầng trình bày (web).
-- Phân quyền hiện là `Role` enum (`ADMIN|LANDLORD|RENTER`) + `JwtGuard`/`LandlordGuard`/`AdminGuard`. Chưa có năng lực (capability): không thêm nhánh rẽ theo tên vai trò mới; đề xuất chuyển sang năng lực chờ chốt ở [docs/progress/pending/tech.md](../progress/pending/tech.md).
+- Phân quyền hiện là `Role` enum (`ADMIN|LANDLORD|RENTER`) + `JwtGuard`/`LandlordGuard`/`AdminGuard`; `LC-001` đã chốt (`ADR-011`) chuyển sang năng lực ở `ENG-009`, cấm thêm nhánh rẽ theo tên vai trò mới.
 - Không log mật khẩu, token, email, số điện thoại đầy đủ: dùng `Logger` của Nest, không `console.log`. File đang tắt luật ESLint phải ghi `// TODO(ENG-NNN)` và mở lại khi sửa.
 - Đổi `schema.prisma` thì thêm migration mới (`npx prisma migrate dev --name <hành-động>`) và cập nhật `docs/architecture/data-model.md` nếu đổi bảng.
 
@@ -33,7 +33,6 @@
 
 | File | Dòng | Việc tách |
 |---|---|---|
-| `src/rooms/rooms.service.ts` | 1.883 | `ENG-001` (tách trước khi sửa bất cứ gì) |
 | `src/analytics/price-estimator.service.ts` | 661 | chưa có số |
 | `src/analytics/neighborhood.service.ts` | 464 | chưa có số |
 | `src/reviews/reviews.service.ts` | 380 | chưa có số |
@@ -56,8 +55,8 @@ npx prisma db seed                     # chạy prisma/seed.ts
 ## Bẫy hay gặp
 
 - `chat.gateway.ts` tắt 5 luật ESLint (`no-floating-promises`, `no-unsafe-*`, `require-await`) và dùng `console.log`: không chép mẫu này.
-- `docker-compose.yml` hardcode mật khẩu Postgres; `backend/.env` có mật khẩu DB thật — không đọc/in, không commit. Chuyển sang biến môi trường: `DOC-003`/`ENG-006` (chờ người dùng).
-- `schema.prisma` có thể lệch migration đã commit (`password_reset_codes` thêm sau migration init): kiểm `npx prisma migrate diff` trước khi tin schema.
+- `docker-compose.yml` dùng biến môi trường `${POSTGRES_PASSWORD}` (mẫu ở `backend/.env.example`, `ENG-006` đã xong); `backend/.env` có mật khẩu DB thật — không đọc/in, không commit.
+- `schema.prisma` đã đồng bộ 7 migration (`ENG-002`/`API-001`); kiểm `npx prisma migrate diff` khi thêm migration mới.
 
 ## Báo xong
 

@@ -62,7 +62,7 @@ Ghi chú: mọi đường dẫn tài liệu dưới `docs/` (`tech-stack.md`, `b
 ## 4. Chữ hiển thị và mã module
 
 - Chữ hiển thị: tiếng Việt có dấu, câu ngắn ("/tháng", "Còn trống"). Không chép chữ từ màn hình này sang màn khác, dùng hằng chung ([../frontend/conventions.md](../frontend/conventions.md)).
-- Mã `<MODULE>` viết hoa, viết tắt cố định: `AUTH`, `USER`, `ROOM`, `REVIEW`, `CHAT`, `NOTIFY`, `UPLOAD`, `FRAUD`, `ANALYTICS`, `RECO`, `ADMIN`; nhóm xuyên module `MONEY`, `LEASE`, `DATA`, `PRICE`.
+- Mã `<MODULE>` viết hoa, viết tắt cố định: `AUTH`, `USER`, `ROOM`, `REVIEW`, `CHAT`, `NOTIFY`, `UPLOAD`, `FRAUD`, `ANALYTICS`, `RECO`, `ADMIN`; nhóm xuyên module `MONEY`, `LEASE`, `DATA`, `PRICE`, `TRUST`, `SEARCH`.
 - Mã việc: `ENG-NNN` (kỹ thuật), `WEB-NNN` (giao diện), `DOC-NNN` (tài liệu), `PIT-NNN` (lỗi trong sổ lỗi). Lấy số kế tiếp lớn nhất đang có.
 
 ## 5. Nhánh, commit, biến môi trường

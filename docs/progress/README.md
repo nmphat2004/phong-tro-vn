@@ -14,13 +14,11 @@ Luật nhận việc, đóng việc, giới hạn độ dài: [update-rules.md](
 | [done/](done/README.md) | Việc đã xong, mỗi module/màn một file; mục mới ở đầu file | mỗi file ≤ 400 dòng |
 | [pending/](pending/README.md) | Câu hỏi chờ chủ dự án chốt (`LC-NNN`), chia tech và product | mỗi file ≤ 300 dòng |
 
-Tệp [handoff.md](handoff.md) ở gốc thư mục này là **bàn giao một lần** cho người/agent tiếp nhận: luật bắt buộc, file không được chạm, lệnh kiểm, việc còn lại. Dùng xong thì xoá, không phải nguồn luật lâu dài.
-
 ## 2. Khu vực và tiền tố mã
 
 | File | Khu vực | Tiền tố | Ví dụ |
 |---|---|---|---|
-| [todo/backend.md](todo/backend.md) | `backend/src`, Prisma, Socket.io, `docker-compose.yml` | `ENG` | `ENG-001` tách `rooms.service.ts` |
+| [todo/backend.md](todo/backend.md) | `backend/src`, Prisma, Socket.io, `docker-compose.yml` | `ENG` | `ENG-001` tách `rooms.service.ts` (đã xong) |
 | [todo/frontend.md](todo/frontend.md) | `frontend/src`, route, component | `WEB` | `WEB-001` tách nhãn tiếng Việt |
 | [todo/docs.md](todo/docs.md) | `docs/`, `tools/`, luật agent | `DOC` | `DOC-002` script kiểm tài liệu |
 | [todo/backend.md](todo/backend.md) (mục CSDL) | bảng, cột, migration, kiểu tiền trong CSDL | `API` | `API-001` đồng bộ migration |

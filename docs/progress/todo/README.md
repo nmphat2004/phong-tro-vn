@@ -12,19 +12,15 @@ Chỉ ghi mã và một dòng; chi tiết ở file khu vực. Xong thì xóa dò
 
 | Mã | Việc | Ai |
 |---|---|---|
-| ENG-006 | Bỏ mật khẩu CSDL khỏi `docker-compose.yml`, tạo `.env.example` — chặn đưa lên máy chủ | chưa ai |
-| ENG-002, API-001 | Đồng bộ `schema.prisma` với migration trước khi có dữ liệu người thuê thật | chưa ai |
-| ENG-001 | Tách `rooms.service.ts` (1.883 dòng) — chặn mọi thay đổi tìm kiếm/đăng tin | chưa ai |
-| ENG-004 | Tiền qua `Decimal` + chuỗi thập phân, bỏ `Number`/`parseFloat` | chưa ai |
+| ENG-004 | Tiền còn ép `Number()` ở ba service đọc để tính (analytics, fraud, recommendation) | chưa ai |
 | WEB-003 | Có kiểm tự động cho web (typecheck + Playwright cho luồng đăng nhập, tìm phòng, đăng tin) | chưa ai |
-| LC-001…LC-012 | Chốt câu hỏi chờ ([pending/](../pending/README.md)) | chủ dự án |
 
 ## 2. Khu vực và file
 
 | File | Khu vực | Tiền tố | Việc đang có |
 |---|---|---|---|
-| [backend.md](backend.md) | `backend/src`, Prisma, Socket.io, Docker local | `ENG`, `API` | 12 |
-| [frontend.md](frontend.md) | `frontend/src`, route, component | `WEB` | 6 |
+| [backend.md](backend.md) | `backend/src`, Prisma, Socket.io, Docker local | `ENG`, `API` | 17 (9 `ENG` + 8 `API`) |
+| [frontend.md](frontend.md) | `frontend/src`, route, component | `WEB` | 4 |
 | [docs.md](docs.md) | `docs/`, `tools/` | `DOC` | 0 |
 
 ## 3. Liên quan

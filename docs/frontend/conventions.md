@@ -16,7 +16,7 @@ Luật cứng của khu vực ở [frontend/AGENTS.md](../../frontend/AGENTS.md)
 | Gọi API | `src/lib/api/<module>.api.ts` qua `src/lib/axios.ts`; dữ liệu màn qua TanStack Query |
 | State dùng chung | `src/stores/<chủ-đề>.store.ts` (Zustand) |
 | Hook | `src/hooks/use<ChủĐề>.ts` |
-| Kiểu dùng chung | `src/types/index.ts` (chuyển dần sang `packages/@phongtro/shared-types`, `ENG-008`) |
+| Kiểu dùng chung | `src/types/index.ts` (chuyển dần sang `packages/@phongtro/shared-types`, `ENG-008`, `LC-002` đã chốt `npm` + `file:`) |
 | Danh mục tĩnh (quận, khoảng giá, loại phòng) | hiện ở `src/data/data.ts`; đích là `src/lib/catalog/` (`WEB-008`) |
 
 Next.js 16: `params` và `searchParams` là `Promise`, dùng `PageProps`/`LayoutProps` của Next. Đọc `node_modules/next/dist/docs/` trước khi dùng API lạ.
@@ -32,7 +32,7 @@ Next.js 16: `params` và `searchParams` là `Promise`, dùng `PageProps`/`Layout
 ## 3. Tiền (VND)
 
 - **Một hàm duy nhất**: `formatMoney`, nhận **chuỗi thập phân** như API trả (`"3500000.00"`), trả `"3.500.000 đ"`; chia theo nhóm nghìn kiểu Việt Nam (dấu `.`), không ký hiệu quốc tế `₫`, không phần lẻ khi `.00`.
-- Đặt trong `src/lib/money-format.ts` (chưa có; `src/lib/utils.ts:8` có `formatCurrency` nhận `number` — đích là thay thế, không giữ hai hàm). Việc cấp mã `WEB-006`.
+- Đặt trong `src/lib/money-format.ts` (chưa có; `src/lib/utils.ts:8` có `formatCurrency` nhận `number` — đích là thay thế, không giữ hai hàm). Việc cấp mã `WEB-006` (`LC-006` / `ADR-018` đã chốt).
 - Không bọc `Number()` lên giá trị tiền; không `toLocaleString` trong component (chín chỗ đang làm, xem [pitfalls/frontend.md](../pitfalls/frontend.md) PIT-206). Unit đặt cạnh số qua hằng: `đ/tháng`, `đ/kWh`, `đ/m³`, `đ/tháng ngoài giá thuê`.
 - Tổng chi phí (giá thuê + điện + nước + phí cố định) **do backend trả**; web không cộng (`BR-MONEY-001`).
 - Người dùng **nhập** tiền bằng chuỗi số, hiển thị tách nghìn ngay khi gõ (component `PriceInput` cần tạo, cùng `WEB-006`).
@@ -58,7 +58,7 @@ Toàn bộ phần "đang tải/lỗi" hiện **chưa có** `loading.tsx`/`error.
 
 ## 6. Điều hướng và quyền
 
-- Phân quyền hiện là `Role` (`ADMIN`, `LANDLORD`, `RENTER`) từ `useAuthStore().user.role`. Không thêm nhánh vai trò mới; khi có năng lực (`LC-001`) thì chuyển sang helper `can(...)`.
+- Phân quyền hiện là `Role` (`ADMIN`, `LANDLORD`, `RENTER`) từ `useAuthStore().user.role`. Không thêm nhánh vai trò mới; `LC-001` đã chốt ([ADR-011](../architecture/decisions.md)) chuyển sang helper `can(...)` (`WEB-007`).
 - Luật chuyển trang đang có: `(main)/layout.tsx:14` chuyển `ADMIN` khỏi mọi route `(main)` trừ `/rooms/[id]`; `(admin)/layout.tsx:45` chặn không phải `ADMIN`; `/dashboard` và `/post` chặn không phải `LANDLORD`.
 - Menu: `components/layouts/header.tsx` (chung) và cột điều hướng trong `(admin)/layout.tsx`. Mục menu chỉ hiện khi người dùng dùng được (ẩn hẳn, không chỉ vô hiệu hóa).
 - Link nội bộ luôn dùng `next/link`; tham số route tiếng Việt giữ nguyên (`/rooms`, `/post`).
@@ -66,7 +66,7 @@ Toàn bộ phần "đang tải/lỗi" hiện **chưa có** `loading.tsx`/`error.
 ## 7. Chữ và nội dung
 
 - Tiếng Việt có dấu, câu ngắn. Nhãn nút bắt đầu bằng động từ ("Gửi tin nhắn", "Lưu phòng").
-- Chữ hiển thị chưa tách khỏi component (`WEB-001`): màn mới không được thêm chuỗi tiếng Việt viết cứng — đưa vào `src/lib/messages/<module>.ts` cùng lúc.
+- Chữ hiển thị chưa tách khỏi component (`WEB-001`): `LC-005` đã chốt tách ra `src/lib/messages/<module>.ts` (chưa cài `next-intl`); màn mới không được thêm chuỗi tiếng Việt viết cứng.
 - Không hiển thị mã kỹ thuật (`PIT-…`, `ENG-…`, `BR-…`, giá trị enum như `AVAILABLE`) cho người dùng; ánh xạ enum → câu qua một hàm (`roomStatusLabel`).
 
 ## 8. Tiếp cận

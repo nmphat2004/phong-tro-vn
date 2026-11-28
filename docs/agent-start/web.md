@@ -15,7 +15,7 @@
 - **Thời gian lưu UTC**, hiển thị theo `Asia/Ho_Chi_Minh`; không lưu giờ địa phương.
 - **Phụ thuộc:** hỏi người dùng trước khi thêm gói mới; ghim phiên bản chính xác (không `^`, không `latest`); thêm hoặc đổi gói, image, công cụ thì cập nhật [docs/tech-stack.md](../tech-stack.md).
 - **Không commit** `.env`, `.env.local`, khóa, token, mật khẩu; không đọc hay in `backend/.env`, `backend/.env.supabase`, `frontend/.env.local`.
-- **Đọc có chọn lọc:** file nguồn > 200 dòng thì dùng `grep`/`Select-String` tìm symbol rồi chỉ đọc đoạn cần theo số dòng; không đọc nguyên file nguồn lớn (`backend/src/rooms/rooms.service.ts` 1.883 dòng). Không đọc `node_modules/`, `dist/`, `.next/`, lockfile, `tsconfig.tsbuildinfo`.
+- **Đọc có chọn lọc:** file nguồn > 200 dòng thì dùng `grep`/`Select-String` tìm symbol rồi chỉ đọc đoạn cần theo số dòng; không đọc nguyên file nguồn lớn (ví dụ `backend/src/rooms/rooms.ward-names.ts` 857 dòng dữ liệu tra cứu). Không đọc `node_modules/`, `dist/`, `.next/`, lockfile, `tsconfig.tsbuildinfo`.
 - **Sổ lỗi:** review thay đổi backend, frontend hay dữ liệu thì kiểm theo tệp tương ứng trong [docs/pitfalls/](../pitfalls/README.md); luồng có giá, cọc, duyệt thì kiểm thêm [docs/business-rules.md](../business-rules.md). Sửa lỗi hoặc review bắt được lỗi kiểu mới thì thêm một dòng vào đúng mục, có nguồn; lỗi đã có dòng thì tăng "Gặp lại", từ 2 lần thì đưa lên test hoặc luật máy theo bước "Bài học" của [update-rules.md](../progress/update-rules.md) mục 4.
 
 ## Luật cứng — frontend
@@ -24,7 +24,7 @@
 - Đầu file màn (page/layout) có `// SCR:<MODULE>-NN` và `// REQ: <BR/FR/ADR liên quan>`; file component kebab-case (`room-card.tsx`), component export PascalCase (`RoomCard`).
 - Dữ liệu chỉ qua `src/lib/api/*.api.ts` (axios ở `src/lib/axios.ts`) + TanStack Query; không `fetch` thẳng trong component, danh mục tìm kiếm tĩnh đặt ở `src/lib/catalog/`.
 - Không nghiệp vụ ở web: không tự tính giá, cọc, tổng chi phí thuê, phí điện nước, điểm gian lận; backend trả số đã tính.
-- Tiền hiển thị qua `formatCurrency` (`src/lib/utils.ts`); ngày/giờ qua `src/lib/time-format.ts`; không `new Intl.*`/`toLocaleString` rải trong component.
+- Tiền hiển thị qua `formatMoney` (`src/lib/money-format.ts`, nhận chuỗi thập phân); ngày/giờ qua `src/lib/time-format.ts`; không `new Intl.*`/`toLocaleString` rải trong component.
 - State dùng chung ở `src/stores/` (Zustand); state cục bộ giữ trong component.
 - Màu, cỡ chữ, khoảng cách, bo góc chỉ qua lớp Tailwind + token shadcn trong `src/app/globals.css`; không mã màu viết cứng, không `style=` (ngoại lệ có lý do ghi comment).
 - Component shadcn ở `src/components/ui/` không sửa tay (trừ khi cập nhật từ shadcn); wrapper riêng đặt ở `src/components/<nhóm>/`.
@@ -49,7 +49,7 @@ npm run build                          # next build
 npm run lint                           # eslint
 ```
 
-Chưa có typecheck riêng (`tsc --noEmit`), test unit, E2E, kiểm chữ viết cứng, nhãn đa ngôn ngữ: `WEB-003` (typecheck + Playwright, chờ `ENG-007`), `WEB-001` (đưa nhãn tiếng Việt ra file hằng, tiến tới next-intl).
+Chưa có typecheck riêng (`tsc --noEmit`), test unit, E2E, kiểm chữ viết cứng: `WEB-003` (typecheck + Playwright), `WEB-001` (tách nhãn tiếng Việt ra `src/lib/messages/`; chưa cài `next-intl` theo `LC-005`).
 
 ## Bẫy hay gặp
 

@@ -57,16 +57,16 @@ phu_thuoc:
 
 | Mã FR | Tính năng | Trạng thái | Code / nguồn |
 |---|---|---|---|
-| `FR-ROOM-001` | Đăng tin kèm ảnh, tiện nghi, tọa độ | hiện có | `rooms/rooms.service.ts` `create` |
-| `FR-ROOM-002` | Tự chạy phân tích gian lận sau khi tạo/sửa | hiện có | `rooms.service.ts` dòng 66–71, 133–138 |
-| `FR-ROOM-003` | Tìm kiếm, lọc, sắp xếp, phân trang | hiện có | `rooms.service.ts` `findAll` |
-| `FR-ROOM-004` | Chi tiết phòng, tăng lượt xem | hiện có | `rooms.service.ts` `findOne` |
-| `FR-ROOM-005` | Tin của tôi | hiện có | `rooms.service.ts` `findByOwner` |
-| `FR-ROOM-006` | Sửa tin, chặn chủ đổi trạng thái | hiện có | `rooms.service.ts` `update` |
-| `FR-ROOM-007` | Xóa tin (chủ hoặc admin) | hiện có | `rooms.service.ts` `remove` |
-| `FR-ROOM-008` | Báo tin xấu | hiện có | `rooms.service.ts` `reportRoom` |
-| `FR-ROOM-009` | Danh mục tiện nghi | hiện có | `rooms.service.ts` `findAllAmenities` |
-| `FR-ROOM-010` | Chuẩn hóa tên quận/phường khi lọc | hiện có | `rooms.service.ts` `normalizeSearchQuery`, `getDistrictSearchTerms` |
+| `FR-ROOM-001` | Đăng tin kèm ảnh, tiện nghi, tọa độ | hiện có | `rooms/rooms.write.ts` `createRoom` |
+| `FR-ROOM-002` | Tự chạy phân tích gian lận sau khi tạo/sửa | hiện có | `rooms.write.ts:65-69`, `:139-143` |
+| `FR-ROOM-003` | Tìm kiếm, lọc, sắp xếp, phân trang | hiện có | `rooms/rooms.search.ts` `searchRooms` |
+| `FR-ROOM-004` | Chi tiết phòng, tăng lượt xem | hiện có | `rooms/rooms.service.ts` `findOne` |
+| `FR-ROOM-005` | Tin của tôi | hiện có | `rooms/rooms.service.ts` `findByOwner` |
+| `FR-ROOM-006` | Sửa tin, chặn chủ đổi trạng thái | hiện có | `rooms/rooms.write.ts` `updateRoom` |
+| `FR-ROOM-007` | Xóa tin (chủ hoặc admin) | hiện có | `rooms/rooms.write.ts` `removeRoom` |
+| `FR-ROOM-008` | Báo tin xấu | hiện có | `rooms/rooms.report.ts` `reportRoom` |
+| `FR-ROOM-009` | Danh mục tiện nghi | hiện có | `rooms/rooms.service.ts` `findAllAmenities` |
+| `FR-ROOM-010` | Chuẩn hóa tên quận/phường khi lọc | hiện có | `rooms/rooms.district-map.ts` `normalizeSearchQuery`, `getDistrictSearchTerms` |
 | `FR-MONEY-001` | Tổng chi phí thuê/tháng | đề xuất | [features-roadmap.md](../../proposals/features-roadmap.md) đợt 2 |
 | `FR-PRICE-004` | Huy hiệu giá hợp lý trên trang phòng | đề xuất | [features-roadmap.md](../../proposals/features-roadmap.md) đợt 2 |
 | `FR-SEARCH-001` | Tìm theo thời gian đi làm | đề xuất | [features-roadmap.md](../../proposals/features-roadmap.md) đợt 4 |
@@ -180,9 +180,9 @@ sequenceDiagram
 | Bước | Ai | Việc | Điểm chặn / ném lỗi | Nguồn |
 |---|---|---|---|---|
 | 1 | Controller | Kiểm JWT và `LandlordGuard` | 401 / 403 | `rooms.controller.ts` dòng 53–59 |
-| 2 | Service | Ghi phòng, ảnh, tiện nghi trong một lệnh tạo | — | `rooms.service.ts` dòng 20–64 |
-| 3 | Service | Chạy phân tích gian lận, lỗi thì `console.error` và vẫn trả | không chặn | dòng 66–71 |
-| 4 | Service | Đọc lại phòng để lấy trạng thái sau phân tích | — | dòng 74–90 |
+| 2 | Service | Ghi phòng, ảnh, tiện nghi trong một lệnh tạo | — | `rooms/rooms.write.ts` `createRoom` |
+| 3 | Service | Chạy phân tích gian lận, lỗi thì `console.error` và vẫn trả | không chặn | `rooms.write.ts:65-69` |
+| 4 | Service | Đọc lại phòng để lấy trạng thái sau phân tích | — | `rooms.write.ts:72-88` |
 
 ## 6.2 Tìm kiếm
 
@@ -196,12 +196,12 @@ Dẫn từ [business-rules.md](../../business-rules.md) mục 2; không chép ng
 
 | Mã BR | Ý chính | Code thi hành | Thi hành |
 |---|---|---|---|
-| `BR-ROOM-001` | Bốn cột tiền không âm, lưu `Decimal` | `rooms/dto/room.dto.ts` `@Min(0)` | không: DTO nhận `number`, ép số thực |
+| `BR-ROOM-001` | Bốn cột tiền không âm, lưu `Decimal` | `rooms/dto/room.dto.ts` `@IsDecimal` + `MONEY_DECIMAL_PATTERN`, giá > 0 | code + test (`ENG-004`); CSDL chưa có `CHECK` (`API-004`) |
 | `BR-ROOM-002` | Chỉ `LANDLORD`/`ADMIN` đăng, sửa, xóa tin | `rooms.controller.ts` guard | code, chưa test |
-| `BR-ROOM-003` | Chủ chỉ sửa/xóa tin của mình; admin xóa mọi tin | `rooms.service.ts` `update`, `remove` | code, chưa test |
-| `BR-ROOM-004` | Chủ không tự đổi `status` | `rooms.service.ts` `update` bóc `status` | code, chưa test |
+| `BR-ROOM-003` | Chủ chỉ sửa/xóa tin của mình; admin xóa mọi tin | `rooms.write.ts` `updateRoom`, `removeRoom` | code, chưa test |
+| `BR-ROOM-004` | Chủ không tự đổi `status` | `rooms.write.ts` `updateRoom` bóc `status` | code, chưa test |
 | `BR-ROOM-005` | Bảng chuyển trạng thái | `admin.service.ts` `changeRoomStatus` | chưa code |
-| `BR-ROOM-006` | Tin `PENDING`/`HIDDEN`/`RENTED` ẩn khỏi tìm kiếm | `findAll` lọc `AVAILABLE` | code, chưa test |
+| `BR-ROOM-006` | Tin `PENDING`/`HIDDEN`/`RENTED` ẩn khỏi tìm kiếm | `searchRooms` lọc `AVAILABLE` | code, chưa test |
 | `BR-ROOM-007` | Mỗi lần mở chi tiết tăng `viewCount` đúng 1 | `findOne` | code; F5 cũng tăng |
 | `BR-ROOM-008` | Xóa tin giữ chứng từ khiếu nại | — | chưa code |
 | `BR-ROOM-009` | Một người báo một phòng một lần; không tự báo phòng mình; admin không báo | `reportRoom`; controller chặn admin | một phần |
@@ -281,8 +281,8 @@ Module không tự gọi AI. Nó gọi `FakeListingService` (module `fraud`) —
 
 | Mã | Nội dung | Ảnh hưởng | Đề xuất |
 |---|---|---|---|
-| `ENG-001` | `rooms.service.ts` 1.883 dòng, gấp 3,7 lần trần 500 | khó review, dễ xung đột khi nhiều người sửa | tách tìm kiếm/lọc quận, CRUD, báo cáo, thống kê |
-| `ENG-004` | Bốn cột tiền nhận `number` rồi ép số thực | sai số, vi phạm `BR-MONEY-002` | nhận chuỗi, kiểm bằng regex thập phân |
+| `ENG-001` | ~~`rooms.service.ts` 1.883 dòng~~ — đã tách xong thành `rooms.search.ts`, `rooms.write.ts`, `rooms.report.ts`, `rooms.district-map.ts` + hai bảng địa danh ([done/backend/rooms.md](../../progress/done/backend/rooms.md)) | — | — |
+| `ENG-004` | ~~Bốn cột tiền nhận `number` rồi ép số thực~~ — đã đổi sang chuỗi thập phân ở DTO, service ghi nguyên chuỗi vào `Decimal`, API trả chuỗi ([done/backend/rooms.md](../../progress/done/backend/rooms.md)) | còn `API-004` (`NUMERIC(18,2)` + `CHECK`) | chờ `API-004` |
 | `ENG-005` | Lỗi phân tích gian lận bị nuốt bằng `console.error` | tin rác có thể lọt không ai biết | ghi hàng đợi chạy lại |
 | — | `rooms.controller.ts` tắt 2 luật `no-unsafe-*` | che lỗi kiểu | bật lại sau khi tách file |
 | — | `Room.type` là chuỗi tự do | lọc không chính xác | danh mục loại phòng |
