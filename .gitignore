@@ -16,6 +16,10 @@ node_modules/
 .next/
 dist/
 build/
+*.tsbuildinfo
+
+# Next.js tự sinh, không sửa tay
+frontend/next-env.d.ts
 
 # Playwright (WEB-003)
 frontend/test-results/
