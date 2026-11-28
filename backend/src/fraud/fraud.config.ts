@@ -43,10 +43,13 @@ function envScore(
  *
  * `FRAUD_REJECT_SCORE` (mặc định 80), `FRAUD_FLAG_SCORE` (mặc định 60).
  * `flag` bị kẹp nhỏ hơn `reject` để không có vùng chồng lấn.
+ *
+ * Dải cho phép tới 101 để đặt được "không bao giờ chặn" (điểm tối đa là 100) —
+ * dùng khi cần tắt máy chấm trong môi trường test hoặc khi đang điều tra báo oan.
  */
 export function fraudThresholds(): FraudThresholds {
-  const reject = envScore('FRAUD_REJECT_SCORE', 80, 1, 100);
-  const flag = Math.min(envScore('FRAUD_FLAG_SCORE', 60, 0, 100), reject);
+  const reject = envScore('FRAUD_REJECT_SCORE', 80, 1, 101);
+  const flag = Math.min(envScore('FRAUD_FLAG_SCORE', 60, 0, 101), reject);
   return { reject, flag, max: 100 };
 }
 
