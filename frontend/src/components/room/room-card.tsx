@@ -6,6 +6,7 @@ import AmenityIcon from "./amenity-icon";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 import { PriceTag } from "./price-tag";
+import { ROOM_CARD_MESSAGES } from "@/lib/messages/room-card";
 
 interface Props {
   room: Room;
@@ -104,7 +105,9 @@ const RoomCard = ({ room, layout = "grid" }: Props) => {
                         : "bg-rose-500/10 text-rose-600 border-rose-500/20 dark:bg-rose-500/5 dark:text-rose-400 dark:border-rose-500/10",
                     )}
                   >
-                    {room.status === "AVAILABLE" ? "Còn phòng" : "Đã thuê"}
+                    {room.status === "AVAILABLE"
+                      ? ROOM_CARD_MESSAGES.available
+                      : ROOM_CARD_MESSAGES.rented}
                   </Badge>
                 </div>
               </div>
@@ -177,7 +180,9 @@ const RoomCard = ({ room, layout = "grid" }: Props) => {
                   : "bg-rose-500/10 text-rose-600 border-rose-500/20 dark:bg-rose-500/5 dark:text-rose-400 dark:border-rose-500/10",
               )}
             >
-              {room.status === "AVAILABLE" ? "Còn phòng" : "Đã cho thuê"}
+              {room.status === "AVAILABLE"
+                ? ROOM_CARD_MESSAGES.available
+                : ROOM_CARD_MESSAGES.rentedLong}
             </Badge>
           </div>
         </div>

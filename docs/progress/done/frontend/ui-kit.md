@@ -4,6 +4,16 @@ Mới nhất ở trên. Mẫu mục ở [update-rules.md](../../update-rules.md)
 
 <!-- Thêm mục mới ngay dưới dòng này. -->
 
+### Tách nhãn thẻ phòng (DeepSeek Harness)
+
+- Việc: `WEB-001` bước 1 tiếp cho `room-card.tsx` — ba nhãn trạng thái ("Còn phòng", "Đã thuê", "Đã cho thuê") chuyển vào `src/lib/messages/room-card.ts`. Giữ hai nhãn "đã thuê" khác nhau vì bản lưới cần câu đầy đủ, bản danh sách cần chữ ngắn cho vừa badge.
+- Mã: `WEB-001`; `SCR-ROOM-02`, `PIT-201`
+- File: `frontend/src/lib/messages/room-card.ts`, `frontend/src/components/room/room-card.tsx`
+- Kiểm: `npx tsc --noEmit` exit 0; `npm run lint` 0 error; `npm run build` đạt 16 route
+- Commit: chưa commit
+- Còn lại: các màn `(admin)`, `(auth)`, `profile`, `chat` vẫn viết chuỗi cứng — làm mỗi lần chạm màn đó.
+
+
 ### Tách nhãn tiếng Việt của header và ngăn kéo menu (DeepSeek Harness)
 
 - Việc: `WEB-001` bước 1 cho header — chuỗi hiển thị chuyển vào `src/lib/messages/header.ts` (24 nhãn: tên thương hiệu, placeholder tìm kiếm, chế độ sáng/tối, menu người dùng, ngăn kéo điện thoại). Nhân đây dẹp hai bản sao nhãn vai trò (`roleLabel` trong `header.tsx`, `ROLE_LABEL` trong `mobile-menu-drawer.tsx`) và dùng `ROLE_LABELS` của `packages/shared-types`.
