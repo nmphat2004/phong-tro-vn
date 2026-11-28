@@ -8,7 +8,7 @@ Luật ghi dòng và đóng việc: [update-rules.md](../update-rules.md). Luậ
 
 Cột "Điều kiện" nói khi nào được bắt đầu. Cột "Liên quan" dẫn bằng chứng trong code hoặc sổ lỗi. Không xóa dòng đã xong: chuyển sang [done/](../done/README.md).
 
-> **Chặn chung:** Docker Desktop và PostgreSQL chưa chạy trên máy phát triển, nên **mọi việc cần migration** (`API-002`, `API-004`, `API-005`, `API-006`, `API-007`, `API-009`, `ENG-016`, cột `User.capabilities` của `ENG-009`) chưa làm được. Bật `docker compose up -d` rồi làm theo thứ tự ở mục 2.
+> **Chặn chung:** đã hết. 13 migration đã áp lên Supabase (dữ liệu thật giữ nguyên) và Postgres local. Lưu ý vận hành: `prisma migrate` **treo** nếu trỏ pooler cổng 6543 (transaction mode); dùng cổng 5432 (session mode) — xem [done/backend/db.md](../done/backend/db.md).
 
 ## 1. Mã đang dùng
 
@@ -28,14 +28,14 @@ Cột "Điều kiện" nói khi nào được bắt đầu. Cột "Liên quan" d
 
 | Mã | Việc | Điều kiện | Liên quan |
 |---|---|---|---|
-| API-002 | `Review.sentiment` là `String` tự do, `Report.status`, `Notification.type` và `Room.type` cũng vậy: chuyển sang enum Prisma để CSDL chặn giá trị lạ | Đã chốt ở `ADR-014` (gồm cả `Room.type`) | `schema.prisma:56`, `:131`, `:179`, `:215`; `PIT-601` |
+| API-002 | ~~Bốn cột chuỗi tự do~~ — đã là enum `RoomType`/`ReportStatus`/`NotificationType`/`Sentiment`, đã áp lên Supabase ([done/backend/db.md](../done/backend/db.md)). Còn lại: web chưa có kiểu enum dùng chung cho `ReportStatus`/`NotificationType` | Khi chạm `/admin/reports` | `packages/shared-types` |
 | API-003 | ~~`Room.avgRating` / `reviewCount` tính lại ở hai bản sao hàm~~ — đã gộp một hàm `recalculateRoomRating` ([done/backend/reviews.md](../done/backend/reviews.md)). Còn lại: **job đối soát định kỳ** phát hiện dòng lệch | Sau `ENG-015` (cần hàng đợi) | `PIT-602`; [data-model.md](../../architecture/data-model.md) mục 3.2 |
-| API-004 | Không có `CHECK (price >= 0)` ở CSDL cho bốn cột tiền; `DECIMAL(65,30)` rộng quá mức. Đưa về `NUMERIC(18,2)` + `CHECK >= 0` (migration hai bước: thêm cột mới, chép, đổi tên) | Sau khi chốt kiểu tiền ở ENG-004 | migration `20260413155856_init` dòng tạo `rooms` |
-| API-005 | `reports` không có unique `(roomId, reporterId)` ở CSDL, chặn trùng ở ứng dụng bằng `findFirst` rồi `create`: hai lần gửi song song tạo hai báo cáo | Ngay, một migration nhỏ | `rooms.report.ts` |
-| API-006 | `Conversation.ownerId` chép lúc tạo từ `Room.ownerId`, không có ràng buộc; chuyển chủ phòng làm hai cột lệch | Khi có tính năng chuyển chủ phòng | `schema.prisma:147` |
-| API-007 | Xóa `Room` là xóa cứng và cascade `reviews`, `conversations`, `messages`, `reports`: mất chứng từ khi khách khiếu nại | `LC-011` đã chốt (`BR-ROOM-008`: ẩn mềm `HIDDEN` + `deletedAt`) | [data-model.md](../../architecture/data-model.md) mục 3.4 |
+| API-004 | ~~Thiếu `CHECK`, `DECIMAL(65,30)` rộng~~ — đã `NUMERIC(18,2)` + 4 CHECK, áp lên Supabase, đã thử ghi giá âm bị chặn ([done/backend/db.md](../done/backend/db.md)) | — | — |
+| API-005 | ~~`reports` thiếu unique~~ — đã thêm unique + bắt `P2002`, áp lên Supabase ([done/backend/db.md](../done/backend/db.md)). Còn lại: chưa có test tích hợp đua hai connection thật | Khi CI có DB | `rooms.report.ts` |
+| API-006 | `Conversation.ownerId` chép lúc tạo từ `Room.ownerId`, không có ràng buộc; chuyển chủ phòng làm hai cột lệch | Khi có tính năng chuyển chủ phòng | `schema.prisma` |
+| API-007 | ~~Xoá `Room` là xoá cứng~~ — đã xoá mềm `deletedAt`, lọc khỏi tìm kiếm/chi tiết/danh sách chủ, áp lên Supabase ([done/backend/db.md](../done/backend/db.md)) | — | — |
 | API-008 | Không có giới hạn tần suất (rate limit) ở backend: `POST /auth/forgot-password` phát OTP mỗi lần gọi, `POST /auth/login` thử mật khẩu không giới hạn. Thêm `@nestjs/throttler` hoặc bộ đếm trong CSDL. **Chặn:** phải hỏi chủ dự án trước khi thêm gói `@nestjs/throttler` | Ngay trước khi mở công khai | `auth.controller.ts`; `PIT-704` |
-| API-009 | `passwordResetCode` lưu OTP dạng chữ thường, không giới hạn số lần thử ở CSDL. Lưu dạng băm (hoặc `hash` cột phụ), thêm cột đếm lần sai | Cùng API-008 | `schema.prisma:241-250`; `auth.service.ts:230-246` |
+| API-009 | ~~OTP lưu dạng thô, không giới hạn lần thử~~ — đã lưu băm + đếm `attempts` (quá 5 thì vô hiệu), áp lên Supabase ([done/backend/db.md](../done/backend/db.md)) | — | — |
 
 ## 3. Ghi chú
 

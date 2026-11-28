@@ -4,6 +4,16 @@ Mục mới nhất ở trên. Mẫu mục ở [update-rules.md](../../update-rul
 
 <!-- Thêm mục mới ngay dưới đây. -->
 
+### Áp 13 migration lên Supabase, giữ nguyên dữ liệu (DeepSeek Harness)
+
+- Việc: Supabase (nơi có dữ liệu thật: 61 phòng, 10 user, 62 thông báo) đang dừng ở 4 migration cũ. Kiểm dữ liệu trước khi áp: không có phòng `type` lạ, không tiền âm, không báo cáo trùng, không `sentiment` lạ, mọi số tiền ≤ 6,5 triệu nên vừa `NUMERIC(18,2)`. Phát hiện **11 dòng `notifications.type = 'ROOM_FLAGGED_FRAUD'`** — giá trị không có trong enum dự kiến, migration sẽ âm thầm đổi thành `NEW_MESSAGE`; đã thêm giá trị đó vào enum `NotificationType` và vào `USING` của migration `20261128000002`. Migration `20261127000002` của Antigravity không idempotent (Supabase đã có sẵn `googleId`, `ipAddress`, `rentalVerified`, `hash`, hai index) nên `migrate resolve --applied` thay vì chạy lại.
+- Mã: `API-002`, `API-004`, `API-005`, `API-007`, `API-009`, `ENG-009`, `ENG-016`
+- File: `backend/prisma/schema.prisma`, `backend/prisma/migrations/20261128000002_convert_string_columns_to_enums/migration.sql`
+- Kiểm: `npx prisma migrate deploy` áp 9 migration còn thiếu, 13/13 đã áp; đối chiếu sau khi áp — `rooms` 61, `users` 10, `reviews` 4, `notifications` 62 (trong đó `ROOM_FLAGGED_FRAUD` đủ 11), `reports` 1, **không mất dòng nào**; `price` là `numeric(18,2)`; 4 CHECK `rooms_*_not_negative`/`rooms_price_positive` có mặt; `npm run test:e2e` 10/10 đạt trên Supabase
+- Commit: chưa commit
+- Còn lại: `backend/.env` để `DIRECT_URL=localhost` và `DATABASE_URL` trỏ pooler cổng 6543 (transaction mode) — `prisma migrate` **treo** ở cổng đó vì cần advisory lock, phải tạm dùng cổng 5432 (session mode). Cần chủ dự án chốt đổi `DIRECT_URL` sang Supabase session mode để lệnh migrate chạy thẳng
+
+
 ### Enum hoá bốn cột chuỗi tự do (DeepSeek Harness)
 
 - Việc: `ADR-014`/`API-002`. Thêm enum `RoomType` (6 giá trị), `ReportStatus` (3), `NotificationType` (7), `Sentiment` (3); đổi `Room.type`, `Report.status`, `Notification.type`, `Review.sentiment` sang enum. Migration `20261128000002_convert_string_columns_to_enums` đổi kiểu **tại chỗ bằng `USING`** để giữ dữ liệu — `prisma migrate diff` sinh `DROP COLUMN` + `ADD COLUMN` (mất dữ liệu) nên không dùng nguyên. DTO `CreateRoomDto.type`, `UpdateRoomDto.type`, `SearchRoomDto.roomType`, `PriceEstimateQueryDto.type` chuyển sang `@IsEnum`. Nhân đây sửa `PIT-106` (`console.log` → `Logger.warn` có `reviewId` khi chấm cảm xúc lỗi).

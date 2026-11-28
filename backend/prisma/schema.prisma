@@ -44,6 +44,8 @@ enum NotificationType {
   SAVED_ROOM
   NEW_REVIEW
   REVIEW_FLAGGED_FRAUD
+  /// Giá trị cũ còn trong dữ liệu Supabase (11 dòng); giữ để không đổi nghĩa dữ liệu.
+  ROOM_FLAGGED_FRAUD
   ROOM_HIDDEN_FRAUD
   ROOM_PENDING_FRAUD
   ROOM_APPROVED_FRAUD

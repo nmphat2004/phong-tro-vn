@@ -14,7 +14,7 @@
 -- CreateEnum
 CREATE TYPE "RoomType" AS ENUM ('room', 'house', 'shared', 'apartment', 'mini', 'service');
 CREATE TYPE "ReportStatus" AS ENUM ('pending', 'resolved', 'dismissed');
-CREATE TYPE "NotificationType" AS ENUM ('NEW_MESSAGE', 'SAVED_ROOM', 'NEW_REVIEW', 'REVIEW_FLAGGED_FRAUD', 'ROOM_HIDDEN_FRAUD', 'ROOM_PENDING_FRAUD', 'ROOM_APPROVED_FRAUD');
+CREATE TYPE "NotificationType" AS ENUM ('NEW_MESSAGE', 'SAVED_ROOM', 'NEW_REVIEW', 'REVIEW_FLAGGED_FRAUD', 'ROOM_FLAGGED_FRAUD', 'ROOM_HIDDEN_FRAUD', 'ROOM_PENDING_FRAUD', 'ROOM_APPROVED_FRAUD');
 CREATE TYPE "Sentiment" AS ENUM ('positive', 'negative', 'neutral');
 
 -- rooms.type: giá trị lạ (nếu có) rơi về 'room' để không chặn migration
@@ -45,7 +45,8 @@ ALTER TABLE "notifications"
   USING (CASE
     WHEN "type" IN (
       'NEW_MESSAGE', 'SAVED_ROOM', 'NEW_REVIEW', 'REVIEW_FLAGGED_FRAUD',
-      'ROOM_HIDDEN_FRAUD', 'ROOM_PENDING_FRAUD', 'ROOM_APPROVED_FRAUD'
+      'ROOM_FLAGGED_FRAUD', 'ROOM_HIDDEN_FRAUD', 'ROOM_PENDING_FRAUD',
+      'ROOM_APPROVED_FRAUD'
     ) THEN "type"::"NotificationType"
     ELSE 'NEW_MESSAGE'::"NotificationType"
   END);
