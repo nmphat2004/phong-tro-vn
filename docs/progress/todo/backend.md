@@ -34,7 +34,7 @@ Cột "Điều kiện" nói khi nào được bắt đầu. Cột "Liên quan" d
 | API-005 | ~~`reports` thiếu unique~~ — đã thêm unique + bắt `P2002`, áp lên Supabase ([done/backend/db.md](../done/backend/db.md)). Còn lại: chưa có test tích hợp đua hai connection thật | Khi CI có DB | `rooms.report.ts` |
 | API-006 | `Conversation.ownerId` chép lúc tạo từ `Room.ownerId`, không có ràng buộc; chuyển chủ phòng làm hai cột lệch | Khi có tính năng chuyển chủ phòng | `schema.prisma` |
 | API-007 | ~~Xoá `Room` là xoá cứng~~ — đã xoá mềm `deletedAt`, lọc khỏi tìm kiếm/chi tiết/danh sách chủ, áp lên Supabase ([done/backend/db.md](../done/backend/db.md)) | — | — |
-| API-008 | Không có giới hạn tần suất (rate limit) ở backend: `POST /auth/forgot-password` phát OTP mỗi lần gọi, `POST /auth/login` thử mật khẩu không giới hạn. Thêm `@nestjs/throttler` hoặc bộ đếm trong CSDL. **Chặn:** phải hỏi chủ dự án trước khi thêm gói `@nestjs/throttler` | Ngay trước khi mở công khai | `auth.controller.ts`; `PIT-704` |
+| API-008 | ~~Không có rate limit~~ — đã thêm `@nestjs/throttler` 6.4.0: 100/phút toàn cục, `login` 10/phút, `forgot-password` 3/phút ([done/backend/infra.md](../done/backend/infra.md)). Còn lại: bộ đếm trong bộ nhớ nên nhiều instance đếm riêng — cần Redis khi scale | Khi deploy nhiều bản | `app.module.ts`, `auth.controller.ts` |
 | API-009 | ~~OTP lưu dạng thô, không giới hạn lần thử~~ — đã lưu băm + đếm `attempts` (quá 5 thì vô hiệu), áp lên Supabase ([done/backend/db.md](../done/backend/db.md)) | — | — |
 
 ## 3. Ghi chú

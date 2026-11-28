@@ -1,4 +1,6 @@
 import { Module } from '@nestjs/common';
+import { APP_GUARD } from '@nestjs/core';
+import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { UserModule } from './users/users.module';
 import { PrismaModule } from './prisma/prisma.module';
 import { AuthModule } from './auth/auth.module';
@@ -16,6 +18,16 @@ import { AdminModule } from './admin/admin.module';
 @Module({
   imports: [
     ConfigModule.forRoot({ isGlobal: true }),
+    // API-008: chặn dò mật khẩu/OTP. Mặc định 100 request/phút mỗi IP cho mọi
+    // route; route nhạy cảm (`login`, `forgot-password`) siết riêng bằng
+    // `@Throttle` ở controller.
+    ThrottlerModule.forRoot([
+      {
+        name: 'default',
+        ttl: 60_000,
+        limit: 100,
+      },
+    ]),
     UserModule,
     PrismaModule,
     AuthModule,
@@ -28,6 +40,10 @@ import { AdminModule } from './admin/admin.module';
     NotificationsModule,
     AnalyticsModule,
     AdminModule,
+  ],
+  providers: [
+    // REQ: API-008 (giới hạn tần suất toàn cục)
+    { provide: APP_GUARD, useClass: ThrottlerGuard },
   ],
 })
 export class AppModule {}

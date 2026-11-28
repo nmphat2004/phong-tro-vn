@@ -19,6 +19,7 @@ Trạng thái: **Đang dùng** = có trong code hoặc cấu hình; **Khai nhưn
 | `@phongtro/shared-types` | `0.1.0` (ghim, `private: true`) | nội bộ `packages/shared-types` | Backend + frontend, khai `"file:../packages/shared-types"` | Đang dùng (`ENG-008`); gói chưa khai `typescript` riêng nên build mượn `tsc` của `backend/` |
 | `@phongtro/money` | `0.1.0` (ghim, `private: true`) | nội bộ `packages/money` | Backend + frontend, khai `"file:../packages/money"` | Đang dùng (`FR-MONEY-001`): cộng/trừ/làm tròn tiền trên `bigint` đồng |
 | `@playwright/test` | **`1.56.1` (ghim)** | 1.56.1 | `frontend/e2e/`, `frontend/playwright.config.ts` | Đang dùng (`WEB-003`); ba luồng: đăng nhập, tìm phòng, đăng tin |
+| `@nestjs/throttler` | **`6.4.0` (ghim)** | 6.4.0 | `backend/src/app.module.ts`, `backend/src/auth/auth.controller.ts` | Đang dùng (`API-008`): 100 req/phút toàn cục, `login` 10/phút, `forgot-password` 3/phút |
 
 ## 2. Frontend — `frontend/` (Next.js App Router)
 

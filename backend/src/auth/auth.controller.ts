@@ -1,4 +1,5 @@
 import { Body, Controller, HttpCode, HttpStatus, Post } from '@nestjs/common';
+import { Throttle } from '@nestjs/throttler';
 import { AuthService } from './auth.service';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import {
@@ -21,6 +22,8 @@ export class AuthController {
     return this.authService.register(dto);
   }
 
+  // REQ: API-008 — 10 lần/phút mỗi IP: đủ cho người gõ sai vài lần, chặn dò mật khẩu
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
   @Post('login')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Login and get tokens' })
@@ -42,6 +45,8 @@ export class AuthController {
     return this.authService.googleLogin(dto.idToken);
   }
 
+  // REQ: API-008 — 3 OTP/phút mỗi IP: mỗi lần gọi là một email thật được gửi đi
+  @Throttle({ default: { limit: 3, ttl: 60_000 } })
   @Post('forgot-password')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Send password reset code to email' })
