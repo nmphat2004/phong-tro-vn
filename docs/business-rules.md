@@ -15,7 +15,7 @@ Quy tắc đổi thì sửa file này cùng lúc với code, trong cùng commit.
 ## Cách dùng
 
 - **Kiểm ở service chủ dữ liệu**, cùng chỗ với lệnh ghi. Controller và frontend không kiểm thay; giao diện chỉ hiện lỗi backend trả.
-- **Mỗi quy tắc đã có code một test** mang mã `AC-<MODULE>-NNN`. Hiện chưa có test nào (xem ADR-016), nên hầu hết dòng ghi `chưa code` ở cột thi hành dù luật đang được thi hành bằng tay trong service. Cột này chỉ chuyển sang `test` khi có test tái hiện được lỗi vi phạm.
+- **Mỗi quy tắc đã có code một test** mang mã `AC-<MODULE>-NNN`. Backend hiện đã có nền 23 suite / 158 unit test và 10 test E2E API (`backend/test/app.e2e-spec.ts`), `frontend/` có Playwright (`WEB-003`); phần bao phủ `BR-*` và E2E đủ luồng còn lại theo dõi ở `docs/progress/todo/` (`ENG-003`, `ADR-016`). Cột "Thi hành" chỉ chuyển sang `test` khi đã có test tái hiện đúng vi phạm của quy tắc đó.
 - Cột "Module chủ" là module backend chịu trách nhiệm (`backend/src/<module>/`).
 - Cột "Thi hành": `chưa code` (chưa có test, có thể chưa có code), `test` (có test), `máy: …` (ràng buộc CSDL hoặc công cụ chặn).
 
@@ -54,7 +54,7 @@ Sáu nguyên tắc dưới đây là khuôn áp cho mọi dòng. Gặp luồng m
 | Mã BR | Quy tắc | Module chủ | Thi hành |
 |---|---|---|---|
 | `BR-REVIEW-001` | Chủ phòng không đánh giá phòng của chính mình | `reviews` | `chưa code`; code: `reviews.service.ts` `create` ném `ForbiddenException` khi `room.ownerId === reviewerId`; `checkReviewEligibility` trả `eligible: false` |
-| `BR-REVIEW-002` | Một người một đánh giá cho mỗi phòng; đã có thì không tạo thêm, không sửa thành đánh giá thứ hai | `reviews` | `chưa code`; code: `reviews.service.ts` `create` chặn `BadRequestException`; CSDL có `@@unique([roomId, reviewerId])` nhưng **index chỉ nằm trong thư mục migration chưa commit** — xem `ENG-002` |
+| `BR-REVIEW-002` | Một người một đánh giá cho mỗi phòng; đã có thì không tạo thêm, không sửa thành đánh giá thứ hai | `reviews` | `chưa code`; code: `reviews.service.ts` `create` chặn `BadRequestException`; CSDL có `@@unique([roomId, reviewerId])` trong migration đã commit `20260911000000_add_unique_review_per_user_room` (`ENG-002` đã đóng) |
 | `BR-REVIEW-003` | Chỉ người đã có hội thoại với chủ phòng về đúng phòng đó (`Conversation` với `renterId = người đánh giá`, đúng `roomId`) mới được đánh giá | `reviews`, `chat` | `chưa code`; code: `reviews.service.ts` `create`/`checkReviewEligibility` tra `conversation.findFirst({ roomId, renterId })` |
 | `BR-REVIEW-004` | Điểm đánh giá từ 1 đến 5 cho cả điểm tổng và bốn điểm thành phần (sạch, an ninh, vị trí, chủ nhà) | `reviews` | `chưa code`; DTO `@Min(1) @Max(5)` trên 5 trường (`reviews/dto/review.dto.ts`) |
 | `BR-REVIEW-005` | Chỉ đánh giá `isVerified = true` mới hiện ở danh sách công khai và mới vào `avgRating`; review chờ kiểm duyệt không hiện | `reviews` | `chưa code`; code: `reviews.service.ts` `findByRoom` lọc `isVerified: true`, `updateRoomRating` tính trên cùng điều kiện |

@@ -374,7 +374,7 @@ Vào từ: `/rooms/[id]` nút "Liên hệ qua chat" (`rooms/[id]/page.tsx` dòng
 | `ENG-005` | ~~`chat.gateway.ts` tắt 5 luật ESLint và dùng `console.log` thay `Logger`~~ — đã bật lại hết, đổi sang `Logger`, khai kiểu payload JWT ([done/backend/chat.md](../../progress/done/backend/chat.md)) | — | — |
 | `ENG-005` | `chat.service.ts` tắt 4 luật `no-unsafe-*` ở đầu file | che lỗi kiểu ở toàn bộ service | bật lại sau khi khai kiểu cho `req.user` |
 | `ENG-005` | `handleConnection` bắt lỗi bằng `catch {}` rỗng rồi `disconnect()` | token hết hạn, thiếu `JWT_SECRET` hay sai chữ ký đều im lặng; không ai biết vì sao client bị ngắt | log lý do ở mức `warn`, không ghi token |
-| `ENG-003` | Chưa có unit/integration test cho module `chat` | `BR-CHAT-001…008` chưa được phủ test tự động | viết test theo mục 14 (phần còn lại của `ENG-003`) |
+| `ENG-003` | Đã có unit test `chat.service.spec.ts` (11 test); còn thiếu test tích hợp cho `ChatGateway` | luồng Socket.io chưa có test tự động | viết test gateway/tích hợp theo mục 14 (phần còn lại của `ENG-003`) |
 | — | `canAccessConversation` và `saveMessage` trả 403 cho người ngoài nhưng `typing`, `stop_typing`, `leave_conversation` không kiểm quyền | người ngoài vẫn phát được chỉ báo gõ vào room nếu biết `conversationId` | kiểm `canAccessConversation` ở mọi sự kiện có `conversationId` |
 | — | `typing` phát `{ userId }` nhưng `useSocket.ts` đọc `{ conversationId }` | chỉ báo "đang gõ" không chạy đúng | thống nhất payload hai phía |
 | — | `useSocket.ts` không lắng nghe `user_stop_typing` và `notification_created`; `user_typing` tự tắt sau 2 giây cứng (`setTimeout` 2000) | chỉ báo gõ sai và sót tín hiệu thông báo mới | nghe đủ sự kiện, bỏ hẹn giờ phía client |
@@ -391,7 +391,7 @@ Vào từ: `/rooms/[id]` nút "Liên hệ qua chat" (`rooms/[id]/page.tsx` dòng
 
 # 14. Kiểm thử
 
-Backend hiện có 6 bộ unit test (24 test cho `fraud`, `reviews`, `analytics`) và E2E smoke test ở `backend/test/app.e2e-spec.ts`; module `chat` và `frontend/` chưa có test riêng ([ADR-016](../../architecture/decisions.md)). Danh sách cần viết:
+Backend hiện có 23 bộ unit test (158 test, gồm `chat.service.spec.ts` với 11 test cho `getOrCreateConversation`, `canAccessConversation`, `saveMessage`, `getUnreadSummary`) và 10 test E2E API ở `backend/test/app.e2e-spec.ts`; `frontend/` có Playwright (`WEB-003`). Phần test tích hợp cho `ChatGateway` còn lại theo dõi ở `ENG-003` ([ADR-016](../../architecture/decisions.md)). Danh sách cần viết:
 
 | Mã AC | Kịch bản | Mức | Đã có |
 |---|---|---|---|

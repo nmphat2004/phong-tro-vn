@@ -334,8 +334,8 @@ Không có.
 | `BR-DATA-005` | Chỉ `JWT_SECRET` được kiểm; `JWT_REFRESH_SECRET`, `GOOGLE_CLIENT_ID`, `MAIL_USER`, `MAIL_PASS` thiếu thì lỗi mờ ở lúc dùng | khởi động "thành công" nhưng hỏng khi gọi | kiểm cả bộ trong `ConfigModule` validate |
 | `BR-DATA-003` | `login`/`googleLogin` bóc `passwordHash` sau khi đọc cả bản ghi | thêm cột nhạy cảm là tự lộ | `select` tường minh |
 | `ENG-002` | `password_reset_codes` và `users.googleId` đã có migration (`20261127000002_sync_schema_with_migrations`) | Đã đóng ở M1 (`ENG-002` / `API-001`) | đã xong — xem [done/backend/db.md](../../progress/done/backend/db.md) |
-| `ENG-003` | Chưa có unit test cho `auth` | sửa guard/token không ai phát hiện | phần còn lại của `ENG-003`: viết test theo mục 14 |
-| `ENG-009` | Guard so `user.role` | `LC-001` đã chốt (`ADR-011`) | triển khai chuyển sang `User.capabilities` ở `ENG-009` |
+| `ENG-003` | Đã có 3 file unit test (33 test: `auth.service.spec.ts`, `capabilities.spec.ts`, `guards.spec.ts`) và `AC-AUTH-001` E2E | test E2E đủ luồng còn một phần | phần E2E tích hợp còn lại theo dõi ở `ENG-003` ([todo/backend.md](../../progress/todo/backend.md)) |
+| `ENG-009` | Đã chuyển guard sang năng lực (`src/auth/capabilities.ts`, `User.capabilities`, migration `20261128000006`) | `LC-001` đã chốt (`ADR-011`) | đã triển khai ở backend ([done/backend/auth.md](../../progress/done/backend/auth.md)) và web (`WEB-007`) |
 | — | Không có endpoint đăng xuất, không danh sách thu hồi refresh | token còn sống tới 7 ngày sau khi "đăng xuất" | đăng xuất chỉ xoá ở trình duyệt là đủ với `ADR-009` hay cần chặn ở server — **chưa có mã, cần chủ dự án chốt** |
 | — | `MailService` cấu hình cứng `service: 'gmail'`, không có chế độ thử | không test được luồng quên mật khẩu offline | thêm `MAIL_TRANSPORT` cho môi trường dev |
 | — | `verifyResetCode` và `resetPassword` chép cùng một truy vấn kiểm mã | sửa một chỗ, quên chỗ kia | gom thành `findValidCode(email, code)` |
@@ -343,14 +343,14 @@ Không có.
 | — | `googleLogin` khai `payload: any` và tắt 3 luật `no-unsafe-*` đầu file `auth.service.ts` | che lỗi kiểu | thêm kiểu `GooglePayload` |
 | — | `jwt.guard.ts` thông điệp viết sai chính tả `'Invalid or exprired token'` | câu lỗi lộ ra người dùng | sửa chữ; **chưa xác minh** web có hiện nguyên câu này không |
 | — | `AdminGuard`/`LandlordGuard` `return false` khi không có `user` (không ném lỗi) | Nest trả 403 thay vì 401 | đặt `JwtGuard` trước là đủ; ghi để không sửa nhầm |
-| `LC-001` | Bảng năng lực thay vai trò | đã chốt (`ADR-011`) | triển khai ở `ENG-009` và `WEB-007` |
+| `LC-001` | Bảng năng lực thay vai trò | đã chốt (`ADR-011`) | đã triển khai ở `ENG-009` và `WEB-007` |
 | — | FR đề xuất đặt ở [features-roadmap.md](../../proposals/features-roadmap.md), bố cục màn ở [screen-map.md](../../frontend/screen-map.md) | — | — |
 
 ---
 
 # 14. Kiểm thử
 
-Backend hiện có 6 bộ unit test (24 test cho `fraud`, `reviews`, `analytics`) và smoke test E2E ở `backend/test/app.e2e-spec.ts`; module `auth` và `frontend/` hiện chưa có test riêng ([ADR-016](../../architecture/decisions.md), phần còn lại của `ENG-003` / `WEB-003`).
+Backend hiện có 23 bộ unit test (158 test, gồm 3 suite / 33 test cho `auth`: `auth.service.spec.ts`, `capabilities.spec.ts`, `guards.spec.ts`) và 10 test E2E API ở `backend/test/app.e2e-spec.ts`; `frontend/` đã có Playwright (`WEB-003`). Phần kiểm thử E2E/tích hợp mở rộng theo mục 14 còn lại được theo dõi tại `ENG-003` ([todo/backend.md](../../progress/todo/backend.md), [ADR-016](../../architecture/decisions.md)).
 
 | Mã AC | Kịch bản | Mức | Đã có |
 |---|---|---|---|

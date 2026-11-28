@@ -1,0 +1,2 @@
+-- AlterEnum
+ALTER TYPE "RoomStatus" ADD VALUE IF NOT EXISTS 'PENDING';

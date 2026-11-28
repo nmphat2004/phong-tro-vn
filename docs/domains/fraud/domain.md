@@ -319,7 +319,7 @@ Các mã `ENG-013/014/018/019` đã xong, ghi ở [done/backend/fraud.md](../../
 
 # 14. Kiểm thử
 
-Module `fraud` đã có 3 file unit test / 12 test (`fake-listing.service.spec.ts`, `fake-review.service.spec.ts`, `fraud.controller.spec.ts`, thuộc 24 unit test hiện có của backend); riêng `AC-FRAUD-009` tích hợp vẫn chưa có ([ADR-016](../../architecture/decisions.md)).
+Module `fraud` đã có 4 file unit test / 18 test (`fake-listing.service.spec.ts`, `fake-review.service.spec.ts`, `fraud.controller.spec.ts`, `fraud.config.spec.ts`, thuộc 23 suite / 158 unit test hiện có của backend, cộng 10 test E2E API ở `backend/test/app.e2e-spec.ts`); riêng `AC-FRAUD-009` tích hợp vẫn chưa có ([ADR-016](../../architecture/decisions.md)).
 
 | Mã AC | Kịch bản | Mức | Đã có |
 |---|---|---|---|

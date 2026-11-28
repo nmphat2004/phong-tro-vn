@@ -318,7 +318,7 @@ Tab được chọn bằng query `?tab=` (`profile/page.tsx` dòng 17). Componen
 | — | `saveRoom` ném 400 "Room not found" cho phòng không tồn tại | web hiện thông điệp tiếng Anh | đổi thành 404 cùng câu tiếng Việt |
 | — | `delete` và `changePassword` không thu hồi token đang sống | người vừa xoá vẫn gọi được API ≤ 15 phút | chấp nhận với `ADR-008`, hoặc thêm danh sách thu hồi |
 | — | `unsaveRoom` không kiểm phòng có tồn tại, luôn trả `{ saved: false }` | đúng hành vi idempotent; ghi để không "sửa" thành lỗi | — |
-| `ENG-003` | Chưa có unit test cho module `users` | — | viết test theo mục 14 (phần còn lại của `ENG-003`) |
+| `ENG-003` | Đã có unit test `users.service.spec.ts` (10 test); còn thiếu test tích hợp / E2E theo mục 14 | các ca `select`/DTO còn lại | phần còn lại của `ENG-003` ([todo/backend.md](../../progress/todo/backend.md)) |
 | `ENG-009` | `Role` enum, `LC-001` đã chốt (`ADR-011`) | — | chuyển sang năng lực |
 | — | FR đề xuất đặt ở [features-roadmap.md](../../proposals/features-roadmap.md), bố cục màn ở [screen-map.md](../../frontend/screen-map.md) | — | — |
 
@@ -326,7 +326,7 @@ Tab được chọn bằng query `?tab=` (`profile/page.tsx` dòng 17). Componen
 
 # 14. Kiểm thử
 
-Backend hiện có 6 bộ unit test (24 test cho `fraud`, `reviews`, `analytics`) và E2E smoke test ở `backend/test/app.e2e-spec.ts`; module `users` và `frontend/` chưa có test riêng ([ADR-016](../../architecture/decisions.md)).
+Backend hiện có 23 bộ unit test (158 test, gồm `users.service.spec.ts` với 10 test cho `update`, `changePassword`, `saveRoom`, `isRoomSaved`) và 10 test E2E API ở `backend/test/app.e2e-spec.ts`; `frontend/` có Playwright (`WEB-003`). Các ca tích hợp/E2E cho `users` còn lại theo dõi ở `ENG-003` ([ADR-016](../../architecture/decisions.md)).
 
 | Mã AC | Kịch bản | Mức | Đã có |
 |---|---|---|---|

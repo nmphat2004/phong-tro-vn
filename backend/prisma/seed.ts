@@ -4,6 +4,14 @@ import * as bcrypt from 'bcryptjs';
 const prisma = new PrismaClient();
 
 async function main() {
+  const adminEmail = process.env.ADMIN_EMAIL?.trim();
+  const adminPassword = process.env.ADMIN_PASSWORD;
+  if (!adminEmail || !adminPassword) {
+    throw new Error(
+      'ADMIN_EMAIL and ADMIN_PASSWORD must be set in environment before seeding',
+    );
+  }
+
   // 1. Seed Amenities
   const amenitiesData = [
     { name: 'Điều hòa', value: 'ac', icon: 'AirVent' },
@@ -20,25 +28,22 @@ async function main() {
   ];
 
   console.log('🌱 Seeding amenities...');
-  const amenities: any[] = [];
   for (const item of amenitiesData) {
-    const a = await prisma.amenity.upsert({
+    await prisma.amenity.upsert({
       where: { name: item.name },
       update: {},
       create: item,
     });
-    amenities.push(a);
   }
 
-  // 2. Seed Landlord
-  console.log('🌱 Seeding landlord...');
-  const passwordHash = await bcrypt.hash(
-    process.env.ADMIN_PASSWORD as string,
-    10,
-  );
-  await prisma.user.create({
-    data: {
-      email: process.env.ADMIN_EMAIL as string,
+  // 2. Seed Admin User
+  console.log('🌱 Seeding admin user...');
+  const passwordHash = await bcrypt.hash(adminPassword, 10);
+  await prisma.user.upsert({
+    where: { email: adminEmail },
+    update: {},
+    create: {
+      email: adminEmail,
       fullName: 'Admin',
       passwordHash,
       role: Role.ADMIN,

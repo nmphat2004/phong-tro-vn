@@ -6,9 +6,9 @@ services:
     container_name: phong_tro_vn_postgres
     restart: unless-stopped
     environment:
-      POSTGRES_USER: root
-      POSTGRES_PASSWORD: 2004
-      POSTGRES_DB: phong_tro_vn
+      POSTGRES_USER: ${POSTGRES_USER:-root}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in environment or .env}
+      POSTGRES_DB: ${POSTGRES_DB:-phong_tro_vn}
     ports:
       - '5432:5432'
     volumes:

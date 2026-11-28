@@ -1,0 +1,21 @@
+{
+  "name": "phong-tro-vn-e2e-suite",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=26.0.0"
+  },
+  "scripts": {
+    "check": "node run.mjs --check",
+    "check:strict": "node run.mjs --check --strict-coverage",
+    "smoke": "node run.mjs --smoke",
+    "test:tier1": "node run.mjs --tier 1",
+    "test:tier2": "node run.mjs --tier 2",
+    "test:tier3": "node run.mjs --tier 3",
+    "test:tier4": "node run.mjs --tier 4",
+    "test": "node run.mjs --all"
+  },
+  "dependencies": {},
+  "devDependencies": {}
+}
