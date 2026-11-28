@@ -4,6 +4,15 @@ Mục mới nhất ở trên. Mẫu mục ở [update-rules.md](../../update-rul
 
 <!-- Thêm mục mới ngay dưới đây. -->
 
+### Đọc chủ phòng qua quan hệ, hết lệch khi đổi chủ (DeepSeek Harness)
+
+- Việc: `API-006`. `Conversation.ownerId` là bản chép lúc tạo hội thoại, không có ràng buộc, nên khi phòng đổi chủ thì cột lệch: **chủ mới không thấy** hội thoại của phòng mình, còn **chủ cũ vẫn đọc được** chat của phòng người khác. Đã thêm `src/chat/conversation-parties.ts` với `resolveConversationParties` (lấy `ownerId` từ `Room.ownerId` qua quan hệ), `isParticipant`, `receiverOf`; bốn chỗ đọc cột bản chép đã thay: `getMessages`, `canAccessConversation`, `saveMessage`, `markConversationAsRead`. Hai truy vấn lọc danh sách cũng đổi sang `{ room: { ownerId: userId } }` thay `{ ownerId: userId }`: `getConversations`, `getUnreadSummary`.
+- Mã: `API-006`; `AC-CHAT-011`, `BR-CHAT-003`, `BR-CHAT-005`
+- File: `backend/src/chat/conversation-parties.ts`, `backend/src/chat/conversation-parties.spec.ts`, `backend/src/chat/chat.service.ts`, `backend/src/chat/chat.service.spec.ts`
+- Kiểm: `npx jest src/chat` 19/19 đạt (thêm 7 ca: chủ lấy từ `Room.ownerId`, chủ cũ **không** còn là người tham gia, người nhận tin là chủ hiện tại); `npm test` 26 suite / **190 test** đạt; `npx tsc --noEmit` + `npx eslint src --max-warnings=0` sạch; `npm run test:e2e` **18/18 đạt**
+- Commit: chưa commit
+- Còn lại: **cột `Conversation.ownerId` vẫn tồn tại** (chưa xoá) và vẫn được ghi lúc tạo hội thoại; code đã không đọc nó nữa, nhưng xoá cột cần migration và phải rà `chat.gateway.ts` (còn đọc `message.conversation.ownerId`).
+
 ### Bật lại luật ESLint và dùng `Logger` trong `chat.gateway.ts` (DeepSeek Harness)
 
 - Việc: xoá hết `/* eslint-disable */` ở đầu `chat.gateway.ts` (5 luật), thay 3 chỗ `console.log` bằng `Logger` của Nest (`logger.log`, `logger.warn` cho lỗi gửi tin). Gõ kiểu `ChatJwtPayload` cho token verify, kiểm `typeof` cho `client.data.userId` trước khi dùng, `await client.join/leave`, thêm kiểu trả về `void`/`Promise<…>` cho handler. `handleMessage` giờ trả lỗi tiếng Việt khi chưa xác thực và log lý do.

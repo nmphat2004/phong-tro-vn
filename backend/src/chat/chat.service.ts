@@ -7,6 +7,11 @@ import { CreateConversationDto, SendMessageDto } from './dto/chat.dto';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { NotificationsService } from 'src/notifications/notifications.service';
 import { NotificationType } from '@prisma/client';
+import {
+  isParticipant,
+  receiverOf,
+  resolveConversationParties,
+} from './conversation-parties';
 
 @Injectable()
 export class ChatService {
@@ -16,9 +21,12 @@ export class ChatService {
   ) {}
 
   async getConversations(userId: string) {
+    // API-006: "hội thoại của tôi" = tôi là người thuê, HOẶC tôi là chủ của
+    // phòng được chat tới — đọc qua `room.ownerId` để chủ mới của phòng thấy
+    // hội thoại và chủ cũ thì không.
     const conversations = await this.prisma.conversation.findMany({
       where: {
-        OR: [{ renterId: userId }, { ownerId: userId }],
+        OR: [{ renterId: userId }, { room: { ownerId: userId } }],
       },
       include: {
         room: {
@@ -83,13 +91,15 @@ export class ChatService {
     page = 1,
     limit = 20,
   ) {
-    const conversation = await this.prisma.conversation.findUnique({
-      where: { id: conversationId },
-    });
+    // API-006: chủ phòng đọc từ Room.ownerId, không đọc cột bản chép
+    const parties = await resolveConversationParties(
+      this.prisma,
+      conversationId,
+    );
 
-    if (!conversation) throw new NotFoundException('Conversation not found');
+    if (!parties) throw new NotFoundException('Conversation not found');
 
-    if (conversation.ownerId !== userId && conversation.renterId !== userId) {
+    if (!isParticipant(parties, userId)) {
       throw new ForbiddenException('Not your conversation');
     }
 
@@ -124,14 +134,12 @@ export class ChatService {
   }
 
   async canAccessConversation(conversationId: string, userId: string) {
-    const conversation = await this.prisma.conversation.findUnique({
-      where: { id: conversationId },
-      select: { ownerId: true, renterId: true },
-    });
-    return Boolean(
-      conversation &&
-      (conversation.ownerId === userId || conversation.renterId === userId),
+    // API-006: phân giải chủ phòng từ Room.ownerId
+    const parties = await resolveConversationParties(
+      this.prisma,
+      conversationId,
     );
+    return parties !== null && isParticipant(parties, userId);
   }
 
   async getOrCreateConversation(renterId: string, dto: CreateConversationDto) {
@@ -197,16 +205,15 @@ export class ChatService {
   }
 
   async saveMessage(senderId: string, dto: SendMessageDto) {
-    const conversation = await this.prisma.conversation.findUnique({
-      where: { id: dto.conversationId },
-    });
+    // API-006: phân giải chủ phòng từ Room.ownerId, không tin cột bản chép
+    const parties = await resolveConversationParties(
+      this.prisma,
+      dto.conversationId,
+    );
 
-    if (!conversation) throw new NotFoundException('Conversation not found');
+    if (!parties) throw new NotFoundException('Conversation not found');
 
-    if (
-      conversation.renterId !== senderId &&
-      conversation.ownerId !== senderId
-    ) {
+    if (!isParticipant(parties, senderId)) {
       throw new ForbiddenException('Not your conversation');
     }
 
@@ -226,12 +233,8 @@ export class ChatService {
       },
     });
 
-    const receiverId =
-      conversation.ownerId === senderId
-        ? conversation.renterId
-        : conversation.ownerId;
     await this.notificationsService.create({
-      userId: receiverId,
+      userId: receiverOf(parties, senderId),
       type: NotificationType.NEW_MESSAGE,
       title: 'Tin nhắn mới',
       content: createdMessage.content,
@@ -242,13 +245,14 @@ export class ChatService {
   }
 
   async markConversationAsRead(conversationId: string, userId: string) {
-    const conversation = await this.prisma.conversation.findUnique({
-      where: { id: conversationId },
-      select: { id: true, ownerId: true, renterId: true },
-    });
-    if (!conversation) throw new NotFoundException('Conversation not found');
+    // API-006: phân giải chủ phòng từ Room.ownerId
+    const parties = await resolveConversationParties(
+      this.prisma,
+      conversationId,
+    );
+    if (!parties) throw new NotFoundException('Conversation not found');
 
-    if (conversation.ownerId !== userId && conversation.renterId !== userId) {
+    if (!isParticipant(parties, userId)) {
       throw new ForbiddenException('Not your conversation');
     }
 
@@ -267,9 +271,11 @@ export class ChatService {
   }
 
   async getUnreadSummary(userId: string) {
+    // API-006: hội thoại của tôi = tôi là người thuê, HOẶC tôi là chủ của phòng
+    // được chat tới (đọc qua quan hệ, không qua cột `ownerId` bản chép).
     const conversations = await this.prisma.conversation.findMany({
       where: {
-        OR: [{ renterId: userId }, { ownerId: userId }],
+        OR: [{ renterId: userId }, { room: { ownerId: userId } }],
       },
       select: { id: true },
     });

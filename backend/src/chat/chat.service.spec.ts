@@ -120,9 +120,10 @@ describe('ChatService (ENG-003)', () => {
   describe('canAccessConversation', () => {
     // REQ: BR-CHAT-003 (chỉ hai bên của hội thoại được đọc)
     it('AC-CHAT-003: người ngoài hội thoại nhận false', async () => {
+      // API-006: chủ phòng nằm ở room.ownerId, không phải cột của hội thoại
       prisma.conversation.findUnique.mockResolvedValue({
-        ownerId: 'owner1',
         renterId: 'renter1',
+        room: { ownerId: 'owner1' },
       });
 
       await expect(
@@ -132,8 +133,8 @@ describe('ChatService (ENG-003)', () => {
 
     it('chủ phòng và người thuê đều truy cập được', async () => {
       prisma.conversation.findUnique.mockResolvedValue({
-        ownerId: 'owner1',
         renterId: 'renter1',
+        room: { ownerId: 'owner1' },
       });
 
       await expect(
@@ -155,10 +156,11 @@ describe('ChatService (ENG-003)', () => {
 
   describe('saveMessage', () => {
     it('người ngoài gửi tin thì Forbidden', async () => {
+      // API-006: chủ phòng lấy từ room.ownerId
       prisma.conversation.findUnique.mockResolvedValue({
         id: 'conv1',
-        ownerId: 'owner1',
         renterId: 'renter1',
+        room: { ownerId: 'owner1' },
       });
 
       await expect(
@@ -174,8 +176,8 @@ describe('ChatService (ENG-003)', () => {
     it('gửi thành công thì tạo thông báo cho người nhận', async () => {
       prisma.conversation.findUnique.mockResolvedValue({
         id: 'conv1',
-        ownerId: 'owner1',
         renterId: 'renter1',
+        room: { ownerId: 'owner1' },
       });
       prisma.message.create.mockResolvedValue({
         id: 'msg1',

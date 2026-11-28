@@ -50,3 +50,87 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - run: npm run build
+
+  # WEB-003: E2E web chạy thật trên Postgres + backend + dev server.
+  # Trước đây phải chạy tay trên máy có CSDL Supabase, nên không ai chạy.
+  e2e:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:15
+        env:
+          POSTGRES_USER: root
+          POSTGRES_PASSWORD: ci-password
+          POSTGRES_DB: phong_tro_vn_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      # CSDL tạm của CI, không phải dữ liệu thật
+      DATABASE_URL: postgresql://root:ci-password@localhost:5432/phong_tro_vn_ci
+      DIRECT_URL: postgresql://root:ci-password@localhost:5432/phong_tro_vn_ci
+      JWT_SECRET: ci-secret-khong-dung-that
+      JWT_REFRESH_SECRET: ci-refresh-khong-dung-that
+      PORT: '8080'
+      FRONTEND_URL: http://127.0.0.1:3000
+      E2E_API_URL: http://127.0.0.1:8080
+      E2E_LANDLORD_EMAIL: e2e.landlord@example.com
+      E2E_LANDLORD_PASSWORD: matkhau123
+      E2E_EMAIL: e2e.landlord@example.com
+      E2E_PASSWORD: matkhau123
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.18.0'
+
+      - name: Cài backend, áp migration, seed
+        working-directory: backend
+        run: |
+          npm ci
+          npx prisma generate
+          npx prisma migrate deploy
+          npx prisma db seed || echo "seed cần ADMIN_EMAIL/ADMIN_PASSWORD, bỏ qua"
+
+      - name: Cài frontend và Playwright
+        working-directory: frontend
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+
+      - name: Build backend
+        working-directory: backend
+        run: npm run build
+
+      - name: Tạo tài khoản chủ trọ cho E2E
+        working-directory: backend
+        run: |
+          node dist/main.js &
+          for i in $(seq 1 30); do
+            curl -sf http://127.0.0.1:8080/rooms/amenities > /dev/null && break
+            sleep 2
+          done
+          curl -sf -X POST http://127.0.0.1:8080/auth/register \
+            -H 'Content-Type: application/json' \
+            -d '{"fullName":"Chu Tro E2E","email":"e2e.landlord@example.com","password":"matkhau123","role":"LANDLORD"}' \
+            || echo "tài khoản đã tồn tại"
+
+      - name: Chạy E2E web
+        working-directory: frontend
+        env:
+          # Playwright tự dựng dev server theo `webServer` trong playwright.config.ts
+          PLAYWRIGHT_CHANNEL: ''
+        run: npm run test:e2e
+
+      - name: Lưu kết quả khi hỏng
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: frontend/playwright-report/
+          retention-days: 7
+
