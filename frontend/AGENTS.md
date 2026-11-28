@@ -18,7 +18,7 @@ Phạm vi sửa: được sửa `frontend/src/`, cấu hình nêu trên. Không 
 - Đầu file màn (page/layout) có `// SCR:<MODULE>-NN` và `// REQ: <BR/FR/ADR liên quan>`; file component kebab-case (`room-card.tsx`), component export PascalCase (`RoomCard`).
 - Dữ liệu chỉ qua `src/lib/api/*.api.ts` (axios ở `src/lib/axios.ts`) + TanStack Query; không `fetch` thẳng trong component, danh mục tìm kiếm tĩnh đặt ở `src/lib/catalog/`.
 - Không nghiệp vụ ở web: không tự tính giá, cọc, tổng chi phí thuê, phí điện nước, điểm gian lận; backend trả số đã tính.
-- Tiền hiển thị qua `formatCurrency` (`src/lib/utils.ts`); ngày/giờ qua `src/lib/time-format.ts`; không `new Intl.*`/`toLocaleString` rải trong component.
+- Tiền hiển thị qua `formatMoney` (`src/lib/money-format.ts`, nhận chuỗi thập phân); ngày/giờ qua `src/lib/time-format.ts`; không `new Intl.*`/`toLocaleString` rải trong component.
 - State dùng chung ở `src/stores/` (Zustand); state cục bộ giữ trong component.
 - Màu, cỡ chữ, khoảng cách, bo góc chỉ qua lớp Tailwind + token shadcn trong `src/app/globals.css`; không mã màu viết cứng, không `style=` (ngoại lệ có lý do ghi comment).
 - Component shadcn ở `src/components/ui/` không sửa tay (trừ khi cập nhật từ shadcn); wrapper riêng đặt ở `src/components/<nhóm>/`.
@@ -44,7 +44,7 @@ npm run build                          # next build
 npm run lint                           # eslint
 ```
 
-Chưa có typecheck riêng (`tsc --noEmit`), test unit, E2E, kiểm chữ viết cứng, nhãn đa ngôn ngữ: `WEB-003` (typecheck + Playwright, chờ `ENG-007`), `WEB-001` (đưa nhãn tiếng Việt ra file hằng, tiến tới next-intl).
+Chưa có typecheck riêng (`tsc --noEmit`), test unit, E2E, kiểm chữ viết cứng: `WEB-003` (typecheck + Playwright), `WEB-001` (tách nhãn tiếng Việt ra `src/lib/messages/`; chưa cài `next-intl` theo `LC-005`).
 
 ## Bẫy hay gặp
 

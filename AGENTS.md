@@ -61,13 +61,13 @@ Luật chung mọi khu vực:
 - **Thời gian lưu UTC**, hiển thị theo `Asia/Ho_Chi_Minh`; không lưu giờ địa phương.
 - **Phụ thuộc:** hỏi người dùng trước khi thêm gói mới; ghim phiên bản chính xác (không `^`, không `latest`); thêm hoặc đổi gói, image, công cụ thì cập nhật [docs/tech-stack.md](docs/tech-stack.md).
 - **Không commit** `.env`, `.env.local`, khóa, token, mật khẩu; không đọc hay in `backend/.env`, `backend/.env.supabase`, `frontend/.env.local`.
-- **Đọc có chọn lọc:** file nguồn > 200 dòng thì dùng `grep`/`Select-String` tìm symbol rồi chỉ đọc đoạn cần theo số dòng; không đọc nguyên file nguồn lớn (`backend/src/rooms/rooms.service.ts` 1.883 dòng). Không đọc `node_modules/`, `dist/`, `.next/`, lockfile, `tsconfig.tsbuildinfo`.
+- **Đọc có chọn lọc:** file nguồn > 200 dòng thì dùng `grep`/`Select-String` tìm symbol rồi chỉ đọc đoạn cần theo số dòng; không đọc nguyên file nguồn lớn (ví dụ `backend/src/rooms/rooms.ward-names.ts` 857 dòng dữ liệu tra cứu). Không đọc `node_modules/`, `dist/`, `.next/`, lockfile, `tsconfig.tsbuildinfo`.
 - **Sổ lỗi:** review thay đổi backend, frontend hay dữ liệu thì kiểm theo tệp tương ứng trong [docs/pitfalls/](docs/pitfalls/README.md); luồng có giá, cọc, duyệt thì kiểm thêm [docs/business-rules.md](docs/business-rules.md). Sửa lỗi hoặc review bắt được lỗi kiểu mới thì thêm một dòng vào đúng mục, có nguồn; lỗi đã có dòng thì tăng "Gặp lại", từ 2 lần thì đưa lên test hoặc luật máy theo bước "Bài học" của [update-rules.md](docs/progress/update-rules.md) mục 4.
 <!-- end:hard-rules -->
 
 Luật cứng theo khu vực (chi tiết ở `AGENTS.md` con):
 
-- **Backend (`backend/`):** Prisma là đường CSDL duy nhất, không ghép chuỗi SQL; DTO kiểm bằng `class-validator` ở biên controller; controller chỉ ánh xạ HTTP ↔ DTO ↔ service, không nghiệp vụ, service không import controller; giờ UTC, tiền `Decimal`. Phân quyền hiện dùng `Role` enum + `JwtGuard`/`LandlordGuard`/`AdminGuard`; chưa có năng lực (capability), khi thêm module quyền thì chuyển sang **năng lực** — đề xuất đang chờ chốt ở [docs/progress/pending/tech.md](docs/progress/pending/tech.md), không tự quyết.
+- **Backend (`backend/`):** Prisma là đường CSDL duy nhất, không ghép chuỗi SQL; DTO kiểm bằng `class-validator` ở biên controller; controller chỉ ánh xạ HTTP ↔ DTO ↔ service, không nghiệp vụ, service không import controller; giờ UTC, tiền `Decimal`. Phân quyền hiện dùng `Role` enum + `JwtGuard`/`LandlordGuard`/`AdminGuard`; `LC-001` đã chốt ([ADR-011](docs/architecture/decisions.md)) chuyển sang **năng lực** (`ENG-009` / `WEB-007`), cấm thêm nhánh rẽ theo vai trò mới.
 - **Frontend (`frontend/`):** không nghiệp vụ ở frontend (không tự tính giá, cọc, tổng chi phí); tiền hiển thị qua `formatCurrency`, ngày qua `src/lib/time-format.ts`; dữ liệu chỉ qua `src/lib/api/*.api.ts` + TanStack Query, không gọi `fetch` thẳng trong component; màu/cỡ/khoảng cách chỉ qua lớp Tailwind + token shadcn; `// SCR:<MODULE>-NN` và `// REQ:` đầu file màn; agent giao diện không sửa backend.
 - **Gói dùng chung (`packages/`):** chỉ chứa kiểu, hằng số, hàm thuần không phụ thuộc React hay Nest; không import từ `backend/src` hay `frontend/src`.
 
@@ -89,7 +89,7 @@ npm run build          # next build
 npm run lint           # eslint
 ```
 
-Đã có: `node tools/check-docs.ts` kiểm tài liệu (link, khối tóm tắt, trần dòng, mã trùng, ngày), `node tools/gen-agent-start.ts --check` kiểm tệp khởi động agent. Chưa có trong repo (việc đã ghi todo, xem [docs/progress/todo/](docs/progress/todo/README.md)): formatter chạy tự động, typecheck riêng cho web, lint chặn độ dài file/hàm, CI, test web tự động. Không báo "đã kiểm" bằng lệnh chưa tồn tại.
+Đã có: `node tools/check-docs.ts` kiểm tài liệu (link, khối tóm tắt, trần dòng, mã trùng, ngày), `node tools/gen-agent-start.ts --check` kiểm tệp khởi động agent, và GitHub Actions CI ở `.github/workflows/ci.yml` (`ENG-007`). Chưa có trong repo (việc đã ghi todo, xem [docs/progress/todo/](docs/progress/todo/README.md)): formatter chạy tự động, typecheck riêng cho web, lint chặn độ dài file/hàm, test web tự động. Không báo "đã kiểm" bằng lệnh chưa tồn tại.
 
 Trước khi báo xong một việc: chạy lệnh kiểm của khu vực đang sửa (`npm run lint`, `npm run build`, và `npm test`/`npm run test:e2e` khi backend có test liên quan). Với web chưa có test tự động, phải mở trang đã sửa trên `npm run dev` và nói rõ đã xem màn nào.
 

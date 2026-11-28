@@ -19,7 +19,7 @@ Phạm vi sửa: `backend/src/<module>/`, `backend/prisma/{schema.prisma,migrati
 - DTO kiểm bằng `class-validator` + `class-transformer` ở biên controller; `ValidationPipe` toàn cục (`whitelist` + `transform`, `src/main.ts`) không tắt.
 - Tiền: Prisma `Decimal` (`price`, `electricityCost`, `waterCost`, `deposit`); service trả DTO tiền dạng chuỗi thập phân. Không `@Type(() => Number)` cho trường tiền, không `Number(...)` trên tiền khi tính.
 - Giờ: `DateTime @default(now())` lưu UTC; đổi sang `Asia/Ho_Chi_Minh` chỉ ở tầng trình bày (web).
-- Phân quyền hiện là `Role` enum (`ADMIN|LANDLORD|RENTER`) + `JwtGuard`/`LandlordGuard`/`AdminGuard`. Chưa có năng lực (capability): không thêm nhánh rẽ theo tên vai trò mới; đề xuất chuyển sang năng lực chờ chốt ở [docs/progress/pending/tech.md](../docs/progress/pending/tech.md).
+- Phân quyền hiện là `Role` enum (`ADMIN|LANDLORD|RENTER`) + `JwtGuard`/`LandlordGuard`/`AdminGuard`; `LC-001` đã chốt (`ADR-011`) chuyển sang năng lực ở `ENG-009`, cấm thêm nhánh rẽ theo tên vai trò mới.
 - Không log mật khẩu, token, email, số điện thoại đầy đủ: dùng `Logger` của Nest, không `console.log`. File đang tắt luật ESLint phải ghi `// TODO(ENG-NNN)` và mở lại khi sửa.
 - Đổi `schema.prisma` thì thêm migration mới (`npx prisma migrate dev --name <hành-động>`) và cập nhật `docs/architecture/data-model.md` nếu đổi bảng.
 <!-- end:hard-rules -->
@@ -28,7 +28,6 @@ Phạm vi sửa: `backend/src/<module>/`, `backend/prisma/{schema.prisma,migrati
 
 | File | Dòng | Việc tách |
 |---|---|---|
-| `src/rooms/rooms.service.ts` | 1.883 | `ENG-001` (tách trước khi sửa bất cứ gì) |
 | `src/analytics/price-estimator.service.ts` | 661 | chưa có số |
 | `src/analytics/neighborhood.service.ts` | 464 | chưa có số |
 | `src/reviews/reviews.service.ts` | 380 | chưa có số |
@@ -51,8 +50,8 @@ npx prisma db seed                     # chạy prisma/seed.ts
 ## Bẫy hay gặp
 
 - `chat.gateway.ts` tắt 5 luật ESLint (`no-floating-promises`, `no-unsafe-*`, `require-await`) và dùng `console.log`: không chép mẫu này.
-- `docker-compose.yml` hardcode mật khẩu Postgres; `backend/.env` có mật khẩu DB thật — không đọc/in, không commit. Chuyển sang biến môi trường: `DOC-003`/`ENG-006` (chờ người dùng).
-- `schema.prisma` có thể lệch migration đã commit (`password_reset_codes` thêm sau migration init): kiểm `npx prisma migrate diff` trước khi tin schema.
+- `docker-compose.yml` dùng biến môi trường `${POSTGRES_PASSWORD}` (mẫu ở `backend/.env.example`, `ENG-006` đã xong); `backend/.env` có mật khẩu DB thật — không đọc/in, không commit.
+- `schema.prisma` đã đồng bộ 7 migration (`ENG-002`/`API-001`); kiểm `npx prisma migrate diff` khi thêm migration mới.
 
 ## Báo xong
 
