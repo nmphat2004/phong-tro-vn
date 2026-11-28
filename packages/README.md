@@ -10,16 +10,17 @@ Luật của khu vực ở [AGENTS.md](AGENTS.md). Quyết định nền ở [AD
 
 | Gói | Nội dung | Trạng thái |
 |---|---|---|
-| `shared-types` (`@phongtro/shared-types`) | `Role`, `RoomStatus` + mảng giá trị, `ROLE_LABELS`, `ROOM_STATUS_LABELS`, `isRole`, `isRoomStatus`; `MoneyString`, `RoomMoney`, `MONEY_DECIMAL_PATTERN`, `isMoneyString`, `moneyToStatNumber` | có, build + test đạt |
+| `shared-types` (`@phongtro/shared-types`) | `Role`, `RoomStatus` + mảng giá trị, `ROLE_LABELS`, `ROOM_STATUS_LABELS`, `isRole`, `isRoomStatus`; `MoneyString`, `RoomMoney`, `MONEY_DECIMAL_PATTERN`, `isMoneyString`, `moneyToStatNumber` | có, build + test đạt (16 test) |
+| `money` (`@phongtro/money`) | `toDong`/`fromDong`/`sumMoney`/`subtractMoney`/`multiplyMoney`/`compareMoney`/`firstMonthTotal` — tính trên **bigint đồng**, làm tròn nửa lên (`BR-MONEY-006`), không dùng `number` | có, build + test đạt (22 test) |
 
-Vẫn **chưa** tách: kiểu phản hồi `Room`/`Review`/`Conversation` (còn chép tay ở `frontend/src/types/index.ts`), hằng số nghiệp vụ, hàm cộng/trừ tiền.
+Vẫn **chưa** tách: kiểu phản hồi `Room`/`Review`/`Conversation` (còn chép tay ở `frontend/src/types/index.ts`), hằng số nghiệp vụ.
 
 ## Kế hoạch tạo gói tiếp theo
 
 | Thứ tự | Gói | Nội dung | Điều kiện mở |
 |---|---|---|---|
 | 1 | `shared-types` (mở rộng) | Kiểu phản hồi `Room`, `Review`, `Conversation`; kiểu DTO dùng ở cả hai bên | Khi sửa cùng một kiểu từ hai phía trong cùng tuần |
-| 2 | `packages/money` | Cộng/trừ/làm tròn tiền trên chuỗi thập phân, kèm test | Khi làm `FR-MONEY-001` (tổng chi phí tháng) |
+| 2 | ~~`packages/money`~~ | Đã tạo: cộng/trừ/nhân/so sánh/làm tròn trên `bigint` đồng + `firstMonthTotal` | Xong (`FR-MONEY-001`) |
 | 3 | `packages/config` | `tsconfig` và cấu hình ESLint dùng chung | Sau khi `shared-types` chạy ổn định |
 
 Không tạo gói `utils`, `common`, `helpers`: tên đó không nói được trách nhiệm và sẽ phình.
@@ -29,13 +30,14 @@ Không tạo gói `utils`, `common`, `helpers`: tên đó không nói được t
 Hai app khai trong `package.json`:
 
 ```json
+"@phongtro/money": "file:../packages/money",
 "@phongtro/shared-types": "file:../packages/shared-types"
 ```
 
-Sau khi sửa mã trong `packages/shared-types/src`, phải **build lại** để `dist/` mới (hai app đọc `main`/`types` trong `dist`):
+Sau khi sửa mã trong `packages/*/src`, phải **build lại** để `dist/` mới (hai app đọc `main`/`types` trong `dist`):
 
 ```powershell
-cd packages\shared-types
+cd packages\shared-types   # hoặc packages\money
 & ..\..\backend\node_modules\.bin\tsc.cmd -p tsconfig.json   # gói chưa có TypeScript riêng
 node dist/index.test.js
 ```

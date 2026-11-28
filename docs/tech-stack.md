@@ -17,6 +17,7 @@ Trạng thái: **Đang dùng** = có trong code hoặc cấu hình; **Khai nhưn
 | TypeScript | backend `^5.7.3`, frontend `^5` | 5.9.3 (cả hai) | Backend Nest, web Next | Đang dùng |
 | PostgreSQL | image `postgres:15-alpine` | tag 15 | `docker-compose.yml` | Đang dùng |
 | `@phongtro/shared-types` | `0.1.0` (ghim, `private: true`) | nội bộ `packages/shared-types` | Backend + frontend, khai `"file:../packages/shared-types"` | Đang dùng (`ENG-008`); gói chưa khai `typescript` riêng nên build mượn `tsc` của `backend/` |
+| `@phongtro/money` | `0.1.0` (ghim, `private: true`) | nội bộ `packages/money` | Backend + frontend, khai `"file:../packages/money"` | Đang dùng (`FR-MONEY-001`): cộng/trừ/làm tròn tiền trên `bigint` đồng |
 | `@playwright/test` | **`1.56.1` (ghim)** | 1.56.1 | `frontend/e2e/`, `frontend/playwright.config.ts` | Đang dùng (`WEB-003`); ba luồng: đăng nhập, tìm phòng, đăng tin |
 
 ## 2. Frontend — `frontend/` (Next.js App Router)
@@ -74,7 +75,7 @@ Trạng thái: **Đang dùng** = có trong code hoặc cấu hình; **Khai nhưn
 | `axios` | `^1.15.2` | 1.15.2 | Gọi Nominatim và Overpass | Đang dùng |
 | `reflect-metadata`, `rxjs` | `^0.2.2`, `^7.8.1` | 0.2.2, 7.8.2 | Nest bắt buộc | Đang dùng |
 | `@nestjs/cli` | `^11.0.0` | 11.0.16 | `nest build`, `nest start` | Đang dùng |
-| `jest`, `ts-jest`, `@types/jest`, `supertest` | `^30.0.0`, `^29.2.5`, `^30.0.0`, `^7.0.0` | 30.3.0, 29.4.6, 30.x, 7.2.2 | Cấu hình test — **không có test nào** | Khai nhưng không thấy dùng |
+| `jest`, `ts-jest`, `@types/jest`, `supertest` | `^30.0.0`, `^29.2.5`, `^30.0.0`, `^7.0.0` | 30.3.0, 29.4.6, 30.x, 7.2.2 | 23 suite / 158 unit test (`backend/src/**/*.spec.ts`) + 10 test E2E API (`backend/test/app.e2e-spec.ts`) | Đang dùng |
 | `eslint`, `typescript-eslint`, `eslint-config-prettier`, `eslint-plugin-prettier` | `^9.18.0`, `^8.20.0`, `^10.0.1`, `^5.2.2` | 9.39.4, 8.57.0, 10.1.8, — | Lint backend; nhiều file tắt luật bằng `eslint-disable` | Đang dùng |
 | `prettier` | `^3.4.2` | 3.8.1 | Định dạng | Đang dùng |
 | `ts-node` | `^10.9.2` | 10.9.2 | Chạy `prisma/seed.ts` | Đang dùng |
@@ -86,7 +87,7 @@ Trạng thái: **Đang dùng** = có trong code hoặc cấu hình; **Khai nhưn
 | Công nghệ | Phiên bản khai | Bản cài | Nơi dùng | Trạng thái |
 |---|---|---|---|---|
 | PostgreSQL | `postgres:15-alpine` | tag 15 | `docker-compose.yml`, dịch vụ `postgres`, cổng `5432`, volume `postgres_data` | Đang dùng |
-| Prisma Migrate | 5.22.0 | 5.22.0 | `backend/prisma/migrations/` — 7 thư mục, đã đồng bộ (`ENG-002`/`API-001`) | Đang dùng |
+| Prisma Migrate | 5.22.0 | 5.22.0 | `backend/prisma/migrations/` — 13 thư mục (`ENG-002`/`API-001` đồng bộ 7 thư mục tại M1, bổ sung 6 migration sau đó), đã khớp `schema.prisma` | Đang dùng |
 | Redis | — | — | Đã chốt bỏ khỏi stack (`LC-004`, `ADR-017`); `docker-compose.yml` chỉ dựng `postgres` | Không dùng (đã chốt ở [pending/tech.md](progress/pending/tech.md)) |
 
 `docker-compose.yml` chỉ dựng một dịch vụ `postgres`; backend và frontend chạy bằng `npm` trên máy. Mật khẩu CSDL đọc từ `${POSTGRES_PASSWORD}` (mẫu ở `backend/.env.example`) — `ENG-006` đã xong; mật khẩu cũ `2004` vẫn nằm trong lịch sử git nên phải xoay.
@@ -127,4 +128,4 @@ Hầu hết phụ thuộc khai dạng `^x.y.z`: bản thật chỉ cố định 
 | README gốc ghi `NEXT_PUBLIC_GOOGLE_MAPS_API_KEY` | Code web không đọc biến này; bản đồ dùng Leaflet (`LC-003` đã chốt `tile.openstreetmap.org`, `WEB-005`) | Đã chốt `ADR-010`; sửa code ở `WEB-005` |
 | README gốc ghi cổng API `4000` trong biến mẫu | `main.ts` mặc định `8080` | Sửa mẫu biến môi trường trong README |
 | README gốc ghi frontend chạy "Redis, NestJS backend, Next.js" bằng `docker-compose up` | `docker-compose.yml` chỉ có `postgres` | Sửa README |
-| `backend/package.json` khai `jest` nhưng không có test | Chỉ `test/app.e2e-spec.ts` (stub) | `ENG-003` ở [todo/backend.md](progress/todo/backend.md) |
+| `backend/package.json` khai `jest` (trước đây chưa có test) | Đã có 23 suite / 158 unit test + 10 test E2E API ở `backend/test/app.e2e-spec.ts` (đã test thật `GET /rooms`, `GET /rooms/amenities`, auth, đăng tin, trạng thái) | Mở rộng E2E API đủ luồng còn lại của `ENG-003` ở [todo/backend.md](progress/todo/backend.md) ([ADR-016](architecture/decisions.md)) |

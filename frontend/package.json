@@ -16,6 +16,7 @@
     "@dnd-kit/sortable": "^10.0.0",
     "@dnd-kit/utilities": "^3.2.2",
     "@hookform/resolvers": "^5.2.2",
+    "@phongtro/money": "file:../packages/money",
     "@phongtro/shared-types": "file:../packages/shared-types",
     "@react-oauth/google": "^0.13.5",
     "@tanstack/react-query": "^5.90.21",

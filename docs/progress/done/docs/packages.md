@@ -4,6 +4,15 @@ Mục mới nhất ở trên. Mẫu mục ở [update-rules.md](../../update-rul
 
 <!-- Thêm mục mới ngay dưới đây. -->
 
+### Gói `@phongtro/money` và khối tổng chi phí tháng đầu (DeepSeek Harness)
+
+- Việc: tạo `packages/money` với phép tính tiền trên **`bigint` đơn vị đồng** (`toDong`, `fromDong`, `sumMoney`, `subtractMoney`, `multiplyMoney`, `compareMoney`, `firstMonthTotal`, `isMoneyString`) — làm tròn nửa lên về đồng (`BR-MONEY-006`), ném lỗi khi chuỗi tiền sai định dạng thay vì lặng lẽ ra 0. Nối vào hai app bằng `file:`; `packages/README.md` ghi gói đã có. Dùng thật: khối `SCR-ROOM-08` "Chi phí tháng đầu (ước tính)" trên `/rooms/[id]` cộng tiền thuê + điện + nước + cọc bằng `firstMonthTotal`, hiển thị qua `formatMoney`.
+- Mã: `FR-MONEY-001`; `BR-MONEY-005`, `BR-MONEY-006`, `BR-MONEY-002`, `SCR-ROOM-08`, `ENG-008`
+- File: `packages/money/{package.json,tsconfig.json,src/index.ts,src/index.test.ts}`, `packages/README.md`, `backend/package.json`, `frontend/package.json`, `frontend/src/app/(main)/rooms/[id]/_components/room-summary.tsx`, `frontend/e2e/room-detail.spec.ts`, `docs/tech-stack.md`
+- Kiểm: gói — `tsc` exit 0, `node dist/index.test.js` **22/22 test đạt** (gồm ca số lớn `999999999999.99 + 0.01`); frontend — `tsc --noEmit` exit 0, `npm run build` đạt; E2E web — **10/10 đạt**, gồm test mới kiểm khối tổng trên phòng thật của Supabase; đối chiếu tay phòng thật: 3.500.000 + 4.000 + 100.000 + 3.500.000 = **7.104.000**
+- Commit: chưa commit
+- Còn lại: **giới hạn có chủ ý** — khối tổng cộng thẳng `electricityCost`/`waterCost`, đúng khi hai khoản đó là phí cố định theo tháng; nếu là đơn giá `/kWh` và `/m³` thì phải nhân sản lượng trước (`FR-LEASE-003`). Đã ghi chú trong `room-summary.tsx`.
+
 ### Mở gói dùng chung đầu tiên `@phongtro/shared-types` (DeepSeek Harness)
 
 - Việc: tạo `packages/shared-types` (`package.json` `private: true`, phiên bản ghim `0.1.0`) chứa `Role`, `RoomStatus` + mảng giá trị, `ROLE_LABELS`, `ROOM_STATUS_LABELS`, `isRole`, `isRoomStatus`, `MoneyString`, `RoomMoney`, `MONEY_DECIMAL_PATTERN`, `isMoneyString`, `moneyToStatNumber`. Nối vào hai app bằng `"file:../packages/shared-types"` (`LC-002`/`ADR-006`, giữ `npm`, không dựng workspace). Backend dùng `ROOM_STATUS_LABELS` ở `rooms.write.ts` thay bảng nhãn chép tay; frontend dùng `Role`/`RoomStatus` trong `src/types/index.ts`.

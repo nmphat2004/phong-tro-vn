@@ -33,6 +33,7 @@
     "@nestjs/platform-socket.io": "^11.1.17",
     "@nestjs/swagger": "^11.2.6",
     "@nestjs/websockets": "^11.1.17",
+    "@phongtro/money": "file:../packages/money",
     "@phongtro/shared-types": "file:../packages/shared-types",
     "@prisma/client": "^5.22.0",
     "axios": "^1.15.2",

@@ -1,5 +1,7 @@
 // SCR:ROOM-03 — khối tiêu đề, thông số nhanh và giá của trang chi tiết phòng
+// SCR:ROOM-08 — tổng chi phí tháng đầu (FR-MONEY-001)
 import { Eye, MapPin, Star } from 'lucide-react';
+import { firstMonthTotal } from '@phongtro/money';
 import { PriceTag } from '@/components/room/price-tag';
 import { formatMoney, isPositiveMoney } from '@/lib/money-format';
 import { formatRelativeTime } from '@/lib/time-format';
@@ -143,6 +145,35 @@ export function RoomSummary({ room }: RoomSummaryProps) {
 					</div>
 				) : null}
 			</div>
+
+			{/* SCR-ROOM-08 — tổng chi phí tháng đầu.
+			    REQ: FR-MONEY-001, BR-MONEY-005 (chỉ cộng cùng đơn vị), BR-MONEY-006
+			    (làm tròn nửa lên về đồng). Tính bằng `@phongtro/money` trên bigint.
+			    Giới hạn: tiền nước ở đây là phí cố định theo tháng; đơn giá theo
+			    m³/kWh phải nhân sản lượng trước — làm khi có FR-LEASE-003. */}
+			{isPositiveMoney(room.electricityCost) ||
+			isPositiveMoney(room.waterCost) ? (
+				<div className='p-5 rounded-2xl border border-border bg-card text-left'>
+					<p className='text-xs font-bold uppercase tracking-wider text-muted-foreground mb-3'>
+						Chi phí tháng đầu (ước tính)
+					</p>
+					<div className='flex items-baseline justify-between gap-4'>
+						<span className='text-sm text-foreground/80'>
+							Tiền thuê + điện + nước + cọc
+						</span>
+						<span className='text-xl font-extrabold text-primary whitespace-nowrap'>
+							{formatMoney(
+								firstMonthTotal({
+									price: room.price,
+									electricityCost: room.electricityCost,
+									waterCost: room.waterCost,
+									deposit: room.deposit,
+								})
+							)}
+						</span>
+					</div>
+				</div>
+			) : null}
 		</>
 	);
 }

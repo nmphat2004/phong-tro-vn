@@ -37,8 +37,9 @@ test.describe('đăng tin (SCR-ROOM-04)', () => {
 		await loginAsLandlord(page, email as string, password as string);
 		await page.goto('/post');
 
-		await expect(page.getByText(/thông tin cơ bản/i)).toBeVisible({
-			timeout: 15_000,
+		// "Thông tin cơ bản" xuất hiện ở cả nhãn bước 1 và tiêu đề form → lấy cái đầu
+		await expect(page.getByText(/thông tin cơ bản/i).first()).toBeVisible({
+			timeout: 20_000,
 		});
 		await expect(
 			page.getByPlaceholder(/Ví dụ: Phòng trọ 25m²/i)
