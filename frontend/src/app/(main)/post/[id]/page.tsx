@@ -1,4 +1,3 @@
- 
 'use client';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -14,14 +13,13 @@ import { useForm, type Resolver } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import z from 'zod';
 import { getAmenities, getRoomById, updateRoom } from '@/lib/api/room.api';
-import { formatMoney } from '@/lib/money-format';
 import { uploadImage } from '@/lib/api/upload.api';
 import { toast } from 'sonner';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuthStore } from '@/stores/auth.store';
-import { Amenity } from '@/types';
 import dynamic from 'next/dynamic';
 import api from '@/lib/axios';
+import { EditStepPreview } from './_components/edit-step-preview';
 
 const PostMapPreview = dynamic(
 	() => import('@/components/room/post-map-preview'),
@@ -71,7 +69,7 @@ const EditRoomPage = () => {
 		{ file?: File; preview: string; hash?: string; isNew: boolean }[]
 	>([]);
 	const [coords, setCoords] = useState<{ lat: number; lng: number } | null>(null);
-	const [isGeocoding, setIsGeocoding] = useState(false);
+	const [, setIsGeocoding] = useState(false);
 
 	const { data: room, isLoading: isLoadingRoom } = useQuery({
 		queryKey: ['room', roomId],
@@ -682,169 +680,14 @@ const EditRoomPage = () => {
 							)}
 
 							{currentStep === 4 && (
-								<div className='space-y-6'>
-									<h2 className='text-2xl font-bold'>Xem trước cập nhật</h2>
-
-									<div className='bg-secondary rounded-xl p-6 space-y-4'>
-										<div>
-											<h3 className='text-xl font-semibold mb-2'>
-												{formData.title}
-											</h3>
-											<p className='text-muted-foreground'>
-												{formData.address}
-											</p>
-										</div>
-
-										<div className='grid grid-cols-2 gap-4'>
-											<div>
-												<span className='text-sm text-muted-foreground block mb-1'>
-													Loại phòng
-												</span>
-												<p className='text-lg font-medium'>
-													{
-														roomTypes.find((t) => t.value === formData.roomType)
-															?.label
-													}
-												</p>
-											</div>
-											<div>
-												<span className='text-sm text-muted-foreground block mb-1'>
-													Giá thuê
-												</span>
-												<p className='text-xl text-accent font-semibold'>
-													{formatMoney(formData.price)}/tháng
-												</p>
-											</div>
-											<div>
-												<span className='text-sm text-muted-foreground block mb-1'>
-													Diện tích
-												</span>
-												<p className='text-lg'>{formData.area}m²</p>
-											</div>
-											{formData.floor && formData.floor > 0 ? (
-												<div>
-													<span className='text-sm text-muted-foreground block mb-1'>
-														Tầng
-													</span>
-													<p className='text-lg'>{formData.floor}</p>
-												</div>
-											) : null}
-											{formData.minStay && formData.minStay !== '0' && formData.minStay !== '--' ? (
-												<div>
-													<span className='text-sm text-muted-foreground block mb-1'>
-														Thời gian ở tối thiểu
-													</span>
-													<p className='text-lg'>{formData.minStay}</p>
-												</div>
-											) : null}
-											{formData.electricityCost && formData.electricityCost > 0 ? (
-												<div>
-													<span className='text-sm text-muted-foreground block mb-1'>
-														Tiền điện
-													</span>
-													<p className='text-lg'>
-														{formatMoney(formData.electricityCost)}/kWh
-													</p>
-												</div>
-											) : null}
-											{formData.waterCost && formData.waterCost > 0 ? (
-												<div>
-													<span className='text-sm text-muted-foreground block mb-1'>
-														Tiền nước
-													</span>
-													<p className='text-lg'>
-														{formatMoney(formData.waterCost)}/tháng
-													</p>
-												</div>
-											) : null}
-											{formData.deposit && formData.deposit > 0 ? (
-												<div>
-													<span className='text-sm text-muted-foreground block mb-1'>
-														Tiền đặt cọc
-													</span>
-													<p className='text-lg'>
-														{formatMoney(formData.deposit)}
-													</p>
-												</div>
-											) : null}
-										</div>
-
-										<Separator />
-
-										<div>
-											<span className='text-sm text-muted-foreground block mb-2 font-semibold'>
-												Mô tả
-											</span>
-											<p className='whitespace-pre-line text-sm'>
-												{formData.description}
-											</p>
-										</div>
-
-										{formData.amenities && formData.amenities.length > 0 && (
-											<>
-												<Separator />
-												<div>
-													<span className='text-sm text-muted-foreground block mb-2 font-semibold'>
-														Tiện nghi
-													</span>
-													<div className='flex flex-wrap gap-2'>
-														{formData.amenities.map((amenity) => (
-															<Badge key={amenity} variant='default'>
-																{
-																	amenitiesList.find((a) => a.value === amenity)
-																		?.value
-																}
-															</Badge>
-														))}
-													</div>
-												</div>
-											</>
-										)}
-
-										{formData.rules && (
-											<>
-												<Separator />
-												<div>
-													<span className='text-sm text-muted-foreground block mb-2 font-semibold'>
-														Quy định nhà
-													</span>
-													<p className='whitespace-pre-line text-sm'>
-														{formData.rules}
-													</p>
-												</div>
-											</>
-										)}
-
-										{coords && (
-											<>
-												<Separator />
-												<div>
-													<span className='text-sm text-muted-foreground block mb-3 font-semibold'>
-														Bản đồ vị trí
-													</span>
-													<PostMapPreview
-														lat={coords.lat}
-														lng={coords.lng}
-														onChange={(lat, lng) => setCoords({ lat, lng })}
-													/>
-												</div>
-											</>
-										)}
-									</div>
-
-									<div className='flex items-start gap-3 p-4 bg-primary/5 border border-primary/20 rounded-lg'>
-										<div className='text-blue-600 dark:text-blue-400 mt-0.5'>ℹ️</div>
-										<div className='flex-1 text-sm'>
-											<p className='mb-1'>
-												Các thay đổi sẽ được cập nhật ngay lập tức.
-											</p>
-											<p className='text-muted-foreground'>
-												Đảm bảo thông tin chính xác để giữ uy tín cho tin đăng
-												của bạn.
-											</p>
-										</div>
-									</div>
-								</div>
+								<EditStepPreview
+									formData={formData}
+									roomTypes={roomTypes}
+									amenitiesList={amenitiesList}
+									coords={coords}
+									onCoordsChange={setCoords}
+									MapPreview={PostMapPreview}
+								/>
 							)}
 
 							<div className='flex items-center justify-between mt-8 pt-6 border-t border-border'>

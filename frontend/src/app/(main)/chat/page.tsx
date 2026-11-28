@@ -1,14 +1,10 @@
 'use client';
 import { useEffect, useMemo, useRef, useState, Suspense } from 'react';
-import { Search, Send, MoreVertical, Loader2, ArrowLeft } from 'lucide-react';
+import { Search, Loader2 } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
-import Link from 'next/link';
-import Image from 'next/image';
-import { PriceTag } from '@/components/room/price-tag';
-import { formatDateTime, formatTime } from '@/lib/time-format';
+import { formatTime } from '@/lib/time-format';
 import {
 	getConversations,
 	getMessages,
@@ -23,6 +19,7 @@ import useSocket from '@/hooks/useSocket';
 import { useSearchParams } from 'next/navigation';
 import { toast } from 'sonner';
 import { useNotificationStore } from '@/stores/notification.store';
+import { ChatArea } from './_components/chat-area';
 
 const ChatContent = () => {
 	const { user } = useAuthStore();
@@ -40,7 +37,6 @@ const ChatContent = () => {
 		setActiveConversation,
 		messages,
 		setMessage,
-		addMessage,
 		onlineUsers,
 	} = useChatStore();
 
@@ -82,7 +78,6 @@ const ChatContent = () => {
 
 	const {
 		data: conversationMessages,
-		isLoading: isLoadingMessages,
 		refetch: refetchMessages,
 	} = useQuery({
 		queryKey: ['chat-messages', activeConversationId],
@@ -366,173 +361,19 @@ const ChatContent = () => {
 						</div>
 					</div>
 
-					{/* Right Column - Chat Area */}
 					{currentConversation && (
-						<div className={`flex-1 flex flex-col bg-secondary/10 ${mobileView === 'list' ? 'hidden md:flex' : 'flex'
-							}`}>
-							{/* Chat Header */}
-							<div className='p-4 border-b border-border/50 bg-card flex items-center justify-between h-16 shrink-0'>
-								<div className='flex items-center gap-2.5 sm:gap-3.5 min-w-0 flex-1 text-left'>
-									<Button
-										variant='ghost'
-										size='icon'
-										onClick={() => setMobileView('list')}
-										className='md:hidden -ml-2 rounded-xl h-9 w-9 shrink-0 cursor-pointer hover:bg-secondary'>
-										<ArrowLeft className='w-5 h-5 text-foreground' />
-									</Button>
-									<div className='relative shrink-0'>
-										<Avatar className="ring-2 ring-primary/10">
-											<AvatarImage src={currentConversation.avatar} />
-											<AvatarFallback className="bg-primary/10 text-primary font-bold">
-												{currentConversation.name?.charAt(0).toUpperCase()}
-											</AvatarFallback>
-										</Avatar>
-										{onlineUsers.includes(currentConversation.partnerId) && (
-											<span className='absolute bottom-0 right-0 w-3 h-3 bg-green-500 border-2 border-card rounded-full ring-1 ring-background' />
-										)}
-									</div>
-									<div className='min-w-0 flex-1'>
-										<div className='flex items-center gap-1.5 sm:gap-2 flex-wrap'>
-											<p className='font-bold text-foreground text-sm truncate max-w-[120px] sm:max-w-none'>{currentConversation.name}</p>
-											{currentConversation.isOwner ? (
-												<span className='px-1.5 py-0.5 rounded-full text-[9px] font-extrabold bg-primary/10 text-primary uppercase tracking-wider shrink-0'>
-													Chủ nhà
-												</span>
-											) : (
-												<span className='px-1.5 py-0.5 rounded-full text-[9px] font-extrabold bg-amber-500/10 text-amber-600 dark:text-amber-400 uppercase tracking-wider shrink-0'>
-													Khách thuê
-												</span>
-											)}
-										</div>
-										<p className='text-[10px] text-muted-foreground font-medium mt-0.5'>
-											{onlineUsers.includes(currentConversation.partnerId) ?
-												'Đang hoạt động'
-												: 'Ngoại tuyến'}
-										</p>
-									</div>
-								</div>
-								<button className='p-2 hover:bg-secondary/80 rounded-xl transition-colors shrink-0 cursor-pointer text-muted-foreground hover:text-foreground'>
-									<MoreVertical className='w-5 h-5' />
-								</button>
-							</div>
-
-							{/* Pinned Room Card */}
-							<div className='p-3 sm:p-4 bg-secondary/25 border-b border-border/40'>
-								<Link
-									href={`/rooms/${currentConversation.roomId}`}
-									className='flex items-center gap-3.5 p-2.5 sm:p-3 bg-card border border-border/50 rounded-2xl hover:shadow-lg hover:shadow-primary/3 transition-all duration-300 group'>
-									<div className="relative w-16 h-16 sm:w-20 sm:h-20 rounded-xl overflow-hidden shrink-0 bg-secondary">
-										<Image
-											src={
-												currentConversation.roomImage ||
-												'https://images.unsplash.com/photo-1522708323590-d24dbb6b0267?w=200'
-											}
-											alt={currentConversation.roomName}
-											fill
-											className='object-cover group-hover:scale-103 transition-transform duration-500'
-										/>
-									</div>
-									<div className='flex-1 min-w-0 text-left'>
-										<div className='flex flex-wrap items-center gap-1.5 sm:gap-2 mb-1'>
-											<p className='font-bold text-xs sm:text-sm text-foreground truncate max-w-[150px] sm:max-w-[400px] group-hover:text-primary transition-colors'>
-												{currentConversation.roomName}
-											</p>
-											{currentConversation.isOwner ? (
-												<span className='px-1 py-0.5 rounded text-[8px] font-extrabold bg-primary/10 text-primary uppercase tracking-wider shrink-0'>
-													Của bạn
-												</span>
-											) : (
-												<span className='px-1 py-0.5 rounded text-[8px] font-extrabold bg-amber-500/10 text-amber-600 dark:text-amber-400 uppercase tracking-wider shrink-0'>
-													Của {currentConversation.name?.split(' ')?.[0] || 'chủ trọ'}
-												</span>
-											)}
-										</div>
-										<PriceTag
-											amount={currentConversation.roomPrice}
-											size='sm'
-										/>
-									</div>
-									<Button variant='secondary' size='sm' className='shrink-0 text-xs px-3.5 py-1.5 h-8.5 rounded-xl cursor-pointer hover:bg-secondary'>
-										Xem tin
-									</Button>
-								</Link>
-							</div>
-
-							{/* Messages */}
-							<div className='flex-1 overflow-y-auto p-4 space-y-4 bg-secondary/15'>
-								{isLoadingMessages ?
-									<div className='h-full flex items-center justify-center'>
-										<Loader2 className='h-6 w-6 animate-spin text-primary' />
-									</div>
-									: currentMessages.length === 0 ?
-										<div className='h-full flex items-center justify-center text-sm text-muted-foreground'>
-											Chưa có tin nhắn, hãy bắt đầu cuộc trò chuyện
-										</div>
-										: <>
-											{currentMessages.map((message, index) => {
-												const showTimestamp =
-													index === 0 ||
-													currentMessages[index - 1].sentAt !== message.sentAt;
-
-												return (
-													<div key={message.id}>
-														{showTimestamp && (
-															<div className='flex justify-center mb-4'>
-																<span className='text-[10px] text-muted-foreground bg-card border border-border/40 px-3 py-1 rounded-full font-medium shadow-xs'>
-																	{formatDateTime(message.sentAt)}
-																</span>
-															</div>
-														)}
-														<div
-															className={`flex ${message.senderId === user?.id ?
-																	'justify-end'
-																	: 'justify-start'
-																}`}>
-															<div
-																className={`max-w-[80%] sm:max-w-[70%] px-4 py-2.5 rounded-2xl text-sm leading-relaxed text-left ${message.senderId === user?.id ?
-																		'bg-primary text-primary-foreground rounded-br-none shadow-xs'
-																		: 'bg-card border border-border/50 text-foreground rounded-bl-none shadow-xs'
-																	}`}>
-																<p className='wrap-break-word whitespace-pre-wrap'>{message.content}</p>
-															</div>
-														</div>
-													</div>
-												);
-											})}
-											<div ref={messagesEndRef} />
-										</>
-								}
-							</div>
-
-							{/* Message Input */}
-							<div className='p-3 sm:p-4 border-t border-border/50 bg-card shrink-0'>
-								<div className='flex items-center gap-2 sm:gap-3'>
-									<div className='flex-1 relative'>
-										<Input
-											placeholder='Nhập tin nhắn...'
-											value={messageInput}
-											onChange={(e) => setMessageInput(e.target.value)}
-											onKeyPress={(e) => {
-												if (e.key === 'Enter' && !e.shiftKey) {
-													e.preventDefault();
-													handleSendMessage();
-												}
-											}}
-											className='h-10 text-sm rounded-xl bg-secondary/40 border-border/60 focus-visible:ring-primary/20'
-										/>
-									</div>
-
-									<Button
-										variant='default'
-										size='icon'
-										onClick={handleSendMessage}
-										disabled={!messageInput.trim()}
-										className='h-10 w-10 rounded-xl cursor-pointer bg-primary text-primary-foreground hover:bg-primary/95 shrink-0'>
-										<Send className='w-4 h-4' />
-									</Button>
-								</div>
-							</div>
-						</div>
+						<ChatArea
+							conversation={currentConversation}
+							messages={currentMessages}
+							currentUserId={user?.id}
+							onlineUsers={onlineUsers}
+							messageInput={messageInput}
+							onMessageInputChange={setMessageInput}
+							onSend={handleSendMessage}
+							onBack={() => setMobileView('list')}
+							messagesEndRef={messagesEndRef}
+							hiddenOnMobile={mobileView === 'list'}
+						/>
 					)}
 
 					{!currentConversation && (
