@@ -4,11 +4,23 @@ Mục mới nhất ở trên. Mẫu mục ở [update-rules.md](../../update-rul
 
 <!-- Thêm mục mới ngay dưới đây. -->
 
+### Hợp đồng thuê và phụ lục, xuất PDF tiếng Việt (DeepSeek Harness)
+
+- Việc: `FR-LEASE-001`. Bảng `lease_contracts` (`roomId`, `landlordId`, `renterId`, `status` `DRAFT|SIGNED|ENDED`, `startDate`, `endDate`, `months`, `monthlyRent`, `deposit`, `terms` JSONB, `electricityCost`, `waterCost`, `waterChargeType`, `occupants`, ba mốc ký) và `lease_amendments` (`contractId`, `changes` JSONB, `reason`). API `POST /lease`, `GET /lease`, `GET /lease/:id`, `POST /lease/:id/sign`, `POST /lease/:id/amendments`, `GET /lease/:id/pdf`. Quyền theo năng lực: ai là bên của hợp đồng thì xem/sign được, kiểm trong service.
+- **Luật chặn** (đều có test): `BR-LEASE-001` cọc ≥ 0 và không vượt tiền thuê toàn kỳ; `BR-LEASE-002` cọc trên 2 tháng phải có điều khoản ghi lý do; `BR-LEASE-004` đủ **cả hai** bên xác nhận mới `SIGNED`, sau đó không ký lại, đổi phải làm phụ lục; `BR-LEASE-008` mọi số tiền **chép từ `Room`**, không nhận từ người dùng; `BR-LEASE-007` PDF luôn có câu miễn trừ tư vấn pháp lý; `ADR-019` nền tảng không giữ tiền, không chuyển tiền — chữ ký chỉ là ghi nhận.
+- **PDF**: `pdfkit` ghim `0.17.2`, font **DejaVu Sans** đóng gói ở `backend/assets/fonts` (lấy qua npm `dejavu-fonts-ttf@2.37.3`, giấy phép tự do, có chép `LICENSE-DejaVu.txt`). Font mặc định của PDFKit **không có dấu tiếng Việt** nên phải nhúng font riêng; dùng font hệ thống thì hỏng trên CI Linux.
+- Mã: `FR-LEASE-001`; `BR-LEASE-001`, `BR-LEASE-002`, `BR-LEASE-004`, `BR-LEASE-007`, `BR-LEASE-008`, `AC-LEASE-001…014`
+- File: `backend/prisma/schema.prisma`, migration `20261128000011_add_lease_contracts`, `backend/src/lease/{lease.module.ts,lease.controller.ts,lease.service.ts,lease.rules.ts,lease.pdf.ts}`, `backend/src/lease/dto/lease.dto.ts`, test `lease.rules.spec.ts` + `lease.pdf.spec.ts`, `backend/test/lease.e2e-spec.ts`, `backend/assets/fonts/`, `frontend/src/app/(main)/lease/[contractId]/page.tsx`, `frontend/src/lib/api/lease.api.ts`, `frontend/src/lib/messages/lease.ts`, `frontend/e2e/lease.spec.ts`
+- Kiểm: migrate 18/18 áp; `npx jest src/lease` **29/29** đạt (20 luật + 9 PDF, gồm ca PDF > 2000 byte, có `FontFile2`, có `DejaVu`); `npm test` 28 suite / **219 test**; `npm run test:e2e` **40/40**; frontend `tsc` + `lint` + `build` đạt; E2E web **13/13**; PDF sinh thật kiểm bằng Node: 25 KB, 1 trang, `FontFile2=true`, `%%EOF` đúng
+- Commit: chưa commit
+- Còn lại: (1) **chưa có màn tạo hợp đồng** — hiện tạo qua API, cần form trong `SCR-DASH-01`; (2) `BR-LEASE-002` phần "chủ dự án xác nhận" chưa có đường xác nhận riêng, hiện chỉ bắt buộc ghi lý do; (3) `FR-LEASE-002` (biên bản nhận phòng có ảnh) và `FR-LEASE-003` đầy đủ (hoá đơn, đối chiếu hai phía) chưa làm; (4) mẫu hợp đồng **chưa qua luật sư duyệt** — câu miễn trừ đã có nhưng nội dung điều khoản vẫn là mẫu tối thiểu.
+
 ### Ghi chỉ số điện nước theo tháng, bản gọn chưa cần hợp đồng (DeepSeek Harness)
 
-- Việc: dự án **chưa có bảng `leases`** nên `FR-LEASE-003` đầy đủ (chỉ số gắn hợp đồng + hoá đơn + đối chiếu hai phía) chưa làm được. Chủ dự án chốt hướng **bản gọn**: chỉ số gắn **phòng**, chủ phòng nhập theo tháng, tính tiêu thụ và thành tiền ngay. Đã làm: bảng `meter_readings`, `POST/GET /rooms/:id/meter-readings`, panel nhập trên `/dashboard`, mục done chi tiết ở [done/backend/rooms.md](../backend/rooms.md) và [done/frontend/dashboard.md](../frontend/dashboard.md).
+- Việc: lúc làm mục này dự án **chưa có bảng hợp đồng thuê** nên `FR-LEASE-003` đầy đủ chưa làm được. Chủ dự án chốt hướng **bản gọn**: chỉ số gắn **phòng**, chủ phòng nhập theo tháng, tính tiêu thụ và thành tiền ngay. Đã làm: bảng `meter_readings`, `POST/GET /rooms/:id/meter-readings`, panel nhập trên `/dashboard` — chi tiết ở [done/backend/rooms.md](../backend/rooms.md) và [done/frontend/dashboard.md](../frontend/dashboard.md).
 - Mã: `FR-LEASE-003`; `BR-LEASE-010`, `BR-MONEY-004`, `BR-MONEY-006`
-- File: `backend/prisma/schema.prisma`, migration `20261128000008_add_meter_readings`, `backend/src/rooms/rooms.meter.ts`, `frontend/src/components/room/meter-reading-panel.tsx`
-- Kiểm: backend 24 suite / 171 test đạt, E2E API 16/16 đạt; frontend build đạt, E2E web 11/11 đạt; check-docs 78 file 0 lỗi
-- Commit: chưa commit
-- Còn lại: **đợt 3 phải làm `FR-LEASE-001` (hợp đồng thuê) trước** rồi mới bổ sung được: (1) người thuê xem chỉ số của phòng mình; (2) `utility_invoices` + bước người thuê "đã đối chiếu", chủ "xác nhận đã thu"; (3) chặn chỉ số đầu kỳ lệch với chỉ số cuối kỳ tháng trước (hiện chỉ chặn `current >= previous`).
+- File: `backend/src/rooms/rooms.meter.ts`, migration `20261128000008_add_meter_readings`, `frontend/src/components/room/meter-reading-panel.tsx`
+- Kiểm: 13 test `rooms.meter` đạt, E2E API đạt, E2E web đạt
+- Commit: đã commit ở lần làm gốc
+- Còn lại: giờ **đã có `lease_contracts`** (mục trên), nên nâng được chỉ số lên gắn hợp đồng: thêm `leaseId` vào `meter_readings`, cho người thuê xem chỉ số phòng mình, sinh `utility_invoices` và bước đối chiếu hai phía.
+

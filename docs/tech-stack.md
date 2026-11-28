@@ -20,6 +20,8 @@ Trạng thái: **Đang dùng** = có trong code hoặc cấu hình; **Khai nhưn
 | `@phongtro/money` | `0.1.0` (ghim, `private: true`) | nội bộ `packages/money` | Backend + frontend, khai `"file:../packages/money"` | Đang dùng (`FR-MONEY-001`): cộng/trừ/làm tròn tiền trên `bigint` đồng |
 | `@playwright/test` | **`1.56.1` (ghim)** | 1.56.1 | `frontend/e2e/`, `frontend/playwright.config.ts` | Đang dùng (`WEB-003`); ba luồng: đăng nhập, tìm phòng, đăng tin |
 | `@nestjs/throttler` | **`6.4.0` (ghim)** | 6.4.0 | `backend/src/app.module.ts`, `backend/src/auth/auth.controller.ts` | Đang dùng (`API-008`): 100 req/phút toàn cục, `login` 10/phút, `forgot-password` 3/phút |
+| `pdfkit` | **`0.17.2` (ghim)** | 0.17.2 | `backend/src/lease/lease.pdf.ts` | Đang dùng (`FR-LEASE-001`): sinh PDF hợp đồng thuê. **Font mặc định của PDFKit không có dấu tiếng Việt** → nhúng DejaVu Sans ở `backend/assets/fonts` |
+| `dejavu-fonts-ttf` | **`2.37.3` (ghim)** | 2.37.3 | `backend/assets/fonts/` (chép ra từ `node_modules`) | Font Unicode cho PDF, giấy phép tự do (Bitstream Vera + DejaVu public domain), có chép `LICENSE-DejaVu.txt`. Dùng font hệ thống thì hỏng trên CI Linux |
 
 ## 2. Frontend — `frontend/` (Next.js App Router)
 

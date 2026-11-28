@@ -14,6 +14,7 @@ import { FraudModule } from './fraud/fraud.module';
 import { NotificationsModule } from './notifications/notifications.module';
 import { AnalyticsModule } from './analytics/analytics.module';
 import { AdminModule } from './admin/admin.module';
+import { LeaseModule } from './lease/lease.module';
 
 @Module({
   imports: [
@@ -40,6 +41,7 @@ import { AdminModule } from './admin/admin.module';
     NotificationsModule,
     AnalyticsModule,
     AdminModule,
+    LeaseModule,
   ],
   providers: [
     // REQ: API-008 (giới hạn tần suất toàn cục)

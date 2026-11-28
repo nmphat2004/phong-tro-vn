@@ -1,0 +1,78 @@
+import { ApiProperty } from '@nestjs/swagger';
+import { Type } from 'class-transformer';
+import {
+  ArrayMaxSize,
+  IsArray,
+  IsInt,
+  IsNotEmpty,
+  IsObject,
+  IsOptional,
+  IsString,
+  IsUUID,
+  Matches,
+  Min,
+  Max,
+} from 'class-validator';
+
+/** Ngày dạng `YYYY-MM-DD`. */
+const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+
+export class CreateLeaseDto {
+  @ApiProperty({ example: 'uuid-cua-phong' })
+  @IsUUID()
+  roomId: string;
+
+  @ApiProperty({ example: 'uuid-nguoi-thue' })
+  @IsUUID()
+  renterId: string;
+
+  @ApiProperty({
+    example: '2026-12-01',
+    description: 'Ngày bắt đầu (YYYY-MM-DD)',
+  })
+  @Matches(DATE_PATTERN, { message: 'Ngày bắt đầu phải dạng YYYY-MM-DD' })
+  startDate: string;
+
+  // REQ: BR-LEASE-001 (thuê bao nhiêu tháng thì ghi rõ)
+  @ApiProperty({ example: 12, description: 'Kỳ hạn, số tháng nguyên' })
+  @Type(() => Number)
+  @IsInt({ message: 'Kỳ hạn phải là số tháng nguyên' })
+  @Min(1)
+  @Max(120)
+  months: number;
+
+  @ApiProperty({ required: false, example: 2, description: 'Số người ở' })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(50)
+  occupants?: number;
+
+  // REQ: BR-LEASE-002 (cọc trên 2 tháng phải ghi lý do trong điều khoản)
+  @ApiProperty({
+    required: false,
+    type: [String],
+    example: ['Không nuôi thú cưng', 'Cọc 2 tháng vì nhà mới sửa'],
+  })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(30)
+  @IsString({ each: true })
+  @IsNotEmpty({ each: true })
+  terms?: string[];
+}
+
+export class AddAmendmentDto {
+  @ApiProperty({ example: 'Hai bên thoả thuận giảm giá thuê từ tháng 7' })
+  @IsString()
+  @IsNotEmpty()
+  reason: string;
+
+  @ApiProperty({
+    description: 'Nội dung thay đổi',
+    example: { monthlyRent: { from: '3500000.00', to: '3200000.00' } },
+  })
+  @IsObject()
+  changes: Record<string, unknown>;
+}

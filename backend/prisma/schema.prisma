@@ -89,6 +89,8 @@ model User {
   savedRooms    SavedRoom[]
   sentMessages  Message[]
   conversations Conversation[] @relation("RenterConversations")
+  leasesAsLandlord LeaseContract[] @relation("LandlordLeases")
+  leasesAsRenter   LeaseContract[] @relation("RenterLeases")
   notifications Notification[]
   notificationPreference NotificationPreference?
   conversationReads ConversationRead[]
@@ -115,6 +117,87 @@ model FraudScore {
   @@index([roomId, createdAt])
   @@index([reviewId, createdAt])
   @@map("fraud_scores")
+}
+
+/// Trạng thái hợp đồng thuê (`FR-LEASE-001`).
+enum LeaseStatus {
+  /// Hai bên đang điền, chưa ký — sửa được.
+  DRAFT
+  /// Chủ phòng đã xác nhận ký; không sửa được nữa, đổi thì làm phụ lục.
+  SIGNED
+  /// Hết hạn hoặc đã tất toán.
+  ENDED
+}
+
+/// Hợp đồng thuê một phòng (`FR-LEASE-001`, `ADR-019`).
+///
+/// `ADR-019`: nền tảng **không** giữ tiền cọc và **không** chuyển tiền — hợp
+/// đồng chỉ ghi nhận hai bên đã thoả thuận, ký ngoài đời, tải PDF về lưu.
+/// `BR-LEASE-004`: hợp đồng đã ký **không sửa**; đổi giá/kỳ hạn thì tạo
+/// `LeaseAmendment`, giữ nguyên bản cũ.
+/// `BR-LEASE-008`: số tiền chép từ `Room` lúc tạo, không cho gõ tay lại.
+model LeaseContract {
+  id         String      @id @default(uuid())
+  roomId     String
+  /// Chủ phòng lúc tạo hợp đồng — chép lại vì hợp đồng là chứng từ, không đổi
+  /// theo phòng (khác `Conversation` nơi chủ suy từ phòng: hợp đồng đã ký phải
+  /// giữ đúng người ký).
+  landlordId String
+  renterId   String
+  status     LeaseStatus @default(DRAFT)
+
+  startDate DateTime
+  endDate   DateTime
+  /// Số tháng thuê, ghi rõ trên hợp đồng (`BR-LEASE-001`).
+  months    Int
+  /// Tiền thuê mỗi tháng, chép từ `Room.price` (`BR-LEASE-008`).
+  monthlyRent Decimal
+  /// Tiền cọc, chép từ `Room.deposit` (`BR-LEASE-008`).
+  deposit   Decimal
+  /// Điều khoản riêng hai bên thêm (JSONB: mảng chuỗi).
+  terms     Json?
+  /// Đơn giá điện/nước chép tại thời điểm ký, để hoá đơn sau vẫn đúng.
+  electricityCost Decimal
+  waterCost       Decimal
+  waterChargeType WaterChargeType @default(PER_M3)
+  /// Số người ở theo hợp đồng.
+  occupants Int @default(1)
+
+  /// `BR-LEASE-007`: mẫu phải có câu miễn trừ trách nhiệm tư vấn pháp lý.
+  /// `BR-LEASE-006`: chỉ ghi nhận xác nhận, không phải bằng chứng thanh toán.
+  signedAt     DateTime?
+  /// Ai bấm xác nhận ký (chủ phòng hoặc người thuê).
+  signedByLandlordAt DateTime?
+  signedByRenterAt   DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  room     Room   @relation(fields: [roomId], references: [id], onDelete: Restrict)
+  landlord User   @relation("LandlordLeases", fields: [landlordId], references: [id])
+  renter   User   @relation("RenterLeases", fields: [renterId], references: [id])
+  amendments LeaseAmendment[]
+
+  @@unique([roomId, renterId, startDate])
+  @@index([roomId, status])
+  @@index([renterId])
+  @@map("lease_contracts")
+}
+
+/// Phụ lục hợp đồng (`BR-LEASE-004`): hợp đồng đã ký không sửa, mọi thay đổi
+/// giá/kỳ hạn/điều khoản đi qua đây, và bản gốc vẫn giữ nguyên.
+model LeaseAmendment {
+  id         String   @id @default(uuid())
+  contractId String
+  /// Nội dung thay đổi dạng JSONB: `{ field, from, to, reason }`.
+  changes    Json
+  reason     String
+  createdAt  DateTime @default(now())
+
+  contract LeaseContract @relation(fields: [contractId], references: [id], onDelete: Cascade)
+
+  @@index([contractId, createdAt])
+  @@map("lease_amendments")
 }
 
 /// Đơn vị đo của một lần ghi chỉ số.
@@ -189,6 +272,7 @@ model Room {
   savedBy       SavedRoom[]
   meterReadings MeterReading[]
   fraudScores   FraudScore[]
+  leases        LeaseContract[]
 
   @@map("rooms")
 }

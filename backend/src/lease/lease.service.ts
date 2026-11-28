@@ -1,0 +1,99 @@
+import { Injectable } from '@nestjs/common';
+import { PrismaService } from 'src/prisma/prisma.service';
+import { AddAmendmentDto, CreateLeaseDto } from './dto/lease.dto';
+import {
+  addLeaseAmendment,
+  createLease,
+  findLeaseForActor,
+  signLease,
+  type LeaseActor,
+} from './lease.rules';
+import { buildLeasePdf, type LeasePdfData } from './lease.pdf';
+
+/** Service mỏng: nghiệp vụ ở `lease.rules.ts`, PDF ở `lease.pdf.ts`. */
+@Injectable()
+export class LeaseService {
+  constructor(private prisma: PrismaService) {}
+
+  // REQ: FR-LEASE-001, BR-LEASE-008 (mọi số tiền chép từ Room)
+  async create(actor: LeaseActor, dto: CreateLeaseDto) {
+    return createLease(this.prisma, actor, dto);
+  }
+
+  async findOne(contractId: string, actor: LeaseActor) {
+    return findLeaseForActor(this.prisma, contractId, actor);
+  }
+
+  // REQ: FR-LEASE-001, BR-LEASE-004 (đủ hai bên xác nhận thì khoá, không sửa)
+  async sign(contractId: string, actor: LeaseActor) {
+    return signLease(this.prisma, contractId, actor);
+  }
+
+  async addAmendment(
+    contractId: string,
+    actor: LeaseActor,
+    dto: AddAmendmentDto,
+  ) {
+    return addLeaseAmendment(this.prisma, contractId, actor, dto);
+  }
+
+  /**
+   * Hợp đồng của tôi: chủ phòng thấy hợp đồng mình lập, người thuê thấy hợp
+   * đồng mình là bên thuê.
+   */
+  async findMine(actor: LeaseActor) {
+    const contracts = await this.prisma.leaseContract.findMany({
+      where: {
+        OR: [{ landlordId: actor.id }, { renterId: actor.id }],
+      },
+      include: {
+        room: { select: { id: true, title: true, address: true } },
+        landlord: { select: { id: true, fullName: true } },
+        renter: { select: { id: true, fullName: true } },
+      },
+      orderBy: { createdAt: 'desc' },
+    });
+
+    return contracts.map((contract) => ({
+      ...contract,
+      monthlyRent: contract.monthlyRent.toFixed(2),
+      deposit: contract.deposit.toFixed(2),
+    }));
+  }
+
+  /** Dựng dữ liệu PDF từ hợp đồng đã kiểm quyền. */
+  async buildPdf(contractId: string, actor: LeaseActor): Promise<Buffer> {
+    const contract = await findLeaseForActor(this.prisma, contractId, actor);
+
+    const terms = Array.isArray(contract.terms)
+      ? (contract.terms as string[])
+      : [];
+
+    const data: LeasePdfData = {
+      contractId: contract.id,
+      status: contract.status,
+      roomTitle: contract.room.title,
+      roomAddress: contract.room.address,
+      roomArea: contract.room.area,
+      landlordName: contract.landlord.fullName ?? '',
+      landlordEmail: contract.landlord.email,
+      renterName: contract.renter.fullName ?? '',
+      renterEmail: contract.renter.email,
+      startDate: contract.startDate,
+      endDate: contract.endDate,
+      months: contract.months,
+      occupants: contract.occupants,
+      monthlyRent: contract.monthlyRent.toFixed(2),
+      deposit: contract.deposit.toFixed(2),
+      electricityCost: contract.electricityCost.toFixed(2),
+      waterCost: contract.waterCost.toFixed(2),
+      waterChargeType: contract.waterChargeType,
+      terms,
+      signedByLandlordAt: contract.signedByLandlordAt,
+      signedByRenterAt: contract.signedByRenterAt,
+      createdAt: contract.createdAt,
+    };
+
+    return buildLeasePdf(data);
+  }
+}

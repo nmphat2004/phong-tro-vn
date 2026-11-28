@@ -46,7 +46,7 @@ Cột "Trạng thái" chú thích file đã có nhãn `// SCR:` đầu chưa; đ
 | SCR-ROOM-08 | Tổng chi phí tháng | khối trên `/rooms/[id]` | đề xuất đợt 2 (`FR-MONEY-001`) |
 | SCR-ROOM-10 | Gần trường | khối trên `/rooms`, `/rooms/[id]` | đề xuất đợt 4 (`FR-SEARCH-002`) |
 | SCR-ANALYTICS-04 | Mặt bằng giá và điện nước theo quận | `/prices/[district]` | đề xuất đợt 2 (`FR-MONEY-003`) |
-| SCR-MONEY-01 | Biểu mẫu hợp đồng, biên bản | `/lease/[contractId]` | đề xuất đợt 3 (`FR-LEASE-001`) |
+| SCR-MONEY-01 | Hợp đồng thuê | `/lease/[contractId]` | `(main)` | `lease` (`GET /lease`, `GET /lease/:id`, `POST /lease`, `POST /lease/:id/sign`, `POST /lease/:id/amendments`, `GET /lease/:id/pdf`) | **đã có** (`FR-LEASE-001`): xem các bên, phòng, thời hạn, tiền, điều khoản, phụ lục; xác nhận ký; tải PDF. Chưa có màn tạo hợp đồng (hiện tạo qua API). |
 | SCR-MONEY-02 | Ghi nhận cọc | `/lease/[contractId]` | đề xuất đợt 2 (`FR-MONEY-006`) |
 | SCR-MONEY-03 | Biên bản nhận phòng | `/lease/[contractId]` | đề xuất đợt 3 (`FR-LEASE-002`) |
 | SCR-MONEY-04 | Ghi số điện nước | `/lease/[contractId]/meters` | đề xuất đợt 3 (`FR-LEASE-003`) |
