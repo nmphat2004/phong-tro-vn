@@ -35,6 +35,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState, useEffect } from 'react';
 import NotificationBell from './notification-bell';
+import { CAPABILITIES, can } from '@/lib/auth/capabilities';
 
 const roleLabel: Record<string, string> = {
 	LANDLORD: 'Chủ trọ',
@@ -241,7 +242,7 @@ const Header = () => {
 													</div>
 												</DropdownMenuItem>
 
-												{user.role === 'LANDLORD' && (
+												{can(user, CAPABILITIES.ROOM_CREATE) && (
 													<>
 														<DropdownMenuSeparator className='my-1' />
 
@@ -427,7 +428,7 @@ const Header = () => {
 											Phòng đã lưu
 										</Link>
 
-										{user.role === 'LANDLORD' && (
+										{can(user, CAPABILITIES.ROOM_CREATE) && (
 											<>
 												<div className='h-px bg-border my-2' />
 												<Link

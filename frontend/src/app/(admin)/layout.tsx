@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { CAPABILITIES, can } from '@/lib/auth/capabilities';
 
 export default function AdminLayout({
 	children,
@@ -30,7 +31,7 @@ export default function AdminLayout({
 		if (!isLoading) {
 			if (!user) {
 				router.push('/login');
-			} else if (user.role !== 'ADMIN') {
+			} else if (!can(user, CAPABILITIES.ROOM_MODERATE)) {
 				router.push('/');
 			}
 		}
@@ -42,7 +43,7 @@ export default function AdminLayout({
 		setSidebarOpen(false);
 	}, [pathname]);
 
-	if (isLoading || !user || user.role !== 'ADMIN') {
+	if (isLoading || !user || !can(user, CAPABILITIES.ROOM_MODERATE)) {
 		return (
 			<div className='min-h-screen flex items-center justify-center bg-background'>
 				<Skeleton className='w-48 h-12' />

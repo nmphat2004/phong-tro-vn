@@ -7,7 +7,7 @@ import {
 } from '@/lib/api/admin.api';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Pagination } from '@/components/ui/pagination';
-import { formatCurrency } from '@/lib/utils';
+import { formatMoney } from '@/lib/money-format';
 import { toast } from 'sonner';
 import {
 	Eye,
@@ -274,7 +274,7 @@ export default function AdminRoomsPage() {
 												</td>
 												<td className='px-4 py-4'>
 													<span className='text-sm font-semibold text-blue-600 whitespace-nowrap'>
-														{formatCurrency(Number(room.price))}
+														{formatMoney(room.price)}
 													</span>
 												</td>
 												<td className='px-4 py-4'>

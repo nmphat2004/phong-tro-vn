@@ -1,40 +1,18 @@
 'use client';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Separator } from '@/components/ui/separator';
 import { Textarea } from '@/components/ui/textarea';
-import { Check, GripVertical, Upload, X } from 'lucide-react';
-import Image from 'next/image';
+import { Check } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import {
-	useCallback,
 	useEffect,
 	useLayoutEffect,
 	useId,
 	useState,
 } from 'react';
-import {
-	DndContext,
-	closestCenter,
-	KeyboardSensor,
-	PointerSensor,
-	useSensor,
-	useSensors,
-	type DragEndEvent,
-} from '@dnd-kit/core';
-import {
-	arrayMove,
-	SortableContext,
-	sortableKeyboardCoordinates,
-	useSortable,
-	rectSortingStrategy,
-} from '@dnd-kit/sortable';
-import { CSS } from '@dnd-kit/utilities';
 import { useForm, type Resolver } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import z from 'zod';
 import { createRoom, getAmenities } from '@/lib/api/room.api';
 import { uploadImage } from '@/lib/api/upload.api';
 import { toast } from 'sonner';
@@ -42,6 +20,16 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuthStore } from '@/stores/auth.store';
 import dynamic from 'next/dynamic';
 import api from '@/lib/axios';
+import { CAPABILITIES, can } from '@/lib/auth/capabilities';
+import {
+	roomSchema,
+	toMoneyString,
+	type RoomFormData,
+	type UploadedImage,
+} from './_components/room-form-schema';
+import { StepImages } from './_components/step-images';
+import { StepPreview } from './_components/step-preview';
+import { StepBasics } from './_components/step-basics';
 
 const PostMapPreview = dynamic(
 	() => import('@/components/room/post-map-preview'),
@@ -52,90 +40,6 @@ const PostMapPreview = dynamic(
 		),
 	},
 );
-
-const roomSchema = z.object({
-	title: z.string().min(5, 'Tiêu đề phải từ 5 ký tự trở lên'),
-	roomType: z.string().min(1, 'Vui lòng chọn loại phòng'),
-	address: z.string().min(5, 'Vui lòng nhập địa chỉ chi tiết'),
-	price: z.coerce.number().min(100000, 'Giá thuê phải lớn hơn 100,000đ'),
-	area: z.coerce.number().min(5, 'Diện tích phải từ 5m² trở lên'),
-	floor: z.coerce.number().default(0),
-	description: z.string().min(10, 'Mô tả phải từ 10 ký tự trở lên'),
-	amenities: z.array(z.string()).default([]),
-	rules: z.string().default(''),
-	electricityCost: z.coerce.number().default(0),
-	waterCost: z.coerce.number().default(0),
-	deposit: z.coerce.number().default(0),
-	minStay: z.string().optional().default(''),
-});
-
-type RoomFormData = z.infer<typeof roomSchema>;
-
-interface UploadedImage {
-	id: string;
-	file: File;
-	preview: string;
-}
-
-// ── Sortable Image Item ──────────────────────────────────────────
-const SortableImageItem = ({
-	image,
-	index,
-	onRemove,
-}: {
-	image: UploadedImage;
-	index: number;
-	onRemove: (index: number) => void;
-}) => {
-	const {
-		attributes,
-		listeners,
-		setNodeRef,
-		transform,
-		transition,
-		isDragging,
-	} = useSortable({ id: image.id });
-
-	const style = {
-		transform: CSS.Transform.toString(transform),
-		transition,
-		opacity: isDragging ? 0.5 : 1,
-		zIndex: isDragging ? 50 : ('auto' as any),
-	};
-
-	return (
-		<div ref={setNodeRef} style={style} className='relative group'>
-			<Image
-				src={image.preview}
-				width='200'
-				height='200'
-				alt={`Upload ${index + 1}`}
-				className='w-full h-32 object-cover rounded-lg'
-				draggable={false}
-			/>
-			<div className='absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity rounded-lg flex items-center justify-center gap-2'>
-				<button
-					type='button'
-					className='p-2 bg-card rounded-full hover:scale-110 transition-transform cursor-grab active:cursor-grabbing'
-					{...attributes}
-					{...listeners}>
-					<GripVertical className='w-4 h-4' />
-				</button>
-				<button
-					type='button'
-					onClick={() => onRemove(index)}
-					className='p-2 bg-card rounded-full hover:scale-110 transition-transform'>
-					<X className='w-4 h-4 text-destructive' />
-				</button>
-			</div>
-			{index === 0 && (
-				<Badge variant='secondary' className='absolute top-2 left-2 text-xs'>
-					Ảnh bìa
-				</Badge>
-			)}
-		</div>
-	);
-};
 
 const PostRoomPage = () => {
 	const router = useRouter();
@@ -151,30 +55,12 @@ const PostRoomPage = () => {
 		queryFn: getAmenities,
 	});
 
-	// DnD sensors
-	const sensors = useSensors(
-		useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
-		useSensor(KeyboardSensor, {
-			coordinateGetter: sortableKeyboardCoordinates,
-		}),
-	);
-
-	const handleDragEnd = useCallback((event: DragEndEvent) => {
-		const { active, over } = event;
-		if (!over || active.id === over.id) return;
-		setUploadedImages((images) => {
-			const oldIndex = images.findIndex((img) => img.id === active.id);
-			const newIndex = images.findIndex((img) => img.id === over.id);
-			return arrayMove(images, oldIndex, newIndex);
-		});
-	}, []);
-
 	const [priceEstimate, setPriceEstimate] = useState<any>(null);
 	const [isPriceLoading, setIsPriceLoading] = useState(false);
 	const [coords, setCoords] = useState<{ lat: number; lng: number } | null>(
 		null,
 	);
-	const [isGeocoding, setIsGeocoding] = useState(false);
+	const [, setIsGeocoding] = useState(false);
 
 	const handleGeocode = async (address: string) => {
 		if (!address || address.length < 5) return;
@@ -200,7 +86,7 @@ const PostRoomPage = () => {
 	};
 
 	useLayoutEffect(() => {
-		if (!authLoading && user?.role !== 'LANDLORD') {
+		if (!authLoading && !can(user, CAPABILITIES.ROOM_CREATE)) {
 			toast.error('Bạn cần có tài khoản Chủ trọ để truy cập trang này!');
 			router.push('/');
 		}
@@ -347,10 +233,10 @@ const PostRoomPage = () => {
 			const roomData = {
 				title: data.title,
 				type: data.roomType,
-				price: data.price,
-				electricityCost: data.electricityCost || 0,
-				waterCost: data.waterCost || 0,
-				deposit: data.deposit || 0,
+				price: toMoneyString(data.price),
+				electricityCost: toMoneyString(data.electricityCost),
+				waterCost: toMoneyString(data.waterCost),
+				deposit: toMoneyString(data.deposit),
 				minStay: data.minStay || '',
 				description: data.description,
 				address: data.address,
@@ -422,7 +308,7 @@ const PostRoomPage = () => {
 		);
 	}
 
-	if (!user || user.role !== 'LANDLORD') {
+	if (!user || !can(user, CAPABILITIES.ROOM_CREATE)) {
 		return null;
 	}
 
@@ -455,190 +341,18 @@ const PostRoomPage = () => {
 					<div className='grid grid-cols-1 lg:grid-cols-3 gap-6'>
 						<div className='lg:col-span-2 bg-card border border-border rounded-xl p-6'>
 							{currentStep === 1 && (
-								<div className='space-y-6'>
-									<h2 className='text-2xl font-bold'>Thông tin cơ bản</h2>
-
-									<div>
-										<Label className='block mb-2'>Tiêu đề *</Label>
-										<Input
-											placeholder='Ví dụ: Phòng trọ 25m² gần ĐH Bách Khoa'
-											{...register('title')}
-											className={errors.title ? 'border-red-500' : ''}
-										/>
-										{errors.title && (
-											<p className='text-sm text-red-500 mt-1'>
-												{errors.title.message}
-											</p>
-										)}
-									</div>
-
-									<div>
-										<Label className='block mb-3 text-lg'>Loại phòng *</Label>
-										<div className='grid grid-cols-2 gap-3'>
-											{roomTypes.map((type) => (
-												<Button
-													type='button'
-													variant='outline'
-													size='lg'
-													key={type.value}
-													onClick={() =>
-														setValue('roomType', type.value, {
-															shouldValidate: true,
-														})
-													}
-													className={`p-4 h-20 border rounded-lg text-left transition-all ${formData.roomType === type.value ? 'border-primary bg-primary/10 text-primary font-semibold dark:border-primary' : 'border-border hover:bg-secondary'}`}>
-													<div className='text-2xl mb-2'>{type.icon}</div>
-													<div>{type.label}</div>
-												</Button>
-											))}
-										</div>
-										{errors.roomType && (
-											<p className='text-sm text-red-500 mt-1'>
-												{errors.roomType.message}
-											</p>
-										)}
-									</div>
-
-									<div>
-										<Label className='block mb-2'>Địa chỉ *</Label>
-										<div className='flex gap-2 mb-3'>
-											<Input
-												placeholder='Nhập địa chỉ chi tiết (số nhà, đường, phường, quận)'
-												{...register('address')}
-												className={
-													errors.address ? 'border-red-500 flex-1' : 'flex-1'
-												}
-											/>
-										</div>
-
-										{/* Feature: Paste Google Maps Link */}
-										<div className='p-4 bg-primary/5 border border-primary/20 rounded-xl mb-4'>
-											<Label className='text-xs font-bold text-blue-600 dark:text-blue-400 uppercase mb-2 block'>
-												Dán link Google Maps
-											</Label>
-											<div className='flex gap-2'>
-												<Input
-													id='gmaps-url'
-													placeholder='Dán liên kết từ Google Maps vào đây (ví dụ: https://maps.app.goo.gl/...)'
-													className='bg-card border-primary/30 focus:border-primary'
-												/>
-												<Button
-													type='button'
-													variant='default'
-													className='bg-primary text-primary-foreground hover:bg-primary/90'
-													onClick={() => {
-														const url = (
-															document.getElementById(
-																'gmaps-url',
-															) as HTMLInputElement
-														).value;
-														if (url) handleGeocode(url);
-													}}>
-													Áp dụng
-												</Button>
-											</div>
-											<p className='text-[10px] text-blue-500 dark:text-blue-400 mt-2 italic'>
-												* Mở Google Maps, chọn vị trí nhà bạn, nhấn Chia sẻ{' '}
-												{`->`} Sao chép liên kết rồi dán vào đây.
-											</p>
-										</div>
-
-										{errors.address && (
-											<p className='text-sm text-red-500 mt-1'>
-												{errors.address.message}
-											</p>
-										)}
-										{coords && (
-											<div className='mt-4 animate-in fade-in slide-in-from-top-2 duration-300'>
-												<Label className='text-xs text-muted-foreground mb-2 block font-medium uppercase'>
-													Xem trước vị trí:
-												</Label>
-												<PostMapPreview
-													lat={coords.lat}
-													lng={coords.lng}
-													onChange={(lat, lng) => setCoords({ lat, lng })}
-												/>
-											</div>
-										)}
-									</div>
-
-									<div className='grid grid-cols-1 sm:grid-cols-2 gap-4'>
-										<div>
-											<Label className='block mb-2'>Giá thuê (đ/tháng) *</Label>
-											<Input
-												type='number'
-												placeholder='4500000'
-												{...register('price')}
-												className={errors.price ? 'border-red-500' : ''}
-											/>
-											{errors.price && (
-												<p className='text-sm text-red-500 mt-1'>
-													{errors.price.message}
-												</p>
-											)}
-										</div>
-										<div>
-											<Label className='block mb-2'>Diện tích (m²) *</Label>
-											<Input
-												type='number'
-												placeholder='25'
-												{...register('area')}
-												className={errors.area ? 'border-red-500' : ''}
-											/>
-											{errors.area && (
-												<p className='text-sm text-red-500 mt-1'>
-													{errors.area.message}
-												</p>
-											)}
-										</div>
-									</div>
-
-									<div className='grid grid-cols-1 sm:grid-cols-2 gap-4'>
-										<div>
-											<Label className='block mb-2'>Tầng</Label>
-											<Input
-												type='number'
-												placeholder='3'
-												{...register('floor')}
-											/>
-										</div>
-										<div>
-											<Label className='block mb-2'>
-												Thời gian ở tối thiểu
-											</Label>
-											<Input placeholder='3 tháng' {...register('minStay')} />
-										</div>
-									</div>
-
-									<div className='grid grid-cols-1 sm:grid-cols-3 gap-4'>
-										<div>
-											<Label className='block mb-2'>Tiền điện (đ/kWh)</Label>
-											<Input
-												type='number'
-												placeholder='3500'
-												{...register('electricityCost')}
-											/>
-										</div>
-										<div>
-											<Label className='block mb-2'>Tiền nước (đ/m³)</Label>
-											<Input
-												type='number'
-												placeholder='25000'
-												{...register('waterCost')}
-											/>
-										</div>
-										<div>
-											<Label className='block mb-2'>Tiền cọc (đ)</Label>
-											<Input
-												type='number'
-												placeholder='5000000'
-												{...register('deposit')}
-											/>
-										</div>
-									</div>
-								</div>
+								<StepBasics
+									register={register}
+									errors={errors}
+									setValue={setValue}
+									formData={formData}
+									roomTypes={roomTypes}
+									coords={coords}
+									onCoordsChange={setCoords}
+									onGeocode={handleGeocode}
+									MapPreview={PostMapPreview}
+								/>
 							)}
-
 							{currentStep === 2 && (
 								<div className='space-y-6'>
 									<h2 className='text-2xl font-bold'>Mô tả và Tiện nghi</h2>
@@ -693,300 +407,27 @@ const PostRoomPage = () => {
 							)}
 
 							{currentStep === 3 && (
-								<div className='space-y-6'>
-									<h2 className='text-2xl font-bold'>Hình ảnh</h2>
-
-									<div>
-										<Label
-											htmlFor='image-upload'
-											className='block border-2 border-dashed border-border rounded-xl p-12 text-center cursor-pointer hover:bg-secondary transition-colors'>
-											<Upload className='w-12 h-12 mx-auto mb-4 text-muted-foreground' />
-											<p className='mb-2'>
-												Kéo thả hình ảnh vào đây hoặc nhấn để chọn
-											</p>
-											<p className='text-sm text-muted-foreground'>
-												Tối thiểu 1 ảnh
-											</p>
-											<Input
-												id='image-upload'
-												type='file'
-												multiple
-												accept='image/*'
-												className='hidden'
-												onChange={handleImageUpload}
-											/>
-										</Label>
-									</div>
-
-									{uploadedImages.length > 0 && (
-										<div>
-											<div className='flex items-center justify-between mb-3'>
-												<label>Đã tải lên {uploadedImages.length} ảnh</label>
-												<p className='text-sm text-muted-foreground'>
-													🖐️ Kéo để sắp xếp · Ảnh đầu tiên là ảnh bìa
-												</p>
-											</div>
-											<DndContext
-												id={dndId}
-												sensors={sensors}
-												collisionDetection={closestCenter}
-												onDragEnd={handleDragEnd}>
-												<SortableContext
-													items={uploadedImages.map((img) => img.id)}
-													strategy={rectSortingStrategy}>
-													<div className='grid grid-cols-2 sm:grid-cols-3 gap-3 sm:gap-4'>
-														{uploadedImages.map((image, index) => (
-															<SortableImageItem
-																key={image.id}
-																image={image}
-																index={index}
-																onRemove={removeImage}
-															/>
-														))}
-													</div>
-												</SortableContext>
-											</DndContext>
-										</div>
-									)}
-								</div>
+								<StepImages
+									dndId={dndId}
+									images={uploadedImages}
+									onUpload={handleImageUpload}
+									onRemove={removeImage}
+									onReorder={setUploadedImages}
+								/>
 							)}
 
 							{currentStep === 4 && (
-								<div className='space-y-6'>
-									<h2 className='text-2xl font-bold'>Xem trước tin đăng</h2>
-
-									<div className='bg-secondary rounded-xl p-4 sm:p-6 space-y-4'>
-										<div>
-											<h3 className='text-lg sm:text-xl font-semibold mb-2'>
-												{formData.title}
-											</h3>
-											<p className='text-xs sm:text-sm text-muted-foreground'>
-												{formData.address}
-											</p>
-										</div>
-
-										<div className='grid grid-cols-1 sm:grid-cols-2 gap-4'>
-											<div>
-												<span className='text-xs sm:text-sm text-muted-foreground block mb-1'>
-													Loại phòng
-												</span>
-												<p className='text-base sm:text-lg font-medium'>
-													{
-														roomTypes.find((t) => t.value === formData.roomType)
-															?.label
-													}
-												</p>
-											</div>
-											<div>
-												<span className='text-xs sm:text-sm text-muted-foreground block mb-1'>
-													Giá thuê
-												</span>
-												<p className='text-lg sm:text-xl text-accent font-semibold'>
-													{Number(formData.price).toLocaleString('vi-VN')}
-													₫/tháng
-												</p>
-											</div>
-											<div>
-												<span className='text-xs sm:text-sm text-muted-foreground block mb-1'>
-													Diện tích
-												</span>
-												<p className='text-lg'>{formData.area}m²</p>
-											</div>
-											{formData.floor && formData.floor > 0 ?
-												<div>
-													<span className='text-sm text-muted-foreground block mb-1'>
-														Tầng
-													</span>
-													<p className='text-lg'>{formData.floor}</p>
-												</div>
-											:	null}
-											{(
-												formData.minStay &&
-												formData.minStay !== '0' &&
-												formData.minStay !== '--'
-											) ?
-												<div>
-													<span className='text-sm text-muted-foreground block mb-1'>
-														Thời gian ở tối thiểu
-													</span>
-													<p className='text-lg'>{formData.minStay}</p>
-												</div>
-											:	null}
-											{(
-												formData.electricityCost && formData.electricityCost > 0
-											) ?
-												<div>
-													<span className='text-sm text-muted-foreground block mb-1'>
-														Tiền điện
-													</span>
-													<p className='text-lg'>
-														{Number(formData.electricityCost).toLocaleString(
-															'vi-VN',
-														)}
-														đ/kWh
-													</p>
-												</div>
-											:	null}
-											{formData.waterCost && formData.waterCost > 0 ?
-												<div>
-													<span className='text-sm text-muted-foreground block mb-1'>
-														Tiền nước
-													</span>
-													<p className='text-lg'>
-														{Number(formData.waterCost).toLocaleString('vi-VN')}
-														đ/tháng
-													</p>
-												</div>
-											:	null}
-											{formData.deposit && formData.deposit > 0 ?
-												<div>
-													<span className='text-sm text-muted-foreground block mb-1'>
-														Tiền đặt cọc
-													</span>
-													<p className='text-lg'>
-														{Number(formData.deposit).toLocaleString('vi-VN')}đ
-													</p>
-												</div>
-											:	null}
-										</div>
-
-										<Separator />
-
-										<div>
-											<span className='text-sm text-muted-foreground block mb-2 font-semibold'>
-												Mô tả
-											</span>
-											<p className='whitespace-pre-line text-sm'>
-												{formData.description}
-											</p>
-										</div>
-
-										{formData.amenities && formData.amenities.length > 0 && (
-											<>
-												<Separator />
-												<div>
-													<span className='text-sm text-muted-foreground block mb-2 font-semibold'>
-														Tiện nghi
-													</span>
-													<div className='flex flex-wrap gap-2'>
-														{formData.amenities.map((amenity) => (
-															<Badge key={amenity} variant='default'>
-																{
-																	amenitiesList.find((a) => a.value === amenity)
-																		?.value
-																}
-															</Badge>
-														))}
-													</div>
-												</div>
-											</>
-										)}
-
-										{formData.rules && (
-											<>
-												<Separator />
-												<div>
-													<span className='text-sm text-muted-foreground block mb-2 font-semibold'>
-														Quy định nhà
-													</span>
-													<p className='whitespace-pre-line text-sm'>
-														{formData.rules}
-													</p>
-												</div>
-											</>
-										)}
-
-										{coords && (
-											<>
-												<Separator />
-												<div>
-													<span className='text-sm text-muted-foreground block mb-3 font-semibold'>
-														Bản đồ vị trí
-													</span>
-													<PostMapPreview
-														lat={coords.lat}
-														lng={coords.lng}
-														onChange={(lat, lng) => setCoords({ lat, lng })}
-													/>
-												</div>
-											</>
-										)}
-									</div>
-
-									{/* AI Price Suggestion - hiển thị ở Step 4 sau khi đã có đầy đủ thông tin */}
-									{isPriceLoading && (
-										<div className='rounded-xl p-5 text-sm border bg-secondary border-border animate-pulse'>
-											<div className='flex items-center gap-2 mb-3'>
-												<div className='h-5 w-5 bg-muted rounded-full'></div>
-												<div className='h-5 bg-muted rounded w-1/3'></div>
-											</div>
-											<div className='h-4 bg-muted rounded w-3/4 mb-2'></div>
-											<div className='h-3 bg-muted rounded w-1/2'></div>
-										</div>
-									)}
-									{priceEstimate && !isPriceLoading && (
-										<div
-											className={`rounded-xl p-5 text-sm border animate-in fade-in slide-in-from-top-2 duration-300 ${
-												priceEstimate.currentPriceStatus === 'fair' ?
-													'bg-green-500/10 border-green-500/30'
-												: priceEstimate.currentPriceStatus === 'high' ?
-													'bg-orange-500/10 border-orange-500/30'
-												: priceEstimate.currentPriceStatus === 'very_high' ?
-													'bg-red-500/10 border-red-500/30'
-												:	'bg-primary/5 border-primary/20'
-											}`}>
-											<p className='font-semibold mb-2 flex items-center gap-2 text-base'>
-												<span>💡</span> Gợi ý định giá AI
-											</p>
-											<p className='text-muted-foreground'>
-												Giá thị trường khu vực:{' '}
-												<strong className='text-foreground'>
-													{new Intl.NumberFormat('vi-VN').format(
-														priceEstimate.estimatedPrice,
-													)}
-													đ
-												</strong>{' '}
-												(
-												{new Intl.NumberFormat('vi-VN').format(
-													priceEstimate.minPrice,
-												)}
-												đ –{' '}
-												{new Intl.NumberFormat('vi-VN').format(
-													priceEstimate.maxPrice,
-												)}
-												đ)
-											</p>
-											<p className='mt-2 font-medium'>
-												{priceEstimate.suggestion}
-											</p>
-											{priceEstimate.similarRoomsCount > 0 && (
-												<p className='text-xs text-muted-foreground mt-1'>
-													Dựa trên {priceEstimate.similarRoomsCount} phòng{' '}
-													{priceEstimate.matchedDistrict ?
-														`cùng loại hình tại ${priceEstimate.matchedDistrict}`
-													:	'cùng loại hình'}
-													{priceEstimate.method === 'hybrid'}
-												</p>
-											)}
-											{priceEstimate.aiInsight && (
-												<div className='mt-2 pt-2 border-t border-border'>
-													<p className='text-xs font-medium text-purple-600 dark:text-purple-400 flex items-center gap-1'>
-														<span>🤖</span> AI nhận xét:
-													</p>
-													<p className='text-xs text-muted-foreground mt-0.5'>
-														{priceEstimate.aiInsight}
-													</p>
-												</div>
-											)}
-											<button
-												type='button'
-												onClick={fetchPriceEstimate}
-												className='mt-3 text-xs text-primary hover:text-primary/80 underline underline-offset-2 transition-colors'>
-												🔄 Phân tích lại
-											</button>
-										</div>
-									)}
-								</div>
+								<StepPreview
+									formData={formData}
+									roomTypes={roomTypes}
+									amenitiesList={amenitiesList}
+									coords={coords}
+									onCoordsChange={setCoords}
+									priceEstimate={priceEstimate}
+									isPriceLoading={isPriceLoading}
+									onRefetchPrice={fetchPriceEstimate}
+									MapPreview={PostMapPreview}
+								/>
 							)}
 
 							<div className='flex items-center justify-between mt-8 pt-6 border-t border-border'>

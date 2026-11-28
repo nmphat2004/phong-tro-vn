@@ -8,7 +8,7 @@ import {
 import { Skeleton } from '@/components/ui/skeleton';
 import { Home, Users, AlertTriangle, Star } from 'lucide-react';
 import { toast } from 'sonner';
-import { formatCurrency } from '@/lib/utils';
+import { formatMoney } from '@/lib/money-format';
 import Link from 'next/link';
 
 export default function AdminDashboardPage() {
@@ -183,7 +183,7 @@ export default function AdminDashboardPage() {
 											</td>
 											<td className='hidden lg:table-cell px-6 py-4'>
 												<span className='text-sm font-medium text-foreground whitespace-nowrap'>
-													{formatCurrency(Number(room.price))}
+													{formatMoney(room.price)}
 												</span>
 											</td>
 											<td className='hidden sm:table-cell px-6 py-4'>

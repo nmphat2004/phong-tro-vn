@@ -4,8 +4,9 @@ import api from '../axios';
 
 export interface SearchRoomParams {
 	keyword?: string;
-	minPrice?: number;
-	maxPrice?: number;
+	/** Chuỗi thập phân, ví dụ `"500000.00"` (BR-MONEY-002, ENG-004). */
+	minPrice?: string;
+	maxPrice?: string;
 	minArea?: number;
 	maxArea?: number;
 	minRating?: number;
@@ -44,6 +45,18 @@ export const getMyRoom = async () => {
 
 export const updateRoom = async (id: string, data: any) => {
 	const res = await api.put<Room>(`/rooms/${id}`, data);
+	return res.data;
+};
+
+/**
+ * Chủ phòng đổi trạng thái tin của mình (`PUT /rooms/:id/status`).
+ * Bảng chuyển hợp lệ do backend quyết (`BR-ROOM-005`, `ENG-010`).
+ */
+export const changeRoomStatus = async (
+	id: string,
+	status: 'AVAILABLE' | 'HIDDEN' | 'RENTED'
+) => {
+	const res = await api.put<Room>(`/rooms/${id}/status`, { status });
 	return res.data;
 };
 

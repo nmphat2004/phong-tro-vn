@@ -5,6 +5,7 @@ import {
 	markNotificationRead,
 	updateNotificationPreferences,
 } from '@/lib/api/notification.api';
+import { formatDateTime } from '@/lib/time-format';
 import { useNotificationStore } from '@/stores/notification.store';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Bell, CheckCheck, Loader2, ShieldAlert, AlertTriangle, Star } from 'lucide-react';
@@ -194,7 +195,7 @@ const Notification = () => {
 											{item.content}
 										</p>
 										<p className='text-xs text-muted-foreground mt-1'>
-											{new Date(item.createdAt).toLocaleString('vi-VN')}
+											{formatDateTime(item.createdAt)}
 										</p>
 									</div>
 								</div>

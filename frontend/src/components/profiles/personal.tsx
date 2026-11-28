@@ -2,6 +2,7 @@
 import { uploadImage } from '@/lib/api/upload.api';
 import { getMe, updateMe } from '@/lib/api/user.api';
 import { refreshToken } from '@/lib/api/auth.api';
+import { formatDate } from '@/lib/time-format';
 import { useAuthStore } from '@/stores/auth.store';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -192,7 +193,7 @@ const Personal = () => {
 						</Badge>
 						<span className='text-sm text-secondary-foreground'>
 							Thành viên từ{' '}
-							{data?.createdAt && new Date(data.createdAt).toLocaleDateString()}
+							{data?.createdAt && formatDate(data.createdAt)}
 						</span>
 					</div>
 					<Button

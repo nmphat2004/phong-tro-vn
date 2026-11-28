@@ -1,20 +1,17 @@
+import { formatMoneyInMillions } from '@/lib/money-format';
+
 interface PriceTagProps {
-	amount: number;
+	amount: string | number;
 	period?: string;
 	size?: 'sm' | 'md' | 'lg';
 }
 
+// REQ: BR-MONEY-002 (WEB-006: tiền đi qua chuỗi, không `Number()`)
 export function PriceTag({
 	amount,
 	period = '/tháng',
 	size = 'md',
 }: PriceTagProps) {
-	const formatPrice = (price: any) => {
-		const val = Number(price) / 1000000;
-		if (isNaN(val)) return '0';
-		return Number(val.toFixed(2)).toString();
-	};
-
 	const textSizes = {
 		sm: 'text-base',
 		md: 'text-lg',
@@ -30,7 +27,7 @@ export function PriceTag({
 	return (
 		<div className='inline-flex items-baseline gap-1'>
 			<span className={`${textSizes[size]} text-accent font-bold`}>
-				{formatPrice(amount)}tr
+				{formatMoneyInMillions(amount)}tr
 			</span>
 			<span className={`${periodSizes[size]} text-muted-foreground`}>
 				{period}

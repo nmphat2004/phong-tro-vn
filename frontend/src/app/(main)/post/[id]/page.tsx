@@ -1,4 +1,4 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
+ 
 'use client';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -14,6 +14,7 @@ import { useForm, type Resolver } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import z from 'zod';
 import { getAmenities, getRoomById, updateRoom } from '@/lib/api/room.api';
+import { formatMoney } from '@/lib/money-format';
 import { uploadImage } from '@/lib/api/upload.api';
 import { toast } from 'sonner';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -47,6 +48,13 @@ const roomSchema = z.object({
 	deposit: z.coerce.number().default(0),
 	minStay: z.string().optional().default(''),
 });
+
+/** `3500000` → `"3500000.00"`; `0` → `"0.00"` (BR-MONEY-002, ENG-004). */
+function toMoneyString(value: number | string | null | undefined): string {
+	const text = String(value ?? 0).trim();
+	if (text === '' || text === 'null' || text === 'undefined') return '0.00';
+	return text.includes('.') ? text : `${text}.00`;
+}
 
 type RoomFormData = z.infer<typeof roomSchema>;
 
@@ -242,10 +250,10 @@ const EditRoomPage = () => {
 			const roomData = {
 				title: data.title,
 				type: data.roomType,
-				price: data.price,
-				electricityCost: data.electricityCost || 0,
-				waterCost: data.waterCost || 0,
-				deposit: data.deposit || 0,
+				price: toMoneyString(data.price),
+				electricityCost: toMoneyString(data.electricityCost),
+				waterCost: toMoneyString(data.waterCost),
+				deposit: toMoneyString(data.deposit),
 				minStay: data.minStay || '',
 				description: data.description,
 				address: data.address,
@@ -695,8 +703,7 @@ const EditRoomPage = () => {
 													Giá thuê
 												</span>
 												<p className='text-xl text-accent font-semibold'>
-													{Number(formData.price).toLocaleString('vi-VN')}
-													₫/tháng
+													{formatMoney(formData.price)}/tháng
 												</p>
 											</div>
 											<div>
@@ -727,7 +734,7 @@ const EditRoomPage = () => {
 														Tiền điện
 													</span>
 													<p className='text-lg'>
-														{Number(formData.electricityCost).toLocaleString('vi-VN')}đ/kWh
+														{formatMoney(formData.electricityCost)}/kWh
 													</p>
 												</div>
 											) : null}
@@ -737,7 +744,7 @@ const EditRoomPage = () => {
 														Tiền nước
 													</span>
 													<p className='text-lg'>
-														{Number(formData.waterCost).toLocaleString('vi-VN')}đ/tháng
+														{formatMoney(formData.waterCost)}/tháng
 													</p>
 												</div>
 											) : null}
@@ -747,7 +754,7 @@ const EditRoomPage = () => {
 														Tiền đặt cọc
 													</span>
 													<p className='text-lg'>
-														{Number(formData.deposit).toLocaleString('vi-VN')}đ
+														{formatMoney(formData.deposit)}
 													</p>
 												</div>
 											) : null}

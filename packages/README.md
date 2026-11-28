@@ -1,37 +1,50 @@
-# `packages/` — gói dùng chung (khung)
+# `packages/` — gói dùng chung
 
-> **Tóm tắt:** Thư mục này chưa có mã. Đây là kế hoạch tách dần phần dùng chung giữa `frontend/` và `backend/`: kiểu DTO, enum, hằng số nghiệp vụ, hàm tiền. Chưa có workspace, chưa có `package.json`.
-> **Đọc khi:** Định tạo gói dùng chung, hoặc cần biết vì sao `packages/` còn rỗng.
-> **Không cần đọc nếu:** Chỉ sửa `frontend/` hoặc `backend/`.
+> **Tóm tắt:** Đã có gói đầu tiên `@phongtro/shared-types` (kiểu vai trò, trạng thái phòng, kiểu tiền, hàm kiểm/đọc tiền), liên kết bằng `"file:../packages/shared-types"` ở cả hai app. Chưa dựng workspace (`LC-002`/`ADR-006`).
+> **Đọc khi:** Định thêm kiểu hoặc hàm dùng chung, hoặc cần biết vì sao hai app nhập `@phongtro/shared-types`.
+> **Không cần đọc nếu:** Chỉ sửa `frontend/` hoặc `backend/` mà không chạm kiểu dùng chung.
 
-Luật của khu vực ở [AGENTS.md](AGENTS.md). Quyết định nền ở [ADR-001](../docs/architecture/decisions.md) (giữ `frontend/` + `backend/`, thêm `packages/` dần) và ADR-006 (giữ `npm` ở hai app tới khi chốt `LC-002`). Việc mở gói đầu tiên là `ENG-008` trong [todo/backend.md](../docs/progress/todo/backend.md).
+Luật của khu vực ở [AGENTS.md](AGENTS.md). Quyết định nền ở [ADR-001](../docs/architecture/decisions.md) (giữ `frontend/` + `backend/`, thêm `packages/` dần) và ADR-006 (`LC-002` đã chốt: giữ `npm`, liên kết `packages/*` qua `file:` dependency). Việc mở gói đầu tiên là `ENG-008` trong [todo/backend.md](../docs/progress/todo/backend.md); ghi nhận ở [done/backend/db.md](../docs/progress/done/backend/db.md).
 
-## Vì sao chưa có gì
+## Đã có gì
 
-Hai app đang chạy bằng `npm`, mỗi app một `package.json` và lockfile riêng. Dựng `pnpm` workspace lúc này tạo lockfile thứ ba, dễ làm lệch bản cài. Chưa có nhu cầu chia sẻ nào bị chặn: kiểu DTO đang chép tay giữa hai bên, chấp nhận được ở quy mô hiện tại.
+| Gói | Nội dung | Trạng thái |
+|---|---|---|
+| `shared-types` (`@phongtro/shared-types`) | `Role`, `RoomStatus` + mảng giá trị, `ROLE_LABELS`, `ROOM_STATUS_LABELS`, `isRole`, `isRoomStatus`; `MoneyString`, `RoomMoney`, `MONEY_DECIMAL_PATTERN`, `isMoneyString`, `moneyToStatNumber` | có, build + test đạt |
 
-Chỉ mở gói khi **cùng một kiểu hoặc cùng một hàm** bị sửa từ hai phía trong cùng một tuần, hoặc khi lệch kiểu đã gây lỗi thật.
+Vẫn **chưa** tách: kiểu phản hồi `Room`/`Review`/`Conversation` (còn chép tay ở `frontend/src/types/index.ts`), hằng số nghiệp vụ, hàm cộng/trừ tiền.
 
-## Kế hoạch tạo gói (theo thứ tự)
+## Kế hoạch tạo gói tiếp theo
 
 | Thứ tự | Gói | Nội dung | Điều kiện mở |
 |---|---|---|---|
-| 1 | `packages/shared-types` | Enum `Role`, `RoomStatus`; kiểu phản hồi `Room`, `Review`, `Conversation`; kiểu DTO dùng ở cả hai bên | Sau `ENG-004` (kiểu tiền phải chốt trước, `LC-006`) |
-| 2 | `packages/money` | Hàm cộng/trừ/làm tròn tiền trên chuỗi thập phân, kèm test | Khi làm `FR-MONEY-001` (tổng chi phí tháng) |
-| 3 | `packages/config` | `tsconfig` và cấu hình ESLint dùng chung | Sau khi có gói 1 chạy ổn |
+| 1 | `shared-types` (mở rộng) | Kiểu phản hồi `Room`, `Review`, `Conversation`; kiểu DTO dùng ở cả hai bên | Khi sửa cùng một kiểu từ hai phía trong cùng tuần |
+| 2 | `packages/money` | Cộng/trừ/làm tròn tiền trên chuỗi thập phân, kèm test | Khi làm `FR-MONEY-001` (tổng chi phí tháng) |
+| 3 | `packages/config` | `tsconfig` và cấu hình ESLint dùng chung | Sau khi `shared-types` chạy ổn định |
 
 Không tạo gói `utils`, `common`, `helpers`: tên đó không nói được trách nhiệm và sẽ phình.
 
-## Các bước mở gói đầu tiên
+## Cách dùng
 
-1. Hỏi chủ dự án, chốt `LC-002` (giữ `npm` hay chuyển `pnpm` workspace).
-2. Tạo `packages/shared-types/package.json` tên `@phongtro/shared-types`, phiên bản ghim chính xác, `private: true`.
-3. Chép **một** kiểu đang trùng thật (đề xuất `RoomStatus`) sang gói, sửa cả hai app dùng gói, chạy build hai app.
-4. Chỉ khi bước 3 đạt mới chuyển kiểu tiếp theo; mỗi lần một kiểu, một commit.
-5. Ghi một dòng vào [docs/tech-stack.md](../docs/tech-stack.md) và mục done `docs/progress/done/docs/packages.md`.
+Hai app khai trong `package.json`:
+
+```json
+"@phongtro/shared-types": "file:../packages/shared-types"
+```
+
+Sau khi sửa mã trong `packages/shared-types/src`, phải **build lại** để `dist/` mới (hai app đọc `main`/`types` trong `dist`):
+
+```powershell
+cd packages\shared-types
+& ..\..\backend\node_modules\.bin\tsc.cmd -p tsconfig.json   # gói chưa có TypeScript riêng
+node dist/index.test.js
+```
+
+Gói cố ý không khai `typescript` hay framework test nào trong `dependencies`, nên build mượn `tsc` đã ghim ở `backend/` và test chạy bằng `node` trần.
 
 ## Điều không làm
 
 - Không đặt component React, code Nest, truy vấn Prisma, hay `@prisma/client` trong `packages/`.
 - Không để gói import ngược vào `frontend/src` hay `backend/src`.
 - Không sao chép nguyên `schema.prisma` sang đây; kiểu sinh từ Prisma thuộc về `backend/`.
+- Không dựng `pnpm` workspace (`ADR-006`).

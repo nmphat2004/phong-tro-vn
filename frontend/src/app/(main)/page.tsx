@@ -24,6 +24,7 @@ import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { toast } from 'sonner';
+import { CAPABILITIES, can } from '@/lib/auth/capabilities';
 
 const HomePage = () => {
 	const [searchDistrict, setSearchDistrict] = useState('');
@@ -33,7 +34,7 @@ const HomePage = () => {
 	const router = useRouter();
 
 	const handlePostClick = (e: React.MouseEvent) => {
-		if (user?.role !== 'LANDLORD') {
+		if (!can(user, CAPABILITIES.ROOM_CREATE)) {
 			e.preventDefault();
 			toast.error('Bạn cần có tài khoản Chủ trọ để đăng tin!', {
 				description: 'Vui lòng đăng nhập với vai trò Chủ trọ.',

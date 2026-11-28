@@ -202,8 +202,9 @@ const RoomsContent = () => {
     queryFn: () =>
       getRooms({
         keyword: keyword || undefined,
-        minPrice: minPrice ? Number(minPrice) : undefined,
-        maxPrice: maxPrice ? Number(maxPrice) : undefined,
+        // Tiền lọc gửi lên dạng chuỗi thập phân (BR-MONEY-002, ENG-004)
+        minPrice: minPrice ? `${minPrice}.00` : undefined,
+        maxPrice: maxPrice ? `${maxPrice}.00` : undefined,
         minRating: minRating ? Number(minRating) : undefined,
         selectedDistrict: selectedWard
           ? `${selectedWard}, ${selectedDistrict}`

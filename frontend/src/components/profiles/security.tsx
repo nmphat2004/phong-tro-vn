@@ -10,6 +10,7 @@ import { Button } from '../ui/button';
 import { EyeOff, Eye, Loader2 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useAuthStore } from '@/stores/auth.store';
+import { CAPABILITIES, can } from '@/lib/auth/capabilities';
 
 const changePasswordSchema = z
 	.object({
@@ -193,8 +194,8 @@ const Security = () => {
 				</form>
 			</div>
 
-			{/* Danger Zone */}
-			{user?.role !== 'ADMIN' && (
+			{/* Danger Zone — người có năng lực kiểm duyệt không tự xoá tài khoản */}
+			{!can(user, CAPABILITIES.ROOM_MODERATE) && (
 				<div className='border-2 border-red-500 rounded-xl p-6 mt-8'>
 					<h3 className='text-lg font-medium text-red-600 mb-4'>
 						Vùng nguy hiểm

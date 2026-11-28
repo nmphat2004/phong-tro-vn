@@ -4,7 +4,6 @@ import {
 	TileLayer,
 	Marker,
 	useMap,
-	LayersControl,
 } from 'react-leaflet';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
@@ -62,23 +61,10 @@ export default function PostMapPreview({
 				zoom={15}
 				scrollWheelZoom={false}
 				className='h-full w-full'>
-				<LayersControl position='topright'>
-					{/* Lớp bản đồ giao thông tiêu chuẩn */}
-					<LayersControl.BaseLayer checked name='Bản đồ giao thông'>
-						<TileLayer
-							attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
-							url='https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png'
-						/>
-					</LayersControl.BaseLayer>
-
-					{/* Lớp bản đồ vệ tinh (Google Hybrid - có cả hình ảnh vệ tinh và tên đường) */}
-					<LayersControl.BaseLayer name='Ảnh vệ tinh'>
-						<TileLayer
-							attribution='&copy; Google Maps'
-							url='https://mt1.google.com/vt/lyrs=y&x={x}&y={y}&z={z}'
-						/>
-					</LayersControl.BaseLayer>
-				</LayersControl>
+				<TileLayer
+					attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+					url='https://tile.openstreetmap.org/{z}/{x}/{y}.png'
+				/>
 
 				<Marker
 					draggable={true}

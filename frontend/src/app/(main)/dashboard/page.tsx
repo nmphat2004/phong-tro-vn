@@ -18,7 +18,10 @@ import Image from 'next/image';
 import { useAuthStore } from '@/stores/auth.store';
 import { useRouter } from 'next/navigation';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { deleteRoom, getMyRoom, updateRoom } from '@/lib/api/room.api';
+import { changeRoomStatus, deleteRoom, getMyRoom } from '@/lib/api/room.api';
+import { CAPABILITIES, can } from '@/lib/auth/capabilities';
+import { DASHBOARD_MESSAGES } from '@/lib/messages/dashboard';
+import { ROOM_STATUS_LABELS, isRoomStatus } from '@phongtro/shared-types';
 import { getConversations } from '@/lib/api/chat.api';
 import { PriceTag } from '@/components/room/price-tag';
 import {
@@ -36,29 +39,44 @@ const DashboardPage = () => {
 	const queryClient = useQueryClient();
 	const [filterStatus, setFilterStatus] = useState('all');
 
+	// Người có năng lực đăng tin mới xem được bảng điều khiển chủ phòng (WEB-007)
+	const isLandlord = can(user, CAPABILITIES.ROOM_CREATE);
+
 	useEffect(() => {
-		if (!isLoading && (!user || user.role !== 'LANDLORD')) {
+		if (!isLoading && (!user || !isLandlord)) {
 			router.replace('/');
 		}
-	}, [isLoading, user, router]);
+	}, [isLoading, user, isLandlord, router]);
 
 	const toggleStatusMutation = useMutation({
-		mutationFn: ({ id, status }: { id: string; status: string }) =>
-			updateRoom(id, { status }),
+		mutationFn: ({
+			id,
+			status,
+		}: {
+			id: string;
+			status: 'AVAILABLE' | 'HIDDEN' | 'RENTED';
+		}) => changeRoomStatus(id, status),
 		onSuccess: () => {
 			queryClient.invalidateQueries({ queryKey: ['dashboard-my-rooms'] });
-			toast.success('Đã cập nhật trạng thái tin đăng');
+			toast.success(DASHBOARD_MESSAGES.statusUpdated);
 		},
-		onError: () => toast.error('Không thể cập nhật trạng thái'),
+		// Hiện thông điệp của backend: bảng chuyển trạng thái do backend quyết
+		// (BR-ROOM-005), web không tự suy luận.
+		onError: (error: unknown) => {
+			const message =
+				(error as { response?: { data?: { message?: string } } })?.response
+					?.data?.message ?? DASHBOARD_MESSAGES.statusUpdateFailed;
+			toast.error(message);
+		},
 	});
 
 	const deleteMutation = useMutation({
 		mutationFn: deleteRoom,
 		onSuccess: () => {
 			queryClient.invalidateQueries({ queryKey: ['dashboard-my-rooms'] });
-			toast.success('Đã xóa tin đăng');
+			toast.success(DASHBOARD_MESSAGES.deleted);
 		},
-		onError: () => toast.error('Không thể xóa tin đăng'),
+		onError: () => toast.error(DASHBOARD_MESSAGES.deleteFailed),
 	});
 
 	const handleDelete = (id: string, title: string) => {
@@ -70,17 +88,17 @@ const DashboardPage = () => {
 	const { data: myRooms = [], isLoading: isLoadingRooms } = useQuery({
 		queryKey: ['dashboard-my-rooms'],
 		queryFn: () => getMyRoom(),
-		enabled: Boolean(user?.id && user.role === 'LANDLORD'),
+		enabled: Boolean(user?.id && isLandlord),
 	});
 
 	const { data: conversations = [], isLoading: isLoadingConversations } =
 		useQuery({
 			queryKey: ['dashboard-conversations'],
 			queryFn: getConversations,
-			enabled: Boolean(user?.id && user.role === 'LANDLORD'),
+			enabled: Boolean(user?.id && isLandlord),
 		});
 
-	if (isLoading || !user || user.role !== 'LANDLORD') {
+	if (isLoading || !user || !isLandlord) {
 		return (
 			<div className='min-h-screen flex items-center justify-center'>
 				<Loader2 className='h-8 w-8 animate-spin text-muted-foreground' />
@@ -89,15 +107,17 @@ const DashboardPage = () => {
 	}
 
 	const getStatusBadge = (status: string) => {
+		// Nhãn trạng thái lấy từ gói dùng chung (ENG-008), màu theo tầng giao diện
+		const label = isRoomStatus(status) ? ROOM_STATUS_LABELS[status] : status;
 		switch (status) {
 			case 'AVAILABLE':
-				return <Badge variant='outline' className='bg-emerald-500/10 text-emerald-600 border-emerald-500/20 dark:bg-emerald-500/5 dark:text-emerald-400 dark:border-emerald-500/10 rounded-full font-semibold px-2.5 py-0.5'>Đang hiển thị</Badge>;
+				return <Badge variant='outline' className='bg-emerald-500/10 text-emerald-600 border-emerald-500/20 dark:bg-emerald-500/5 dark:text-emerald-400 dark:border-emerald-500/10 rounded-full font-semibold px-2.5 py-0.5'>{label}</Badge>;
 			case 'RENTED':
-				return <Badge variant='outline' className='bg-rose-500/10 text-rose-600 border-rose-500/20 dark:bg-rose-500/5 dark:text-rose-400 dark:border-rose-500/10 rounded-full font-semibold px-2.5 py-0.5'>Đã cho thuê</Badge>;
+				return <Badge variant='outline' className='bg-rose-500/10 text-rose-600 border-rose-500/20 dark:bg-rose-500/5 dark:text-rose-400 dark:border-rose-500/10 rounded-full font-semibold px-2.5 py-0.5'>{label}</Badge>;
 			case 'HIDDEN':
-				return <Badge variant='outline' className='bg-zinc-500/10 text-zinc-600 border-zinc-500/20 dark:bg-zinc-500/5 dark:text-zinc-400 dark:border-zinc-500/10 rounded-full font-semibold px-2.5 py-0.5'>Đã ẩn</Badge>;
+				return <Badge variant='outline' className='bg-zinc-500/10 text-zinc-600 border-zinc-500/20 dark:bg-zinc-500/5 dark:text-zinc-400 dark:border-zinc-500/10 rounded-full font-semibold px-2.5 py-0.5'>{label}</Badge>;
 			default:
-				return <Badge variant='outline' className='bg-amber-500/10 text-amber-600 border-amber-500/20 dark:bg-amber-500/5 dark:text-amber-400 dark:border-amber-500/10 rounded-full font-semibold px-2.5 py-0.5'>Chờ duyệt</Badge>;
+				return <Badge variant='outline' className='bg-amber-500/10 text-amber-600 border-amber-500/20 dark:bg-amber-500/5 dark:text-amber-400 dark:border-amber-500/10 rounded-full font-semibold px-2.5 py-0.5'>{label}</Badge>;
 		}
 	};
 
@@ -162,7 +182,7 @@ const DashboardPage = () => {
 					<div className='bg-card border border-border rounded-xl'>
 						<div className='p-6 border-b border-border'>
 							<div className='flex flex-wrap items-center justify-between gap-3'>
-								<h2>Tin đăng của tôi</h2>
+								<h2>{DASHBOARD_MESSAGES.title}</h2>
 								<div className='flex gap-2'>
 									<Link href='/chat'>
 										<Button variant='outline'>Tin nhắn</Button>
@@ -180,10 +200,10 @@ const DashboardPage = () => {
 
 							<div className='flex items-center gap-2 mt-4 overflow-x-auto pb-2 scrollbar-none flex-nowrap shrink-0'>
 								{[
-									{ value: 'all', label: 'Tất cả' },
-									{ value: 'AVAILABLE', label: 'Đang hiển thị' },
-									{ value: 'RENTED', label: 'Đã cho thuê' },
-									{ value: 'HIDDEN', label: 'Đã ẩn' },
+									{ value: 'all', label: DASHBOARD_MESSAGES.filterAll },
+									{ value: 'AVAILABLE', label: DASHBOARD_MESSAGES.filterAvailable },
+									{ value: 'RENTED', label: DASHBOARD_MESSAGES.filterRented },
+									{ value: 'HIDDEN', label: DASHBOARD_MESSAGES.filterHidden },
 								].map((status) => (
 									<button
 										key={status.value}
@@ -272,6 +292,11 @@ const DashboardPage = () => {
 													<DropdownMenuSeparator />
 													<DropdownMenuItem
 														className='cursor-pointer'
+														// Chỉ tin đang hiển thị/đang ẩn mới bật/tắt được (BR-ROOM-005)
+														disabled={
+															listing.status !== 'AVAILABLE' &&
+															listing.status !== 'HIDDEN'
+														}
 														onClick={() =>
 															toggleStatusMutation.mutate({
 																id: listing.id,

@@ -15,6 +15,7 @@ import { toast } from 'sonner';
 import { z } from 'zod';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useGoogleLogin } from '@react-oauth/google';
+import { CAPABILITIES, can, type CapabilitySubject } from '@/lib/auth/capabilities';
 
 const schema = z.object({
 	email: z.string().email('Email không hợp lệ'),
@@ -22,6 +23,13 @@ const schema = z.object({
 });
 
 type FormData = z.infer<typeof schema>;
+
+/** Người có năng lực kiểm duyệt vào khu quản trị, còn lại về trang chủ. */
+function landingPathFor(subject: CapabilitySubject): string {
+	return can(subject, CAPABILITIES.ROOM_MODERATE)
+		? '/admin/dashboard'
+		: '/';
+}
 
 const LoginPage = () => {
 	const router = useRouter();
@@ -45,12 +53,8 @@ const LoginPage = () => {
 			setAuth(res.user, res.accessToken, res.refreshToken);
 			toast.success(`Xin chào, ${res.user.fullName}!`);
 
-			// Điều hướng dựa trên vai trò
-			if (res.user.role === 'ADMIN') {
-				router.push('/admin/dashboard');
-			} else {
-				router.push('/');
-			}
+			// Điều hướng theo năng lực (ADR-011, WEB-007)
+			router.push(landingPathFor(res.user));
 		} catch (error: any) {
 			toast.error(error.response?.data?.message || 'Đăng nhập thất bại');
 		} finally {
@@ -78,11 +82,7 @@ const LoginPage = () => {
 				setAuth(res.user, res.accessToken, res.refreshToken);
 				toast.success(`Xin chào, ${res.user.fullName}!`);
 
-				if (res.user.role === 'ADMIN') {
-					router.push('/admin/dashboard');
-				} else {
-					router.push('/');
-				}
+				router.push(landingPathFor(res.user));
 			} catch (error: any) {
 				toast.error(
 					error.response?.data?.message || 'Đăng nhập Google thất bại',
@@ -99,11 +99,7 @@ const LoginPage = () => {
 
 	useEffect(() => {
 		if (user) {
-			if (user.role === 'ADMIN') {
-				router.push('/admin/dashboard');
-			} else {
-				router.push('/');
-			}
+			router.push(landingPathFor(user));
 		}
 	}, [user, router]);
 

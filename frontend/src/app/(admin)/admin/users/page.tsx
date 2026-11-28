@@ -11,6 +11,7 @@ import { Pagination } from '@/components/ui/pagination';
 import { toast } from 'sonner';
 import { BadgeCheck, ShieldX } from 'lucide-react';
 import { useState } from 'react';
+import { CAPABILITIES, can } from '@/lib/auth/capabilities';
 
 const ITEMS_PER_PAGE = 10;
 
@@ -139,7 +140,8 @@ export default function AdminUsersPage() {
 													<Button
 														variant={user.isVerified ? 'outline' : 'default'}
 														size='sm'
-														disabled={user.role === 'ADMIN'}
+														// Không thao tác trên người có năng lực kiểm duyệt (ADR-011, WEB-007)
+														disabled={can(user, CAPABILITIES.ROOM_MODERATE)}
 														onClick={() => handleToggleVerify(user.id)}
 														className='text-xs'>
 														{user.isVerified ? 'Bỏ xác thực' : '✓ Xác thực'}
@@ -147,7 +149,7 @@ export default function AdminUsersPage() {
 													<Button
 														variant={user.isDeleted ? 'outline' : 'destructive'}
 														size='sm'
-														disabled={user.role === 'ADMIN'}
+														disabled={can(user, CAPABILITIES.ROOM_MODERATE)}
 														onClick={() => handleToggleBan(user.id)}>
 														{user.isDeleted ? 'Mở khóa' : 'Khóa'}
 													</Button>

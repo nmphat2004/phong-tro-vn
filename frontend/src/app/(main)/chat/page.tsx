@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button';
 import Link from 'next/link';
 import Image from 'next/image';
 import { PriceTag } from '@/components/room/price-tag';
+import { formatDateTime, formatTime } from '@/lib/time-format';
 import {
 	getConversations,
 	getMessages,
@@ -336,12 +337,7 @@ const ChatContent = () => {
 														</div>
 														<span className='text-[10px] text-muted-foreground shrink-0 ml-auto font-medium'>
 															{conversation.timestamp ?
-																new Date(
-																	conversation.timestamp,
-																).toLocaleTimeString('vi-VN', {
-																	hour: '2-digit',
-																	minute: '2-digit',
-																})
+																formatTime(conversation.timestamp)
 																: '--:--'}
 														</span>
 													</div>
@@ -483,9 +479,7 @@ const ChatContent = () => {
 														{showTimestamp && (
 															<div className='flex justify-center mb-4'>
 																<span className='text-[10px] text-muted-foreground bg-card border border-border/40 px-3 py-1 rounded-full font-medium shadow-xs'>
-																	{new Date(message.sentAt).toLocaleString(
-																		'vi-VN',
-																	)}
+																	{formatDateTime(message.sentAt)}
 																</span>
 															</div>
 														)}

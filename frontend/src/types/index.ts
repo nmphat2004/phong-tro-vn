@@ -1,8 +1,13 @@
+import type { RoomStatus, Role } from '@phongtro/shared-types';
+
+/** Dùng kiểu vai trò/trạng thái từ gói chung (`ENG-008`). */
+export type { Role, RoomStatus };
+
 export interface User {
 	id: string;
 	fullName: string;
 	email: string;
-	role: 'ADMIN' | 'LANDLORD' | 'RENTER';
+	role: Role;
 	phone?: string;
 	avatarUrl?: string;
 	createdAt?: string;
@@ -11,10 +16,14 @@ export interface User {
 export interface Room {
 	id: string;
 	title: string;
-	price: number;
-	electricityCost: number;
-	waterCost: number;
-	deposit: number;
+	/**
+	 * Tiền trả ra API là chuỗi thập phân (`BR-MONEY-002`, `ENG-004`).
+	 * Hiển thị qua `formatMoney`, không `Number()` rồi tính.
+	 */
+	price: string;
+	electricityCost: string;
+	waterCost: string;
+	deposit: string;
 	minStay: string;
 	description?: string;
 	address: string;
@@ -25,7 +34,7 @@ export interface Room {
 	type: string;
 	rule?: string;
 	ownerId: string;
-	status: 'AVAILABLE' | 'RENTED' | 'HIDDEN';
+	status: RoomStatus;
 	avgRating: number;
 	reviewCount: number;
 	viewCount: number;

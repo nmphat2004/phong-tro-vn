@@ -6,7 +6,6 @@ import {
 	TileLayer,
 	Marker,
 	Popup,
-	LayersControl,
 	useMap,
 } from 'react-leaflet';
 import L from 'leaflet';
@@ -161,7 +160,7 @@ export default function RoomMap({
 				</div>
 			</div>
 
-			{/* Leaflet Map with Google Tiles */}
+			{/* Leaflet Map với ô OpenStreetMap (LC-003, ADR-010) */}
 			<div className='h-[350px] w-full relative z-0'>
 				<MapContainer
 					key={`${finalLat}-${finalLng}`}
@@ -169,20 +168,10 @@ export default function RoomMap({
 					zoom={16}
 					scrollWheelZoom={false}
 					className='h-full w-full'>
-					<LayersControl position='topright'>
-						<LayersControl.BaseLayer checked name='Bản đồ giao thông (Google)'>
-							<TileLayer
-								attribution='&copy; Google Maps'
-								url='https://mt1.google.com/vt/lyrs=m&x={x}&y={y}&z={z}'
-							/>
-						</LayersControl.BaseLayer>
-						<LayersControl.BaseLayer name='Ảnh vệ tinh (Google Hybrid)'>
-							<TileLayer
-								attribution='&copy; Google Maps'
-								url='https://mt1.google.com/vt/lyrs=y&x={x}&y={y}&z={z}'
-							/>
-						</LayersControl.BaseLayer>
-					</LayersControl>
+					<TileLayer
+						attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+						url='https://tile.openstreetmap.org/{z}/{x}/{y}.png'
+					/>
 
 					{/* Ghim vị trí phòng trọ */}
 					{roomIcon && (

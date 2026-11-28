@@ -7,6 +7,7 @@ import {
 } from '@/lib/api/admin.api';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Pagination } from '@/components/ui/pagination';
+import { formatDate } from '@/lib/time-format';
 import { toast } from 'sonner';
 import {
 	Star,
@@ -258,7 +259,7 @@ export default function AdminReviewsPage() {
 													{review.room?.title || 'Phòng đã xóa'}
 												</span>{' '}
 												•{' '}
-												{new Date(review.createdAt).toLocaleDateString('vi-VN')}
+												{formatDate(review.createdAt)}
 											</p>
 											{review.sentiment && (
 												<div className='mt-2'>

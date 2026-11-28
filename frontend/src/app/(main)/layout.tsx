@@ -4,6 +4,7 @@ import Header from '@/components/layouts/header';
 import { useAuthStore } from '@/stores/auth.store';
 import { useRouter, usePathname } from 'next/navigation';
 import { PropsWithChildren, useEffect } from 'react';
+import { CAPABILITIES, can } from '@/lib/auth/capabilities';
 
 const MainLayout = ({ children }: PropsWithChildren) => {
 	const pathname = usePathname();
@@ -11,7 +12,9 @@ const MainLayout = ({ children }: PropsWithChildren) => {
 	const { user } = useAuthStore();
 	const isChatPage = pathname === '/chat';
 	const isRoomDetailPage = pathname.startsWith('/rooms/') && pathname !== '/rooms';
-	const shouldRedirectAdmin = user?.role === 'ADMIN' && !isRoomDetailPage;
+	// Người có năng lực kiểm duyệt vào thẳng khu quản trị (ADR-011, WEB-007)
+	const shouldRedirectAdmin =
+		can(user, CAPABILITIES.ROOM_MODERATE) && !isRoomDetailPage;
 
 	useEffect(() => {
 		if (shouldRedirectAdmin) {
