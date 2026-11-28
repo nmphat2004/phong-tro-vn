@@ -80,21 +80,34 @@ export function compareMoney(a: MoneyString, b: MoneyString): -1 | 0 | 1 {
 }
 
 /**
- * Tổng chi phí thuê tháng đầu: tiền thuê + điện + nước + cọc (`FR-MONEY-001`).
+ * Tiền phải trả khi nhận phòng: **tiền thuê + tiền cọc**.
  *
- * **Chỉ dùng khi điện/nước tính theo tháng.** Đơn giá `/kWh` và `/m³` phải
- * nhân với sản lượng trước rồi mới cộng (`BR-MONEY-005`).
+ * Cố ý **không** gồm `electricityCost`/`waterCost`: hai cột đó là **đơn giá**
+ * (`đ/kWh`, `đ/m³`) hoặc phí tháng tuỳ chủ phòng, nên chưa biết đơn vị thì
+ * không cộng được (`BR-MONEY-005`). Muốn tính tiền điện thực trả thì nhân đơn
+ * giá với sản lượng rồi mới cộng — việc đó thuộc `FR-LEASE-003`.
+ *
+ * REQ: FR-MONEY-001 (tổng chi phí nhận phòng), BR-MONEY-005
  */
-export function firstMonthTotal(input: {
+export function moveInTotal(input: {
   price: MoneyString;
-  electricityCost?: MoneyString;
-  waterCost?: MoneyString;
   deposit?: MoneyString;
 }): MoneyString {
-  return sumMoney([
-    input.price,
-    input.electricityCost ?? '0.00',
-    input.waterCost ?? '0.00',
-    input.deposit ?? '0.00',
-  ]);
+  return sumMoney([input.price, input.deposit ?? '0.00']);
+}
+
+/**
+ * Tiền điện/nước thực trả = **đơn giá × sản lượng** (`BR-MONEY-004`).
+ *
+ * `room.electricityCost` là đơn giá `đ/kWh`; `room.waterCost` có thể là đơn giá
+ * `đ/m³` **hoặc** phí cố định theo tháng, nên chỗ gọi phải biết loại nào:
+ * - Đơn giá: gọi hàm này với sản lượng tiêu thụ.
+ * - Phí cố định: dùng thẳng con số, không nhân.
+ *
+ * `quantity` là số nguyên (kWh, m³, số người) để tránh sai số dấu phẩy động.
+ *
+ * REQ: BR-MONEY-004, BR-MONEY-005
+ */
+export function usageCost(unitPrice: MoneyString, quantity: number): MoneyString {
+  return multiplyMoney(unitPrice, quantity);
 }

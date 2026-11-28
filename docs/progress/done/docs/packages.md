@@ -4,6 +4,15 @@ Mục mới nhất ở trên. Mẫu mục ở [update-rules.md](../../update-rul
 
 <!-- Thêm mục mới ngay dưới đây. -->
 
+### Đính chính: bỏ đơn giá điện/nước khỏi tổng, thêm `usageCost` (DeepSeek Harness)
+
+- Việc: chủ dự án xác nhận `room.electricityCost` là **đơn giá `đ/kWh`** và `room.waterCost` **lưỡng tính** (có chủ ghi `đ/m³`, có chủ ghi phí tháng). Vì vậy hàm `firstMonthTotal` ở mục dưới là **sai**: nó cộng thẳng hai đơn giá khác đơn vị vào tổng tháng (`BR-MONEY-005`). Đã thay bằng `moveInTotal({ price, deposit })` = tiền thuê + tiền cọc, và thêm `usageCost(unitPrice, quantity)` để tính tiền điện/nước khi biết sản lượng (chỉ nhận sản lượng nguyên). Khối UI đổi thành "Khi nhận phòng (ước tính)", liệt kê rõ từng khoản và ghi chú lý do **không** gồm điện/nước (kèm đơn giá + đơn vị hiển thị).
+- Mã: `FR-MONEY-001`; `BR-MONEY-004`, `BR-MONEY-005`
+- File: `packages/money/src/index.ts`, `packages/money/src/index.test.ts`, `frontend/src/app/(main)/rooms/[id]/_components/room-summary.tsx`, `frontend/e2e/room-detail.spec.ts`
+- Kiểm: gói — `node dist/index.test.js` **24/24 test đạt** (thêm 4 ca `usageCost`, gồm từ chối sản lượng lẻ); frontend `tsc --noEmit` exit 0; E2E web — test kiểm tổng = thuê + cọc **và** kiểm số sai (nếu cộng cả đơn giá) không xuất hiện
+- Commit: chưa commit
+- Còn lại: `waterCost` vẫn lưỡng tính trong CSDL — cùng một cột chứa hai đơn vị khác nhau. Đúng ra phải tách `waterChargeType` (`PER_M3` | `PER_MONTH`) + sản lượng; cần chủ dự án chốt vì đổi schema và dữ liệu 61 phòng hiện có (`FR-LEASE-003`)
+
 ### Gói `@phongtro/money` và khối tổng chi phí tháng đầu (DeepSeek Harness)
 
 - Việc: tạo `packages/money` với phép tính tiền trên **`bigint` đơn vị đồng** (`toDong`, `fromDong`, `sumMoney`, `subtractMoney`, `multiplyMoney`, `compareMoney`, `firstMonthTotal`, `isMoneyString`) — làm tròn nửa lên về đồng (`BR-MONEY-006`), ném lỗi khi chuỗi tiền sai định dạng thay vì lặng lẽ ra 0. Nối vào hai app bằng `file:`; `packages/README.md` ghi gói đã có. Dùng thật: khối `SCR-ROOM-08` "Chi phí tháng đầu (ước tính)" trên `/rooms/[id]` cộng tiền thuê + điện + nước + cọc bằng `firstMonthTotal`, hiển thị qua `formatMoney`.

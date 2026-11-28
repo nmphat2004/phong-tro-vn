@@ -1,7 +1,7 @@
 // SCR:ROOM-03 — khối tiêu đề, thông số nhanh và giá của trang chi tiết phòng
 // SCR:ROOM-08 — tổng chi phí tháng đầu (FR-MONEY-001)
 import { Eye, MapPin, Star } from 'lucide-react';
-import { firstMonthTotal } from '@phongtro/money';
+import { moveInTotal } from '@phongtro/money';
 import { PriceTag } from '@/components/room/price-tag';
 import { formatMoney, isPositiveMoney } from '@/lib/money-format';
 import { formatRelativeTime } from '@/lib/time-format';
@@ -146,34 +146,53 @@ export function RoomSummary({ room }: RoomSummaryProps) {
 				) : null}
 			</div>
 
-			{/* SCR-ROOM-08 — tổng chi phí tháng đầu.
-			    REQ: FR-MONEY-001, BR-MONEY-005 (chỉ cộng cùng đơn vị), BR-MONEY-006
-			    (làm tròn nửa lên về đồng). Tính bằng `@phongtro/money` trên bigint.
-			    Giới hạn: tiền nước ở đây là phí cố định theo tháng; đơn giá theo
-			    m³/kWh phải nhân sản lượng trước — làm khi có FR-LEASE-003. */}
-			{isPositiveMoney(room.electricityCost) ||
-			isPositiveMoney(room.waterCost) ? (
-				<div className='p-5 rounded-2xl border border-border bg-card text-left'>
-					<p className='text-xs font-bold uppercase tracking-wider text-muted-foreground mb-3'>
-						Chi phí tháng đầu (ước tính)
-					</p>
+			{/* SCR-ROOM-08 — tiền phải trả khi nhận phòng.
+			    REQ: FR-MONEY-001, BR-MONEY-005. Chỉ cộng **cùng đơn vị**: tiền thuê
+			    (đ/tháng) + tiền cọc (đ, trả một lần). Cố ý KHÔNG cộng
+			    electricityCost/waterCost vì đó là **đơn giá** (đ/kWh, đ/m³) — muốn
+			    quy ra tiền phải biết sản lượng tiêu thụ (FR-LEASE-003). */}
+			<div className='p-5 rounded-2xl border border-border bg-card text-left'>
+				<p className='text-xs font-bold uppercase tracking-wider text-muted-foreground mb-3'>
+					Khi nhận phòng (ước tính)
+				</p>
+				<div className='space-y-2'>
+					<div className='flex items-baseline justify-between gap-4'>
+						<span className='text-sm text-foreground/80'>Tiền thuê tháng đầu</span>
+						<span className='text-sm font-semibold whitespace-nowrap'>
+							{formatMoney(room.price)}
+						</span>
+					</div>
 					<div className='flex items-baseline justify-between gap-4'>
 						<span className='text-sm text-foreground/80'>
-							Tiền thuê + điện + nước + cọc
+							Tiền cọc
+							{!isPositiveMoney(room.deposit) && ' (không cọc)'}
 						</span>
+						<span className='text-sm font-semibold whitespace-nowrap'>
+							{isPositiveMoney(room.deposit)
+								? formatMoney(room.deposit)
+								: '0 đ'}
+						</span>
+					</div>
+					<div className='flex items-baseline justify-between gap-4 pt-2 border-t border-border'>
+						<span className='text-sm font-bold text-foreground'>Tổng cộng</span>
 						<span className='text-xl font-extrabold text-primary whitespace-nowrap'>
 							{formatMoney(
-								firstMonthTotal({
+								moveInTotal({
 									price: room.price,
-									electricityCost: room.electricityCost,
-									waterCost: room.waterCost,
 									deposit: room.deposit,
 								})
 							)}
 						</span>
 					</div>
 				</div>
-			) : null}
+				<p className='text-[11px] text-muted-foreground mt-3 leading-relaxed'>
+					Chưa gồm tiền điện, nước vì chủ phòng ghi <strong>đơn giá</strong>{' '}
+					({formatMoney(room.electricityCost)}/kWh
+					{isPositiveMoney(room.waterCost) &&
+						`, ${formatMoney(room.waterCost)}/m³`}
+					) — số tiền thực trả tuỳ mức sử dụng.
+				</p>
+			</div>
 		</>
 	);
 }

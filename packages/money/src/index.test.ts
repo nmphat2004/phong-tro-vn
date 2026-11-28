@@ -4,13 +4,14 @@
  */
 import {
   compareMoney,
-  firstMonthTotal,
   fromDong,
   isMoneyString,
+  moveInTotal,
   multiplyMoney,
   subtractMoney,
   sumMoney,
   toDong,
+  usageCost,
 } from './index';
 
 declare const process: { exit(code: number): never };
@@ -75,20 +76,35 @@ check('compareMoney bằng nhau = 0', compareMoney('1000.00', '1000.00') === 0);
 check('compareMoney nhỏ hơn = -1', compareMoney('999.00', '1000.00') === -1);
 check('compareMoney lớn hơn = 1', compareMoney('1001.00', '1000.00') === 1);
 
-// FR-MONEY-001: tổng chi phí tháng đầu
+// FR-MONEY-001: tiền phải trả khi nhận phòng = thuê + cọc
 check(
-  'firstMonthTotal = thuê + điện + nước + cọc',
-  firstMonthTotal({
-    price: '3500000.00',
-    electricityCost: '200000.00',
-    waterCost: '100000.00',
-    deposit: '3500000.00',
-  }) === '7300000.00',
+  'moveInTotal = thuê + cọc',
+  moveInTotal({ price: '3500000.00', deposit: '3500000.00' }) === '7000000.00',
 );
 check(
-  'firstMonthTotal bỏ khoản không có',
-  firstMonthTotal({ price: '3000000.00' }) === '3000000.00',
+  'moveInTotal bỏ cọc khi không khai',
+  moveInTotal({ price: '3000000.00' }) === '3000000.00',
 );
+// BR-MONEY-005: KHÔNG cộng đơn giá điện/nước vào tổng — chúng khác đơn vị.
+// Kiểm bằng kiểu: hàm chỉ nhận { price, deposit }.
+check(
+  'moveInTotal chỉ nhận tiền thuê và cọc',
+  moveInTotal.length === 1 &&
+    moveInTotal({ price: '1000.00', deposit: '500.00' }) === '1500.00',
+);
+
+// BR-MONEY-004: đơn giá × sản lượng
+check('usageCost 4000 đ/kWh x 50 kWh = 200000', usageCost('4000.00', 50) === '200000.00');
+check('usageCost 25000 đ/m³ x 4 m³ = 100000', usageCost('25000.00', 4) === '100000.00');
+check('usageCost sản lượng 0 = 0', usageCost('4000.00', 0) === '0.00');
+
+threw = false;
+try {
+  usageCost('4000.00', 1.5);
+} catch {
+  threw = true;
+}
+check('usageCost từ chối sản lượng không nguyên', threw);
 
 // Số tiền lớn: number sẽ mất chính xác, bigint thì không
 check(
