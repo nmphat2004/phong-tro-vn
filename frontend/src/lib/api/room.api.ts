@@ -64,3 +64,44 @@ export const deleteRoom = async (id: string) => {
 	const res = await api.delete<{ message: string }>(`/rooms/${id}`);
 	return res.data;
 };
+
+/** Một dòng chỉ số điện/nước chủ phòng đã ghi cho một tháng (`FR-LEASE-003`). */
+export interface MeterReading {
+	id: string;
+	kind: 'ELECTRICITY' | 'WATER';
+	period: string;
+	previous: string;
+	current: string;
+	unitPrice: string;
+	consumption: string;
+	charge: string;
+	note?: string | null;
+	createdAt: string;
+}
+
+export interface MeterReadingInput {
+	kind: 'ELECTRICITY' | 'WATER';
+	period: string;
+	previous: string;
+	current: string;
+	unitPrice: string;
+	note?: string;
+}
+
+export const getMeterReadings = async (
+	roomId: string
+): Promise<MeterReading[]> => {
+	const res = await api.get<MeterReading[]>(`/rooms/${roomId}/meter-readings`);
+	return res.data;
+};
+
+export const createMeterReading = async (
+	roomId: string,
+	input: MeterReadingInput
+): Promise<MeterReading> => {
+	const res = await api.post<MeterReading>(
+		`/rooms/${roomId}/meter-readings`,
+		input
+	);
+	return res.data;
+};

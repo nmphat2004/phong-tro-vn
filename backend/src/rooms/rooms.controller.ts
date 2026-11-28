@@ -18,6 +18,7 @@ import {
   SearchRoomDto,
   UpdateRoomDto,
 } from './dto/room.dto';
+import { CreateMeterReadingDto } from './dto/meter-reading.dto';
 import { JwtGuard } from 'src/auth/guards/jwt.guard';
 import { LandlordGuard } from 'src/auth/guards/landlord.guard';
 
@@ -89,6 +90,27 @@ export class RoomsController {
     @Body() body: ChangeRoomStatusDto,
   ) {
     return this.roomsService.changeStatus(id, req.user.id, body.status);
+  }
+
+  // REQ: FR-LEASE-003 (chủ phòng ghi chỉ số điện/nước theo tháng)
+  @Post(':id/meter-readings')
+  @UseGuards(JwtGuard, LandlordGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Record monthly meter reading (owner)' })
+  createMeterReading(
+    @Param('id') id: string,
+    @Req() req: any,
+    @Body() dto: CreateMeterReadingDto,
+  ) {
+    return this.roomsService.recordMeterReading(id, req.user, dto);
+  }
+
+  @Get(':id/meter-readings')
+  @UseGuards(JwtGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'List meter readings with consumption and charge' })
+  getMeterReadings(@Param('id') id: string, @Req() req: any) {
+    return this.roomsService.listMeterReadings(id, req.user);
   }
 
   @Post(':id/report')

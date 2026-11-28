@@ -1,0 +1,14 @@
+# Đã làm — frontend — dashboard
+
+Mục mới nhất ở trên. Mẫu mục ở [update-rules.md](../../update-rules.md) mục 6.
+
+<!-- Thêm mục mới ngay dưới đây. -->
+
+### Chủ phòng ghi chỉ số điện nước theo tháng (DeepSeek Harness)
+
+- Việc: `FR-LEASE-003` bản gọn (chưa cần hợp đồng thuê — chủ dự án chọn hướng này). Menu của mỗi tin trên `/dashboard` có mục **"Ghi chỉ số điện nước"**; bấm vào mở bảng nhập tại chỗ (`MeterReadingPanel`): chọn Điện (kWh) / Nước (m³), tháng, chỉ số đầu kỳ, chỉ số cuối kỳ, đơn giá (tự điền từ tin đăng). Danh sách chỉ số đã ghi hiển thị ngay dưới, kèm tiêu thụ và thành tiền do backend tính. Thêm `getMeterReadings`/`createMeterReading` vào `src/lib/api/room.api.ts`.
+- Mã: `FR-LEASE-003`; `SCR-ROOM-06`, `BR-LEASE-010`, `BR-MONEY-004`, `BR-MONEY-006`, `AC-METER-005…007`
+- File: `frontend/src/components/room/meter-reading-panel.tsx`, `frontend/src/lib/api/room.api.ts`, `frontend/src/app/(main)/dashboard/page.tsx`, `frontend/e2e/meter-reading.spec.ts`, `docs/frontend/screen-map.md`
+- Kiểm: `npx tsc --noEmit` exit 0; `npm run lint` 0 error; `npm run build` đạt; E2E web **11/11 đạt** trên Supabase thật (test mới: đăng nhập chủ trọ → mở menu → bấm "Ghi chỉ số" → thấy ô nhập); backend E2E **16/16 đạt**
+- Commit: chưa commit
+- Còn lại: (1) người thuê **chưa xem được** chỉ số của phòng mình — bản gọn chưa có hợp đồng để biết ai là người thuê (`FR-LEASE-003` đầy đủ, đợt 3); (2) chưa có bước người thuê "đã đối chiếu" và chủ "xác nhận đã thu"; (3) chưa xuất hoá đơn (`utility_invoices`).

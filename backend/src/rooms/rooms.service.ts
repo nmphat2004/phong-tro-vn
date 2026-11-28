@@ -11,6 +11,11 @@ import {
   updateRoom,
 } from './rooms.write';
 import { reportRoom } from './rooms.report';
+import {
+  CreateMeterReadingInput,
+  listMeterReadings,
+  recordMeterReading,
+} from './rooms.meter';
 
 /**
  * Cửa vào nghiệp vụ phòng trọ. Phần tìm kiếm, ghi và báo cáo nằm ở file
@@ -56,6 +61,22 @@ export class RoomsService {
   // REQ: BR-ROOM-005 (chủ phòng đổi trạng thái theo bảng chuyển đã chốt)
   async changeStatus(id: string, ownerId: string, status: RoomStatus) {
     return changeOwnerRoomStatus(this.prisma, id, ownerId, status);
+  }
+
+  // REQ: FR-LEASE-003 (chủ phòng ghi chỉ số điện/nước theo tháng)
+  async recordMeterReading(
+    roomId: string,
+    user: { id?: string; role?: string | null; capabilities?: string[] | null },
+    input: CreateMeterReadingInput,
+  ) {
+    return recordMeterReading(this.prisma, roomId, user, input);
+  }
+
+  async listMeterReadings(
+    roomId: string,
+    user: { id?: string; role?: string | null; capabilities?: string[] | null },
+  ) {
+    return listMeterReadings(this.prisma, roomId, user);
   }
 
   // REQ: BR-ROOM-001 (chi tiết phòng công khai, đếm lượt xem)

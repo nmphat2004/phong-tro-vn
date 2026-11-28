@@ -19,6 +19,6 @@ Không có dòng nào có `(đang làm: …)`.
 ## 3. Ghi chú
 
 - Đợt tài liệu 1 đã xong: `docs/architecture/` (3 file), `docs/conventions/` (5 file), sổ lỗi, tiến độ, `docs/frontend/` (3 file, gồm `README.md`), 11 `domain.md`, roadmap, `docs/agent-start/`. Mục xong ghi ở [done/docs/agent-rules.md](../done/docs/agent-rules.md).
-- `tools/` có `gen-agent-start.ts` (sinh `docs/agent-start/{web,api}.md`, có `--check`) và `check-docs.ts` (kiểm tài liệu, chạy `node tools/check-docs.ts`; hiện 77 file, 0 lỗi).
+- `tools/` có `gen-agent-start.ts` (sinh `docs/agent-start/{web,api}.md`, có `--check`) và `check-docs.ts` (kiểm tài liệu, chạy `node tools/check-docs.ts`; hiện 79 file, 0 lỗi).
 - README gốc đã sửa theo hiện trạng code (`DOC-003`): chi tiết ở `PIT-701`, `PIT-702`, `PIT-703`, `PIT-705`.
 - Không dùng Python (máy chủ dự án chạy Node), viết bằng TypeScript chạy trực tiếp bằng Node ≥ 22.18 (bóc kiểu) hoặc biên dịch bằng `tsc` của backend.

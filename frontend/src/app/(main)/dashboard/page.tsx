@@ -7,6 +7,7 @@ import {
 	Star,
 	Loader2,
 	MoreVertical,
+	Gauge,
 	Pencil,
 	Trash2,
 	EyeOff,
@@ -24,6 +25,7 @@ import { DASHBOARD_MESSAGES } from '@/lib/messages/dashboard';
 import { ROOM_STATUS_LABELS, isRoomStatus } from '@phongtro/shared-types';
 import { getConversations } from '@/lib/api/chat.api';
 import { PriceTag } from '@/components/room/price-tag';
+import { MeterReadingPanel } from '@/components/room/meter-reading-panel';
 import {
 	DropdownMenu,
 	DropdownMenuContent,
@@ -38,6 +40,8 @@ const DashboardPage = () => {
 	const router = useRouter();
 	const queryClient = useQueryClient();
 	const [filterStatus, setFilterStatus] = useState('all');
+	// Tin đang mở bảng ghi chỉ số điện nước (FR-LEASE-003)
+	const [meterRoomId, setMeterRoomId] = useState<string | null>(null);
 
 	// Người có năng lực đăng tin mới xem được bảng điều khiển chủ phòng (WEB-007)
 	const isLandlord = can(user, CAPABILITIES.ROOM_CREATE);
@@ -332,6 +336,16 @@ const DashboardPage = () => {
 														/>
 														Đánh dấu đã thuê
 													</DropdownMenuItem>
+													<DropdownMenuItem
+														className='cursor-pointer'
+														onClick={() =>
+															setMeterRoomId((prev) =>
+																prev === listing.id ? null : listing.id
+															)
+														}>
+														<Gauge className='w-4 h-4 mr-2' />
+														Ghi chỉ số điện nước
+													</DropdownMenuItem>
 													<DropdownMenuSeparator />
 													<DropdownMenuItem
 														className='text-red-500 cursor-pointer'
@@ -344,6 +358,20 @@ const DashboardPage = () => {
 												</DropdownMenuContent>
 											</DropdownMenu>
 										</div>
+										{meterRoomId === listing.id && (
+											<div className='w-full'>
+												<MeterReadingPanel
+													roomId={listing.id}
+													defaultElectricityPrice={listing.electricityCost}
+													defaultWaterPrice={
+														listing.waterChargeType === 'PER_M3'
+															? listing.waterCost
+															: '0.00'
+													}
+													onClose={() => setMeterRoomId(null)}
+												/>
+											</div>
+										)}
 									</div>
 								</div>
 							))}

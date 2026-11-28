@@ -4,6 +4,16 @@ Mục mới nhất ở trên. Mẫu mục ở [update-rules.md](../../update-rul
 
 <!-- Thêm mục mới ngay dưới dòng này. -->
 
+### API ghi chỉ số điện nước theo tháng (DeepSeek Harness)
+
+- Việc: `FR-LEASE-003` bản gọn. Bảng `meter_readings` (`roomId`, `kind` `ELECTRICITY|WATER`, `period` ngày 1 tháng, `previous`, `current`, `unitPrice`, `note`) với unique `(roomId, kind, period)` để nhập lại thì sửa chứ không tạo dòng thứ hai. Tiêu thụ = `current - previous`; thành tiền = tiêu thụ × `unitPrice` **đã chép lại** nên đổi đơn giá sau này không làm sai hoá đơn cũ (`BR-MONEY-004`). Tính trên Prisma `Decimal`, không qua `number` (`BR-MONEY-006`). `POST /rooms/:id/meter-readings` (chủ phòng, `LandlordGuard`) và `GET /rooms/:id/meter-readings` (chủ phòng + admin).
+- Mã: `FR-LEASE-003`; `BR-LEASE-010`, `BR-MONEY-004`, `BR-MONEY-006`, `AC-METER-001…007`
+- File: `backend/prisma/schema.prisma`, migration `20261128000008_add_meter_readings`, `backend/src/rooms/rooms.meter.ts`, `backend/src/rooms/rooms.meter.spec.ts`, `backend/src/rooms/dto/meter-reading.dto.ts`, `backend/src/rooms/{rooms.service.ts,rooms.controller.ts}`, `backend/test/meter-readings.e2e-spec.ts`
+- Kiểm: `npx prisma migrate deploy` áp đạt (15 migration); `npx jest src/rooms/rooms.meter` 13/13 đạt; `npm test` 24 suite / 171 test đạt; `npx eslint src --max-warnings=0` exit 0; `npm run test:e2e` **16/16 đạt** trên Supabase thật (ghi chỉ số → đọc lại thấy 55 kWh = 192.500 đ; nhập lại cùng tháng sửa chứ không thêm; chỉ số mới < cũ trả 400; người khác 403)
+- Commit: chưa commit
+- Còn lại: (1) chỉ số gắn **phòng** chứ chưa gắn hợp đồng thuê — bảng `leases` thuộc đợt 3, nên hiện chưa biết ai là người thuê để cho họ xem; (2) `BR-LEASE-010` chỉ chặn `current >= previous`, chưa chặn chỉ số đầu kỳ lệch với chỉ số cuối kỳ của tháng trước; (3) chưa có `utility_invoices` và bước đối chiếu hai phía.
+
+
 ### Tiền ở tầng tính toán: một helper có tên, DTO cho `price-estimate` (DeepSeek Harness)
 
 - Việc: phần 2 của `ENG-004`. Thêm `src/common/money-stat.ts` (`moneyToStatNumber`, `moneyListToStatNumbers`) và thay 5 chỗ `Number(<tiền>)` trần ở `fraud` (`fake-listing.service.ts`), `recommendation` (3 chỗ), `analytics` (`seasonal.service.ts`, `price-estimator.service.ts`) — helper ghi rõ đây là quy đổi **chỉ để tính thống kê**, không dùng cho tiền ghi CSDL hay trả API. Thêm `PriceEstimateQueryDto` thay 9 tham số `parseFloat`/`parseInt` trần ở `analytics.controller.ts`: `area` phải là số ≥ 1, `amenityCount`/`floor` là số nguyên ≥ 0, bốn trường tiền kiểm bằng `@Matches` chuỗi thập phân.
