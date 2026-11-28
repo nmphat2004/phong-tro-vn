@@ -1,5 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { RoomStatus, RoomType } from '@prisma/client';
+import { RoomStatus, RoomType, WaterChargeType } from '@prisma/client';
 import { Transform, Type } from 'class-transformer';
 import {
   IsArray,
@@ -64,6 +64,12 @@ export class CreateRoomDto {
     message: 'Tiền nước phải là chuỗi số, tối đa 2 chữ số thập phân',
   })
   waterCost: string;
+
+  // REQ: BR-MONEY-004 — phải khai đơn vị, không thì không cộng được với tiền thuê
+  @ApiProperty({ required: false, enum: WaterChargeType, example: 'PER_M3' })
+  @IsOptional()
+  @IsEnum(WaterChargeType)
+  waterChargeType?: WaterChargeType;
 
   @ApiProperty({ required: false, example: '3500000.00', type: String })
   @IsNotEmpty()
@@ -173,6 +179,12 @@ export class UpdateRoomDto {
     message: 'Tiền nước phải là chuỗi số, tối đa 2 chữ số thập phân',
   })
   waterCost?: string;
+
+  // REQ: BR-MONEY-004 — chủ phòng đổi đơn vị tiền nước được
+  @ApiProperty({ required: false, enum: WaterChargeType })
+  @IsOptional()
+  @IsEnum(WaterChargeType)
+  waterChargeType?: WaterChargeType;
 
   @ApiProperty({ required: false, type: String, example: '4200000.00' })
   @IsOptional()

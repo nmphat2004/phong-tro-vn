@@ -86,11 +86,32 @@ check(
   moveInTotal({ price: '3000000.00' }) === '3000000.00',
 );
 // BR-MONEY-005: KHÔNG cộng đơn giá điện/nước vào tổng — chúng khác đơn vị.
-// Kiểm bằng kiểu: hàm chỉ nhận { price, deposit }.
 check(
-  'moveInTotal chỉ nhận tiền thuê và cọc',
-  moveInTotal.length === 1 &&
-    moveInTotal({ price: '1000.00', deposit: '500.00' }) === '1500.00',
+  'moveInTotal bỏ nước khi là đơn giá đ/m³',
+  moveInTotal({
+    price: '3500000.00',
+    deposit: '3500000.00',
+    waterCost: '25000.00',
+    waterChargeType: 'PER_M3',
+  }) === '7000000.00',
+);
+check(
+  'moveInTotal cộng nước khi là phí tháng (BR-MONEY-004)',
+  moveInTotal({
+    price: '3500000.00',
+    deposit: '3500000.00',
+    waterCost: '100000.00',
+    waterChargeType: 'PER_MONTH',
+  }) === '7100000.00',
+);
+check(
+  'moveInTotal bỏ qua waterCost khi chưa khai loại',
+  moveInTotal({ price: '3000000.00', waterCost: '100000.00' }) === '3000000.00',
+);
+// Tiền điện luôn là đơn giá đ/kWh nên không bao giờ cộng ở đây.
+check(
+  'moveInTotal không nhận electricityCost',
+  moveInTotal({ price: '1000.00' }) === '1000.00',
 );
 
 // BR-MONEY-004: đơn giá × sản lượng

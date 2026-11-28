@@ -27,11 +27,13 @@ test.describe('đăng nhập (SCR-AUTH-01)', () => {
 		await page.goto('/login');
 
 		await page.locator('a[href="/register"]').first().click();
-		await expect(page).toHaveURL(/\/register/);
+		// Dev server (Turbopack) biên dịch route mới ở lần mở đầu nên chậm hơn
+		// 30s mặc định.
+		await expect(page).toHaveURL(/\/register/, { timeout: 60_000 });
 
 		await page.goto('/login');
 		await page.locator('a[href="/forgot-password"]').first().click();
-		await expect(page).toHaveURL(/\/forgot-password/);
+		await expect(page).toHaveURL(/\/forgot-password/, { timeout: 60_000 });
 	});
 
 	test('đăng nhập thật khi có tài khoản mẫu', async ({ page }) => {

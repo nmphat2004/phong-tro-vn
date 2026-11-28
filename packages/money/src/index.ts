@@ -80,20 +80,27 @@ export function compareMoney(a: MoneyString, b: MoneyString): -1 | 0 | 1 {
 }
 
 /**
- * Tiền phải trả khi nhận phòng: **tiền thuê + tiền cọc**.
+ * Tiền phải trả khi nhận phòng — chỉ những khoản **cùng đơn vị đồng**.
  *
- * Cố ý **không** gồm `electricityCost`/`waterCost`: hai cột đó là **đơn giá**
- * (`đ/kWh`, `đ/m³`) hoặc phí tháng tuỳ chủ phòng, nên chưa biết đơn vị thì
- * không cộng được (`BR-MONEY-005`). Muốn tính tiền điện thực trả thì nhân đơn
- * giá với sản lượng rồi mới cộng — việc đó thuộc `FR-LEASE-003`.
+ * `waterCost` chỉ cộng được khi chủ phòng khai là phí cố định tháng
+ * (`waterChargeType = PER_MONTH`). Nếu là đơn giá `đ/m³` thì phải biết sản
+ * lượng mới quy ra tiền, nên không cộng (`BR-MONEY-004`/`005`). Tiền điện luôn
+ * là đơn giá `đ/kWh` nên không bao giờ cộng ở đây — dùng `usageCost`.
  *
- * REQ: FR-MONEY-001 (tổng chi phí nhận phòng), BR-MONEY-005
+ * REQ: FR-MONEY-001, BR-MONEY-004, BR-MONEY-005
  */
 export function moveInTotal(input: {
   price: MoneyString;
   deposit?: MoneyString;
+  waterCost?: MoneyString;
+  waterChargeType?: 'PER_M3' | 'PER_MONTH' | null;
 }): MoneyString {
-  return sumMoney([input.price, input.deposit ?? '0.00']);
+  const waterAsMonthlyFee =
+    input.waterChargeType === 'PER_MONTH'
+      ? [input.waterCost ?? '0.00']
+      : [];
+
+  return sumMoney([input.price, input.deposit ?? '0.00', ...waterAsMonthlyFee]);
 }
 
 /**

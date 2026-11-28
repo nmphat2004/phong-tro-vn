@@ -183,8 +183,15 @@ export function StepBasics({
 					/>
 				</div>
 				<div>
-					<Label className='block mb-2'>Tiền nước (đ/m³)</Label>
+					<Label className='block mb-2'>Tiền nước</Label>
 					<Input type='number' placeholder='25000' {...register('waterCost')} />
+					{/* REQ: BR-MONEY-004 — nói rõ con số là đơn giá hay phí tháng */}
+					<select
+						{...register('waterChargeType')}
+						className='mt-2 w-full h-9 rounded-lg border border-border bg-input-background px-2 text-sm'>
+						<option value='PER_M3'>đồng / m³</option>
+						<option value='PER_MONTH'>đồng / tháng</option>
+					</select>
 				</div>
 				<div>
 					<Label className='block mb-2'>Tiền cọc (đ)</Label>

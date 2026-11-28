@@ -45,6 +45,7 @@ const roomSchema = z.object({
 	rules: z.string().default(''),
 	electricityCost: z.coerce.number().default(0),
 	waterCost: z.coerce.number().default(0),
+	waterChargeType: z.enum(['PER_M3', 'PER_MONTH']).default('PER_M3'),
 	deposit: z.coerce.number().default(0),
 	minStay: z.string().optional().default(''),
 });
@@ -105,6 +106,7 @@ const EditRoomPage = () => {
 				rules: room.rule || '',
 				electricityCost: Number(room.electricityCost) || 0,
 				waterCost: Number(room.waterCost) || 0,
+				waterChargeType: room.waterChargeType ?? 'PER_M3',
 				deposit: Number(room.deposit) || 0,
 				minStay: room.minStay || '',
 			});
@@ -253,6 +255,7 @@ const EditRoomPage = () => {
 				price: toMoneyString(data.price),
 				electricityCost: toMoneyString(data.electricityCost),
 				waterCost: toMoneyString(data.waterCost),
+				waterChargeType: data.waterChargeType,
 				deposit: toMoneyString(data.deposit),
 				minStay: data.minStay || '',
 				description: data.description,
@@ -528,12 +531,18 @@ const EditRoomPage = () => {
 											/>
 										</div>
 										<div>
-											<Label className='block mb-2'>Tiền nước (đ/m³)</Label>
+											<Label className='block mb-2'>Tiền nước</Label>
 											<Input
 												type='number'
 												placeholder='25000'
 												{...register('waterCost')}
 											/>
+											<select
+												{...register('waterChargeType')}
+												className='mt-2 w-full h-9 rounded-lg border border-border bg-input-background px-2 text-sm'>
+												<option value='PER_M3'>đồng / m³</option>
+												<option value='PER_MONTH'>đồng / tháng</option>
+											</select>
 										</div>
 										<div>
 											<Label className='block mb-2'>Tiền cọc (đ)</Label>

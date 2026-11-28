@@ -4,6 +4,15 @@ Mục mới nhất ở trên. Mẫu mục ở [update-rules.md](../../update-rul
 
 <!-- Thêm mục mới ngay dưới đây. -->
 
+### Thêm `Room.waterChargeType`, chấm dứt cột tiền nước lưỡng tính (DeepSeek Harness)
+
+- Việc: `Room.waterCost` từ trước chứa hai đơn vị khác nhau (có chủ ghi `đ/m³`, có chủ ghi `đ/tháng`) nên **không phần mềm nào cộng đúng** (`BR-MONEY-004`/`005`). Thêm enum `WaterChargeType` (`PER_M3` | `PER_MONTH`) + cột `waterChargeType` mặc định `PER_M3`; migration backfill 61 phòng theo phân bố dữ liệu thật: 8 phòng `waterCost = 100.000` → `PER_MONTH` (100k/m³ vô lý, là phí tháng), 3 phòng 15.000–25.000 giữ `PER_M3`, 54 phòng `0` giữ `PER_M3`. DTO `CreateRoomDto`/`UpdateRoomDto` nhận `@IsEnum(WaterChargeType)`; form đăng/sửa tin có ô chọn "đồng / m³" hoặc "đồng / tháng"; khối tổng trên `/rooms/[id]` chỉ cộng tiền nước khi là `PER_MONTH`, và hiển thị đơn giá `/m³` khi là `PER_M3`.
+- Mã: `API-002`; `BR-MONEY-004`, `BR-MONEY-005`, `FR-MONEY-001`
+- File: `backend/prisma/schema.prisma`, migration `20261128000007_add_water_charge_type`, `backend/src/rooms/dto/room.dto.ts`, `packages/money/src/{index.ts,index.test.ts}`, `frontend/src/types/index.ts`, `frontend/src/app/(main)/rooms/[id]/_components/room-summary.tsx`, `frontend/src/app/(main)/post/_components/{room-form-schema.ts,step-basics.tsx}`, `frontend/src/app/(main)/post/{page.tsx,[id]/page.tsx}`, `frontend/e2e/room-detail.spec.ts`
+- Kiểm: `npx prisma migrate deploy` áp đạt (14 migration); đối chiếu sau backfill: 54 `PER_M3`/0đ, 1 `PER_M3`/15.000, 2 `PER_M3`/25.000, 8 `PER_MONTH`/100.000; gói money **24/24 test đạt**; backend `tsc`/eslint sạch, 23 suite / 158 test đạt; frontend `tsc` + build đạt; E2E web **10/10** (gồm test kiểm cả nhánh phí tháng lẫn đơn giá/m³ trên dữ liệu Supabase thật)
+- Commit: chưa commit
+- Còn lại: chưa xử lý tiền điện theo sản lượng — `electricityCost` vẫn là đơn giá `đ/kWh`, muốn ra số tiền phải có chỉ số công tơ (`FR-LEASE-003`). Hàm `usageCost()` đã sẵn cho việc đó.
+
 ### Áp 13 migration lên Supabase, giữ nguyên dữ liệu (DeepSeek Harness)
 
 - Việc: Supabase (nơi có dữ liệu thật: 61 phòng, 10 user, 62 thông báo) đang dừng ở 4 migration cũ. Kiểm dữ liệu trước khi áp: không có phòng `type` lạ, không tiền âm, không báo cáo trùng, không `sentiment` lạ, mọi số tiền ≤ 6,5 triệu nên vừa `NUMERIC(18,2)`. Phát hiện **11 dòng `notifications.type = 'ROOM_FLAGGED_FRAUD'`** — giá trị không có trong enum dự kiến, migration sẽ âm thầm đổi thành `NEW_MESSAGE`; đã thêm giá trị đó vào enum `NotificationType` và vào `USING` của migration `20261128000002`. Migration `20261127000002` của Antigravity không idempotent (Supabase đã có sẵn `googleId`, `ipAddress`, `rentalVerified`, `hash`, hai index) nên `migrate resolve --applied` thay vì chạy lại.

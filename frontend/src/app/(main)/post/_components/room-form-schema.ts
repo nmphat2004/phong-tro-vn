@@ -17,6 +17,8 @@ export const roomSchema = z.object({
 	rules: z.string().default(''),
 	electricityCost: z.coerce.number().default(0),
 	waterCost: z.coerce.number().default(0),
+	// REQ: BR-MONEY-004 — đơn vị tiền nước, không có thì không cộng được
+	waterChargeType: z.enum(['PER_M3', 'PER_MONTH']).default('PER_M3'),
 	deposit: z.coerce.number().default(0),
 	minStay: z.string().optional().default(''),
 });

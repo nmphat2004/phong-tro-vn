@@ -21,6 +21,14 @@ enum RoomStatus {
   PENDING
 }
 
+/// Cách tính tiền nước của một tin: theo m³ hay phí cố định tháng.
+/// `Room.waterCost` lưỡng tính từ trước nên phải khai rõ đơn vị mới cộng được
+/// (`BR-MONEY-004`, `BR-MONEY-005`).
+enum WaterChargeType {
+  PER_M3
+  PER_MONTH
+}
+
 /// API-002: loại hình phòng, thay cột `Room.type` tự do.
 enum RoomType {
   room
@@ -98,6 +106,8 @@ model Room {
   price       Decimal
   electricityCost       Decimal
   waterCost       Decimal
+  /// Đơn vị của `waterCost`: `PER_M3` = đ/m³, `PER_MONTH` = đ/tháng.
+  waterChargeType WaterChargeType @default(PER_M3)
   deposit       Decimal
   minStay     String
   rule        String?

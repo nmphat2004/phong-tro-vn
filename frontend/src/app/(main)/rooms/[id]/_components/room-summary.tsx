@@ -30,6 +30,11 @@ interface RoomSummaryProps {
  * BR-MONEY-004 (nhãn đơn vị nằm ngay cạnh số)
  */
 export function RoomSummary({ room }: RoomSummaryProps) {
+	// Tiền nước chỉ cộng được khi chủ phòng khai là phí cố định tháng
+	// (`PER_MONTH`); đơn giá đ/m³ phải biết sản lượng mới quy ra tiền.
+	const waterAsMonthlyFee =
+		room.waterChargeType === 'PER_MONTH' && isPositiveMoney(room.waterCost);
+
 	return (
 		<>
 			{/* Title & Stats */}
@@ -147,10 +152,11 @@ export function RoomSummary({ room }: RoomSummaryProps) {
 			</div>
 
 			{/* SCR-ROOM-08 — tiền phải trả khi nhận phòng.
-			    REQ: FR-MONEY-001, BR-MONEY-005. Chỉ cộng **cùng đơn vị**: tiền thuê
-			    (đ/tháng) + tiền cọc (đ, trả một lần). Cố ý KHÔNG cộng
-			    electricityCost/waterCost vì đó là **đơn giá** (đ/kWh, đ/m³) — muốn
-			    quy ra tiền phải biết sản lượng tiêu thụ (FR-LEASE-003). */}
+			    REQ: FR-MONEY-001, BR-MONEY-004, BR-MONEY-005. Chỉ cộng **cùng đơn
+			    vị**: tiền thuê (đ/tháng) + tiền cọc (đ). Tiền nước cộng được khi
+			    chủ phòng khai là phí cố định tháng; nếu là đơn giá đ/m³ thì phải
+			    biết sản lượng mới quy ra tiền (FR-LEASE-003). Tiền điện luôn là
+			    đơn giá đ/kWh nên hiển thị riêng. */}
 			<div className='p-5 rounded-2xl border border-border bg-card text-left'>
 				<p className='text-xs font-bold uppercase tracking-wider text-muted-foreground mb-3'>
 					Khi nhận phòng (ước tính)
@@ -173,6 +179,14 @@ export function RoomSummary({ room }: RoomSummaryProps) {
 								: '0 đ'}
 						</span>
 					</div>
+					{waterAsMonthlyFee ? (
+						<div className='flex items-baseline justify-between gap-4'>
+							<span className='text-sm text-foreground/80'>Tiền nước</span>
+							<span className='text-sm font-semibold whitespace-nowrap'>
+								{formatMoney(room.waterCost)}
+							</span>
+						</div>
+					) : null}
 					<div className='flex items-baseline justify-between gap-4 pt-2 border-t border-border'>
 						<span className='text-sm font-bold text-foreground'>Tổng cộng</span>
 						<span className='text-xl font-extrabold text-primary whitespace-nowrap'>
@@ -180,17 +194,20 @@ export function RoomSummary({ room }: RoomSummaryProps) {
 								moveInTotal({
 									price: room.price,
 									deposit: room.deposit,
+									waterCost: room.waterCost,
+									waterChargeType: room.waterChargeType,
 								})
 							)}
 						</span>
 					</div>
 				</div>
 				<p className='text-[11px] text-muted-foreground mt-3 leading-relaxed'>
-					Chưa gồm tiền điện, nước vì chủ phòng ghi <strong>đơn giá</strong>{' '}
-					({formatMoney(room.electricityCost)}/kWh
-					{isPositiveMoney(room.waterCost) &&
-						`, ${formatMoney(room.waterCost)}/m³`}
-					) — số tiền thực trả tuỳ mức sử dụng.
+					Chưa gồm tiền điện vì chủ phòng ghi <strong>đơn giá</strong>{' '}
+					{formatMoney(room.electricityCost)}/kWh
+					{isPositiveMoney(room.waterCost) && !waterAsMonthlyFee
+						? ` và nước ${formatMoney(room.waterCost)}/m³`
+						: ''}
+					{' '}— số tiền thực trả tuỳ mức sử dụng.
 				</p>
 			</div>
 		</>

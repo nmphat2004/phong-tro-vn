@@ -23,6 +23,8 @@ export interface Room {
 	price: string;
 	electricityCost: string;
 	waterCost: string;
+	/** Đơn vị của `waterCost`: `PER_M3` = đ/m³, `PER_MONTH` = đ/tháng. */
+	waterChargeType?: 'PER_M3' | 'PER_MONTH';
 	deposit: string;
 	minStay: string;
 	description?: string;

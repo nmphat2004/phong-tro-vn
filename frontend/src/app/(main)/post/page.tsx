@@ -236,6 +236,7 @@ const PostRoomPage = () => {
 				price: toMoneyString(data.price),
 				electricityCost: toMoneyString(data.electricityCost),
 				waterCost: toMoneyString(data.waterCost),
+				waterChargeType: data.waterChargeType,
 				deposit: toMoneyString(data.deposit),
 				minStay: data.minStay || '',
 				description: data.description,

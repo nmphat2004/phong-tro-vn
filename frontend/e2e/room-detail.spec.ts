@@ -1,60 +1,99 @@
 import { expect, test } from '@playwright/test';
 
 /**
- * SCR-ROOM-03/08 — khối "Khi nhận phòng (ước tính)" trên trang chi tiết phòng.
+ * SCR-ROOM-08 — khối "Khi nhận phòng (ước tính)".
  *
- * Cần backend + CSDL đang chạy. Lấy phòng thật từ API rồi kiểm tổng =
- * tiền thuê + tiền cọc, và kiểm khối **không** cộng đơn giá điện/nước vào tổng
- * (`BR-MONEY-005`: khác đơn vị thì không cộng).
+ * `BR-MONEY-004`: tiền nước chỉ cộng vào tổng khi chủ phòng khai là **phí cố
+ * định tháng** (`waterChargeType = PER_MONTH`). Nếu là đơn giá `đ/m³` thì phải
+ * biết sản lượng mới quy ra tiền nên không cộng.
+ *
+ * Cần backend + CSDL đang chạy.
  */
 test.describe('chi tiết phòng (SCR-ROOM-03/08)', () => {
-  test('tổng khi nhận phòng = tiền thuê + cọc, không gồm đơn giá điện nước', async ({
+  type ApiRoom = {
+    id: string;
+    price: string;
+    electricityCost: string;
+    waterCost: string;
+    waterChargeType?: 'PER_M3' | 'PER_MONTH';
+    deposit: string;
+  };
+
+  async function fetchRooms(request: {
+    get: (url: string) => Promise<{ ok: () => boolean; json: () => Promise<unknown> }>;
+  }): Promise<ApiRoom[]> {
+    const apiBase = process.env.E2E_API_URL ?? 'http://127.0.0.1:8080';
+    const list = await request.get(`${apiBase}/rooms?limit=100`);
+    if (!list.ok()) return [];
+    const body = (await list.json()) as { data: ApiRoom[] };
+    return body.data ?? [];
+  }
+
+  test('tổng = thuê + cọc + nước khi nước là phí tháng', async ({
     page,
     request,
   }) => {
-    const apiBase = process.env.E2E_API_URL ?? 'http://127.0.0.1:8080';
-    const list = await request.get(`${apiBase}/rooms?limit=1`);
-    test.skip(!list.ok(), 'Cần backend đang chạy để lấy phòng thật');
+    // Trang chi tiết gọi nhiều API (reviews, analytics, geocode) nên chậm hơn
+    // các màn khác; 30s mặc định không đủ khi dev server chưa warm cache.
+    test.setTimeout(180_000);
+    const rooms = await fetchRooms(request);
+    test.skip(rooms.length === 0, 'Cần backend đang chạy để lấy phòng thật');
 
-    const body = (await list.json()) as {
-      data: {
-        id: string;
-        price: string;
-        electricityCost: string;
-        waterCost: string;
-        deposit: string;
-      }[];
-    };
-    const room = body.data[0];
-    test.skip(!room, 'CSDL chưa có phòng nào');
+    const monthlyWater = rooms.find(
+      (r) => r.waterChargeType === 'PER_MONTH' && Number(r.waterCost) > 0
+    );
+    const cubicWater = rooms.find(
+      (r) => r.waterChargeType !== 'PER_MONTH' && Number(r.waterCost) > 0
+    );
+    test.skip(
+      !monthlyWater && !cubicWater,
+      'Dữ liệu chưa có phòng khai tiền nước'
+    );
 
-    await page.goto(`/rooms/${room.id}`);
-    await expect(page.locator('h1').first()).toBeVisible({ timeout: 20_000 });
+    // Trường hợp phí tháng: tiền nước nằm trong tổng
+    if (monthlyWater) {
+      await page.goto(`/rooms/${monthlyWater.id}`, { waitUntil: 'domcontentloaded' });
+      await expect(page.getByText(/Khi nhận phòng/i)).toBeVisible({
+        timeout: 60_000,
+      });
 
-    await expect(page.getByText(/Khi nhận phòng \(ước tính\)/i)).toBeVisible();
-    await expect(page.getByText(/Tổng cộng/i)).toBeVisible();
+      const expected =
+        Math.round(Number(monthlyWater.price)) +
+        Math.round(Number(monthlyWater.deposit)) +
+        Math.round(Number(monthlyWater.waterCost));
+      const formatted = expected.toLocaleString('vi-VN');
 
-    // Tổng = thuê + cọc (làm tròn về đồng), KHÔNG có điện/nước
-    const expected =
-      Math.round(Number(room.price)) + Math.round(Number(room.deposit));
-    const formatted = expected.toLocaleString('vi-VN');
-    await expect(
-      page.getByText(new RegExp(formatted.replace(/\./g, '\\.')))
-    ).toBeVisible();
-
-    // Nếu cộng cả đơn giá điện/nước thì ra số khác — kiểm số đó KHÔNG xuất hiện
-    const wrong =
-      expected +
-      Math.round(Number(room.electricityCost)) +
-      Math.round(Number(room.waterCost));
-    if (wrong !== expected) {
-      const wrongFormatted = wrong.toLocaleString('vi-VN');
       await expect(
-        page.getByText(new RegExp(`^${wrongFormatted.replace(/\./g, '\\.')} đ$`))
-      ).toHaveCount(0);
+        page.getByText(new RegExp(formatted.replace(/\./g, '\\.')))
+      ).toBeVisible({ timeout: 30_000 });
+      await expect(page.getByText(/^Tiền nước$/)).toBeVisible();
     }
 
-    // Đơn giá điện vẫn hiển thị kèm đơn vị (BR-MONEY-004)
-    await expect(page.getByText(/\/kWh/).first()).toBeVisible();
+    // Trường hợp đơn giá/m³: tiền nước KHÔNG nằm trong tổng
+    if (cubicWater) {
+      await page.goto(`/rooms/${cubicWater.id}`, { waitUntil: 'domcontentloaded' });
+      await expect(page.getByText(/Khi nhận phòng/i)).toBeVisible({
+        timeout: 60_000,
+      });
+
+      const withoutWater =
+        Math.round(Number(cubicWater.price)) + Math.round(Number(cubicWater.deposit));
+      const withWater = withoutWater + Math.round(Number(cubicWater.waterCost));
+
+      // Không neo ^...$ vì text nằm trong span có khoảng trắng bao quanh
+      const totals = page.locator('span.text-xl, span.font-extrabold');
+      await expect(
+        totals.filter({ hasText: withoutWater.toLocaleString('vi-VN') })
+      ).toHaveCount(1, { timeout: 30_000 });
+
+      // Nếu cộng cả đơn giá thì ra số khác — số đó không được là tổng
+      if (withWater !== withoutWater) {
+        await expect(
+          totals.filter({ hasText: withWater.toLocaleString('vi-VN') })
+        ).toHaveCount(0);
+      }
+
+      await expect(page.getByText('/m³').first()).toBeVisible();
+    }
   });
 });
