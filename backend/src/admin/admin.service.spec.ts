@@ -1,6 +1,7 @@
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { FakeListingService } from '../fraud/fake-listing.service';
 import { FakeReviewService } from '../fraud/fake-review.service';
+import { FraudScoreService } from '../fraud/fraud-score.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { AdminService } from './admin.service';
 
@@ -35,6 +36,12 @@ describe('AdminService (ENG-003)', () => {
   };
   let fakeListing: { analyzeRoom: jest.Mock };
   let fakeReview: { analyze: jest.Mock };
+  let fraudScore: {
+    latestForRooms: jest.Mock;
+    latestForReviews: jest.Mock;
+    analyzeAndStoreRoom: jest.Mock;
+    analyzeAndStoreReview: jest.Mock;
+  };
 
   beforeEach(() => {
     prisma = {
@@ -69,11 +76,19 @@ describe('AdminService (ENG-003)', () => {
     };
     fakeListing = { analyzeRoom: jest.fn().mockResolvedValue({ score: 0 }) };
     fakeReview = { analyze: jest.fn().mockResolvedValue({ score: 0 }) };
+    // ENG-016: danh sách đọc kết quả đã chấm thay vì chấm lại
+    fraudScore = {
+      latestForRooms: jest.fn().mockResolvedValue(new Map()),
+      latestForReviews: jest.fn().mockResolvedValue(new Map()),
+      analyzeAndStoreRoom: jest.fn(),
+      analyzeAndStoreReview: jest.fn(),
+    };
 
     service = new AdminService(
       prisma as unknown as PrismaService,
       fakeListing as unknown as FakeListingService,
       fakeReview as unknown as FakeReviewService,
+      fraudScore as unknown as FraudScoreService,
     );
   });
 
@@ -198,10 +213,30 @@ describe('AdminService (ENG-003)', () => {
   });
 
   describe('getRooms', () => {
-    // REQ: BR-FRAUD-001 (lỗi chấm gian lận không làm hỏng danh sách)
-    it('AC-ADMIN-004: chấm gian lận lỗi thì trả fraudResult null, không ném', async () => {
+    // REQ: ENG-016 (danh sách đọc kết quả đã chấm, một truy vấn cho cả trang)
+    it('AC-ADMIN-004: đọc kết quả đã chấm, không chấm lại từng dòng', async () => {
       prisma.room.findMany.mockResolvedValue([{ id: 'room1' }]);
-      fakeListing.analyzeRoom.mockRejectedValue(new Error('AI sập'));
+      fraudScore.latestForRooms.mockResolvedValue(
+        new Map([
+          ['room1', { score: 60, action: 'flag', reasons: [], details: {} }],
+        ]),
+      );
+
+      const result = await service.getRooms(1, 10);
+
+      expect(fakeListing.analyzeRoom).not.toHaveBeenCalled();
+      expect(fraudScore.latestForRooms).toHaveBeenCalledWith(['room1']);
+      expect(result.data).toEqual([
+        expect.objectContaining({
+          id: 'room1',
+          fraudResult: expect.objectContaining({ score: 60 }),
+        }) as unknown,
+      ]);
+    });
+
+    it('tin chưa chấm lần nào thì fraudResult null', async () => {
+      prisma.room.findMany.mockResolvedValue([{ id: 'room1' }]);
+      fraudScore.latestForRooms.mockResolvedValue(new Map());
 
       const result = await service.getRooms(1, 10);
 

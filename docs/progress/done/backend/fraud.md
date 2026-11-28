@@ -4,6 +4,16 @@ Mới nhất ở trên. Mẫu mục ở [update-rules.md](../../update-rules.md)
 
 <!-- Thêm mục mới ngay dưới dòng này. -->
 
+### Lưu kết quả chấm gian lận, admin không chấm lại (DeepSeek Harness)
+
+- Việc: `ENG-016`. Trước đây mỗi lần admin mở danh sách tin/đánh giá, hệ thống chấm lại **toàn bộ** — trang 10 dòng = 60+ truy vấn cho một lần F5. Nay có bảng `fraud_scores` (`roomId` **hoặc** `reviewId`, `score`, `action`, `details` JSONB, `reasons`, `createdAt`) và service `FraudScoreService`: chấm xong thì lưu; `latestForRooms`/`latestForReviews` đọc bản mới nhất của cả trang bằng **một** truy vấn `distinct`. Nút "chấm lại" của admin cũng ghi vào bảng. `rooms.write.ts` lưu điểm ngay sau khi tạo/sửa tin.
+- Mã: `ENG-016`; `AC-FRAUD-011…014`, `BR-FRAUD-001`, `PIT-602`
+- File: `backend/prisma/schema.prisma`, migration `20261128000009_add_fraud_scores`, `backend/src/fraud/{fraud-score.service.ts,fraud-score.service.spec.ts,fraud.module.ts}`, `backend/src/admin/admin.service.ts`, `backend/src/rooms/rooms.write.ts`, `backend/test/fraud-scores.e2e-spec.ts`
+- Kiểm: `npx prisma migrate deploy` áp đạt (16 migration); `npx jest src/fraud/fraud-score` 6/6 đạt; `npm test` 25 suite / **178 test** đạt; `npx eslint src --max-warnings=0` exit 0; `npm run test:e2e` **18/18 đạt**
+- Commit: chưa commit
+- Còn lại: bảng chưa có job dọn dòng cũ (mỗi lần sửa tin sinh một dòng); chưa có job đối soát định kỳ (`API-003`) dùng bảng này để phát hiện tin lệch điểm.
+
+
 ### Gom trọng số và ngưỡng chấm gian lận một chỗ (DeepSeek Harness)
 
 - Việc: tạo `src/fraud/fraud.config.ts` chứa `FRAUD_THRESHOLDS` (60 gắn cờ / 80 ẩn / trần 100), `LISTING_WEIGHTS` (16 trọng số tin đăng), `REVIEW_WEIGHTS` (13 trọng số đánh giá) cùng `scoreToAction()`/`clampScore()`. Hai service thay toàn bộ số cứng bằng hằng có tên; ngưỡng và cách quy ra hành động chỉ còn một chỗ.

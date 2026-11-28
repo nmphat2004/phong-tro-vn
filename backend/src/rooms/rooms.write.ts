@@ -19,7 +19,7 @@ const logger = new Logger('RoomsWrite');
  * (người dùng đã ghi xong dữ liệu), nhưng phải để lại vết có `roomId` và mức
  * `warn` thay vì nuốt im lặng (`PIT-104`, `ENG-015`).
  *
- * `ENG-016`: khi chấm xong thì ghi `fraudAnalyzedAt`; chấm lỗi thì để `NULL` —
+ * `ENG-016`: chấm xong thì ghi `fraudAnalyzedAt`; chấm lỗi thì để `NULL` —
  * nhờ vậy biết tin nào chưa được chấm thay vì chấm lại toàn bộ.
  *
  * REQ: BR-ROOM-010 (đăng lại hay sửa tin phải chấm lại gian lận)
@@ -31,7 +31,17 @@ async function analyzeRoomQuietly(
   action: 'create' | 'update',
 ): Promise<void> {
   try {
-    await fakeListingService.analyzeRoom(roomId);
+    const result = await fakeListingService.analyzeRoom(roomId);
+    // ENG-016: lưu điểm để admin đọc lại, không phải chấm lại
+    await prisma.fraudScore.create({
+      data: {
+        roomId,
+        score: result.score,
+        action: result.action,
+        reasons: result.reasons,
+        details: result.details,
+      },
+    });
     await prisma.room.update({
       where: { id: roomId },
       data: { fraudAnalyzedAt: new Date() },

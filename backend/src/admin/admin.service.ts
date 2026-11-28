@@ -7,6 +7,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { ReportStatus } from '@prisma/client';
 import { FakeListingService } from '../fraud/fake-listing.service';
 import { FakeReviewService } from '../fraud/fake-review.service';
+import { FraudScoreService } from '../fraud/fraud-score.service';
 import { recalculateRoomRating } from '../reviews/room-rating';
 import { CAPABILITIES, can } from '../auth/capabilities';
 
@@ -16,6 +17,7 @@ export class AdminService {
     private prisma: PrismaService,
     private fakeListingService: FakeListingService,
     private fakeReviewService: FakeReviewService,
+    private fraudScoreService: FraudScoreService,
   ) {}
 
   async getStats() {
@@ -120,20 +122,15 @@ export class AdminService {
       this.prisma.room.count({ where }),
     ]);
 
-    // Auto-analyze fraud for each room
-    const roomsWithFraud = await Promise.all(
-      rooms.map(async (room) => {
-        try {
-          const fraudResult = await this.fakeListingService.analyzeRoom(
-            room.id,
-            false,
-          );
-          return { ...room, fraudResult };
-        } catch {
-          return { ...room, fraudResult: null };
-        }
-      }),
+    // ENG-016: đọc kết quả chấm đã lưu thay vì chấm lại từng dòng mỗi lần mở
+    // danh sách (trước đây 10 dòng = 60+ truy vấn cho một lần F5).
+    const stored = await this.fraudScoreService.latestForRooms(
+      rooms.map((room) => room.id),
     );
+    const roomsWithFraud = rooms.map((room) => ({
+      ...room,
+      fraudResult: stored.get(room.id) ?? null,
+    }));
 
     return {
       data: roomsWithFraud,
@@ -160,8 +157,9 @@ export class AdminService {
     return this.prisma.room.delete({ where: { id } });
   }
 
+  // Nút "chấm lại" theo yêu cầu của admin: chấm và lưu kết quả mới
   async analyzeRoomFraud(roomId: string) {
-    return this.fakeListingService.analyzeRoom(roomId, false);
+    return this.fraudScoreService.analyzeAndStoreRoom(roomId, false);
   }
 
   async getReviews(page: number = 1, limit: number = 10) {
@@ -180,24 +178,14 @@ export class AdminService {
       this.prisma.review.count(),
     ]);
 
-    // Auto-analyze fraud for each review
-    const reviewsWithFraud = await Promise.all(
-      reviews.map(async (review) => {
-        try {
-          const fraudResult = await this.fakeReviewService.analyze(
-            review.reviewerId,
-            review.roomId,
-            review.rating,
-            review.comment || '',
-            review.createdAt,
-            review.ipAddress || undefined,
-          );
-          return { ...review, fraudResult };
-        } catch {
-          return { ...review, fraudResult: null };
-        }
-      }),
+    // ENG-016: đọc kết quả chấm đã lưu thay vì chấm lại từng đánh giá
+    const stored = await this.fraudScoreService.latestForReviews(
+      reviews.map((review) => review.id),
     );
+    const reviewsWithFraud = reviews.map((review) => ({
+      ...review,
+      fraudResult: stored.get(review.id) ?? null,
+    }));
 
     return {
       data: reviewsWithFraud,
@@ -210,20 +198,22 @@ export class AdminService {
     };
   }
 
+  // Nút "chấm lại" đánh giá: chấm và lưu kết quả mới
   async analyzeReviewFraud(reviewId: string) {
     const review = await this.prisma.review.findUnique({
       where: { id: reviewId },
     });
     if (!review) throw new NotFoundException('Review not found');
 
-    return this.fakeReviewService.analyze(
-      review.reviewerId,
-      review.roomId,
-      review.rating,
-      review.comment || '',
-      review.createdAt,
-      review.ipAddress || undefined,
-    );
+    return this.fraudScoreService.analyzeAndStoreReview({
+      reviewId: review.id,
+      reviewerId: review.reviewerId,
+      roomId: review.roomId,
+      rating: review.rating,
+      comment: review.comment ?? '',
+      createdAt: review.createdAt,
+      ipAddress: review.ipAddress ?? undefined,
+    });
   }
 
   async changeReviewStatus(id: string, isVerified: boolean) {
