@@ -91,6 +91,9 @@ model User {
   conversations Conversation[] @relation("RenterConversations")
   leasesAsLandlord LeaseContract[] @relation("LandlordLeases")
   leasesAsRenter   LeaseContract[] @relation("RenterLeases")
+  disputesOpened   Dispute[] @relation("DisputesOpened")
+  disputesAgainst  Dispute[] @relation("DisputesAgainst")
+  disputesResolved Dispute[] @relation("DisputesResolved")
   notifications Notification[]
   notificationPreference NotificationPreference?
   conversationReads ConversationRead[]
@@ -232,6 +235,85 @@ model LeaseAmendment {
   @@map("lease_amendments")
 }
 
+/// Trạng thái khiếu nại (`FR-TRUST-001`, `BR-TRUST-009`: chỉ đóng, không xoá).
+enum DisputeStatus {
+  OPEN
+  IN_REVIEW
+  RESOLVED
+  DISMISSED
+}
+
+/// Loại khiếu nại — đóng dải để thống kê được, không cho chuỗi tự do.
+enum DisputeCategory {
+  DEPOSIT_NOT_RETURNED
+  ROOM_NOT_AS_DESCRIBED
+  LANDLORD_UNREACHABLE
+  UNFAIR_DEDUCTION
+  SAFETY_OR_SECURITY
+  OTHER
+}
+
+/// Khiếu nại của người dùng (`FR-TRUST-001`).
+///
+/// Khác `Report` (báo cáo tin, ai cũng báo được, không có hạn): khiếu nại có
+/// bằng chứng, có bên bị khiếu nại, có yêu cầu bồi thường/hoàn cọc và **có cam
+/// kết thời gian xử lý** với người dùng.
+///
+/// `BR-TRUST-007`: `dueAt` = lúc mở + 48 giờ; quá hạn thì báo động nội bộ,
+/// **không tự đóng** — máy không quyết việc kiện tụng (`ADR-012`).
+/// `BR-TRUST-008`: kết luận bắt buộc có lý do + căn cứ.
+/// `BR-TRUST-009`: **không xoá**, chỉ đóng; mọi chuyển trạng thái ghi
+/// `DisputeEvent` (khớp `BR-ADMIN-005`).
+model Dispute {
+  id            String          @id @default(uuid())
+  /// Tin liên quan — `null` được nếu tin đã bị xoá, khiếu nại vẫn phải còn.
+  roomId        String?
+  openedById    String
+  /// Bên bị khiếu nại (thường là chủ phòng). `null` = khiếu nại về nền tảng.
+  againstUserId String?
+  category      DisputeCategory
+  description   String
+  evidenceUrls  String[]
+  status        DisputeStatus   @default(OPEN)
+  /// Hạn xử lý (`BR-TRUST-007`).
+  dueAt         DateTime
+
+  resolvedById     String?
+  resolution       String?
+  resolutionBasis  String?
+  resolvedAt       DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  room       Room?   @relation(fields: [roomId], references: [id], onDelete: SetNull)
+  openedBy   User    @relation("DisputesOpened", fields: [openedById], references: [id])
+  against    User?   @relation("DisputesAgainst", fields: [againstUserId], references: [id])
+  resolver   User?   @relation("DisputesResolved", fields: [resolvedById], references: [id])
+  events     DisputeEvent[]
+
+  @@index([status, dueAt])
+  @@index([openedById])
+  @@map("disputes")
+}
+
+/// Nhật ký khiếu nại (`BR-TRUST-009`, `BR-ADMIN-005`): ai đổi trạng thái, khi
+/// nào, từ đâu sang đâu. Không có đường xoá dòng.
+model DisputeEvent {
+  id         String         @id @default(uuid())
+  disputeId  String
+  actorId    String
+  fromStatus DisputeStatus?
+  toStatus   DisputeStatus
+  note       String?
+  createdAt  DateTime       @default(now())
+
+  dispute Dispute @relation(fields: [disputeId], references: [id], onDelete: Cascade)
+
+  @@index([disputeId, createdAt])
+  @@map("dispute_events")
+}
+
 /// Đơn vị đo của một lần ghi chỉ số.
 enum MeterKind {
   ELECTRICITY
@@ -311,6 +393,7 @@ model Room {
   meterReadings MeterReading[]
   fraudScores   FraudScore[]
   leases        LeaseContract[]
+  disputes      Dispute[]
 
   @@map("rooms")
 }
