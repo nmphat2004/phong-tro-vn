@@ -19,6 +19,7 @@ import { CAPABILITIES, can } from '@/lib/auth/capabilities';
 import {
 	roomSchema,
 	toMoneyString,
+	filledDraftFields,
 	type RoomFormData,
 	type UploadedImage,
 } from './_components/room-form-schema';
@@ -314,14 +315,7 @@ const PostRoomPage = () => {
 									<DraftFromImagesPanel
 										images={uploadedImages}
 										amenitiesList={AMENITIES_LIST}
-										filledFields={(
-											['title', 'description', 'roomType', 'area', 'amenities'] as const
-										).filter((key) => {
-											const value = formData[key];
-											if (Array.isArray(value)) return value.length > 0;
-											if (key === 'area' || key === 'roomType') return !!value;
-											return typeof value === 'string' && value.trim() !== '';
-										})}
+										filledFields={filledDraftFields(formData)}
 										onApply={(patch) => {
 											for (const [key, value] of Object.entries(patch)) {
 												setValue(key as keyof RoomFormData, value as never, {

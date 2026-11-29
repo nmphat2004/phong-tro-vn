@@ -1,6 +1,7 @@
 // SCR:ROOM-03 — khối điểm trung bình, danh sách đánh giá và form viết đánh giá
 'use client';
 import ReviewForm from '@/components/review/review-form';
+import { ReviewQaBlock } from '@/components/room/review-qa-block';
 import { StarRating } from '@/components/room/star-rating';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
@@ -187,6 +188,14 @@ export function RoomReviewsSection({
 									</button>
 								</div>
 							)}
+
+							{/* REQ: FR-REVIEW-011 — người đọc đánh giá còn thắc mắc thì hỏi
+							    ngay dưới đánh giá, thay vì mở chat riêng cho một người.
+							    Chỉ người viết đánh giá hoặc chủ phòng được trả lời. */}
+							<ReviewQaBlock
+								reviewId={review.id}
+								canAnswer={isAuthor || user?.id === ownerId}
+							/>
 						</div>
 					);
 				})}

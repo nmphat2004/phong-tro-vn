@@ -9,20 +9,24 @@ import {
 	type RoomDraft,
 	type RoomDraftField,
 } from '@/lib/api/room.api';
-import type { RoomFormData, UploadedImage } from './room-form-schema';
+import type { DraftTargetField, RoomFormData } from './room-form-schema';
 
 interface DraftFromImagesPanelProps {
-	images: UploadedImage[];
+	/**
+	 * Ảnh người dùng đã chọn. `file` có thể vắng với ảnh cũ của tin đang sửa
+	 * (`SCR-ROOM-05`): ảnh đó đã nằm trên CDN, không gửi lại được cho máy đọc.
+	 */
+	images: { id: string; preview: string; file?: File }[];
 	amenitiesList: { value: string; label: string }[];
 	/** Chỉ điền vào ô còn trống — không ghi đè thứ chủ phòng đã tự gõ. */
-	filledFields: (keyof RoomFormData)[];
+	filledFields: DraftTargetField[];
 	onApply: (patch: Partial<RoomFormData>) => void;
 }
 
 /** Trường AI đề xuất có gắn được vào form không. */
-function appliesTo(draft: RoomDraftField, filled: (keyof RoomFormData)[]) {
+function appliesTo(draft: RoomDraftField, filled: DraftTargetField[]) {
 	const target = draft.field === 'type' ? 'roomType' : draft.field;
-	return !filled.includes(target as keyof RoomFormData);
+	return !filled.includes(target);
 }
 
 /**
@@ -40,16 +44,19 @@ export function DraftFromImagesPanel({
 	const [isLoading, setIsLoading] = useState(false);
 
 	const handleDraft = async () => {
-		if (images.length === 0) {
+		// Chỉ ảnh vừa chọn mới có `File` để gửi — ảnh cũ của tin đang sửa đã ở CDN
+		const files = images
+			.map((image) => image.file)
+			.filter((file): file is File => Boolean(file));
+
+		if (files.length === 0) {
 			toast.error('Bạn tải ảnh phòng lên trước đã, máy cần ảnh để đọc.');
 			return;
 		}
 
 		try {
 			setIsLoading(true);
-			const result = await draftRoomFromImages(
-				images.slice(0, 6).map((image) => image.file)
-			);
+			const result = await draftRoomFromImages(files.slice(0, 6));
 			setDraft(result);
 			if (!result.aiUsed) {
 				toast.warning(

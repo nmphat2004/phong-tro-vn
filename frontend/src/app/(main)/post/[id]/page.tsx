@@ -1,17 +1,14 @@
+﻿// SCR:ROOM-05
+// REQ: FR-ROOM-006 (sá»­a tin), FR-ROOM-012 (soáº¡n báº£n nhÃ¡p tá»« áº£nh â€” mÃ¡y Ä‘á» xuáº¥t,
+// ngÆ°á»i tá»± cáº­p nháº­t), BR-ROOM-004 (chá»§ khÃ´ng tá»± Ä‘á»•i tráº¡ng thÃ¡i qua API sá»­a tin),
+// BR-ROOM-013, BR-ROOM-014, BR-DATA-011
 'use client';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { Separator } from '@/components/ui/separator';
-import { Textarea } from '@/components/ui/textarea';
-import { Check, GripVertical, Loader2, Upload, X } from 'lucide-react';
-import Image from 'next/image';
+import { Loader2 } from 'lucide-react';
 import { useParams, useRouter } from 'next/navigation';
 import { useEffect, useLayoutEffect, useState } from 'react';
 import { useForm, type Resolver } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import z from 'zod';
 import { getAmenities, getRoomById, updateRoom } from '@/lib/api/room.api';
 import { uploadImage } from '@/lib/api/upload.api';
 import { toast } from 'sonner';
@@ -19,7 +16,21 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuthStore } from '@/stores/auth.store';
 import dynamic from 'next/dynamic';
 import api from '@/lib/axios';
+import { AMENITIES_LIST, ROOM_TYPES } from '@/lib/catalog';
 import { EditStepPreview } from './_components/edit-step-preview';
+import { EditStepBasics } from './_components/edit-step-basics';
+import { EditStepImages } from './_components/edit-step-images';
+import { EditTipsPanel } from './_components/edit-tips-panel';
+import { DraftFromImagesPanel } from '../_components/draft-from-images-panel';
+import { StepIndicator } from '../_components/step-indicator';
+import {
+	roomSchema,
+	toMoneyString,
+	filledDraftFields,
+	type RoomFormData,
+} from '../_components/room-form-schema';
+import { StepDescription } from '../_components/step-description';
+import { EDIT_STEPS, type EditUploadedImage } from './_components/edit-form-types';
 
 const PostMapPreview = dynamic(
 	() => import('@/components/room/post-map-preview'),
@@ -28,34 +39,8 @@ const PostMapPreview = dynamic(
 		loading: () => (
 			<div className='h-[300px] w-full bg-secondary animate-pulse rounded-xl' />
 		),
-	},
+	}
 );
-
-const roomSchema = z.object({
-	title: z.string().min(5, 'Tiêu đề phải từ 5 ký tự trở lên'),
-	roomType: z.string().min(1, 'Vui lòng chọn loại phòng'),
-	address: z.string().min(5, 'Vui lòng nhập địa chỉ chi tiết'),
-	price: z.coerce.number().min(100000, 'Giá thuê phải lớn hơn 100,000đ'),
-	area: z.coerce.number().min(5, 'Diện tích phải từ 5m² trở lên'),
-	floor: z.coerce.number().default(0),
-	description: z.string().min(10, 'Mô tả phải từ 10 ký tự trở lên'),
-	amenities: z.array(z.string()).default([]),
-	rules: z.string().default(''),
-	electricityCost: z.coerce.number().default(0),
-	waterCost: z.coerce.number().default(0),
-	waterChargeType: z.enum(['PER_M3', 'PER_MONTH']).default('PER_M3'),
-	deposit: z.coerce.number().default(0),
-	minStay: z.string().optional().default(''),
-});
-
-/** `3500000` → `"3500000.00"`; `0` → `"0.00"` (BR-MONEY-002, ENG-004). */
-function toMoneyString(value: number | string | null | undefined): string {
-	const text = String(value ?? 0).trim();
-	if (text === '' || text === 'null' || text === 'undefined') return '0.00';
-	return text.includes('.') ? text : `${text}.00`;
-}
-
-type RoomFormData = z.infer<typeof roomSchema>;
 
 const EditRoomPage = () => {
 	const params = useParams();
@@ -65,9 +50,7 @@ const EditRoomPage = () => {
 	const { user, isLoading: authLoading } = useAuthStore();
 	const [currentStep, setCurrentStep] = useState(1);
 	const [isUpdating, setIsUpdating] = useState(false);
-	const [uploadedImages, setUploadedImages] = useState<
-		{ file?: File; preview: string; hash?: string; isNew: boolean }[]
-	>([]);
+	const [uploadedImages, setUploadedImages] = useState<EditUploadedImage[]>([]);
 	const [coords, setCoords] = useState<{ lat: number; lng: number } | null>(null);
 	const [, setIsGeocoding] = useState(false);
 
@@ -82,7 +65,6 @@ const EditRoomPage = () => {
 		watch,
 		formState: { errors },
 		setValue,
-		getValues,
 		reset,
 		trigger,
 	} = useForm<RoomFormData>({
@@ -111,10 +93,11 @@ const EditRoomPage = () => {
 			if (room.images) {
 				setUploadedImages(
 					room.images.map((img: any) => ({
+						id: img.id,
 						preview: img.url,
 						hash: img.hash,
 						isNew: false,
-					})),
+					}))
 				);
 			}
 			if (room.lat !== undefined && room.lng !== undefined) {
@@ -133,16 +116,16 @@ const EditRoomPage = () => {
 			if (res.data) {
 				setCoords(res.data);
 				toast.success(
-					'Đã xác định vị trí! Bạn có thể kéo ghim để chỉnh sửa chính xác hơn.',
+					'ÄÃ£ xÃ¡c Ä‘á»‹nh vá»‹ trÃ­! Báº¡n cÃ³ thá»ƒ kÃ©o ghim Ä‘á»ƒ chá»‰nh sá»­a chÃ­nh xÃ¡c hÆ¡n.'
 				);
 			} else {
 				toast.error(
-					'Không tìm thấy vị trí chính xác. Vui lòng nhập địa chỉ chi tiết hơn.',
+					'KhÃ´ng tÃ¬m tháº¥y vá»‹ trÃ­ chÃ­nh xÃ¡c. Vui lÃ²ng nháº­p Ä‘á»‹a chá»‰ chi tiáº¿t hÆ¡n.'
 				);
 			}
 		} catch (err) {
 			console.error('Geocoding error:', err);
-			toast.error('Lỗi khi định vị. Vui lòng thử lại.');
+			toast.error('Lá»—i khi Ä‘á»‹nh vá»‹. Vui lÃ²ng thá»­ láº¡i.');
 		} finally {
 			setIsGeocoding(false);
 		}
@@ -150,62 +133,22 @@ const EditRoomPage = () => {
 
 	useLayoutEffect(() => {
 		if (!authLoading && user?.role !== 'LANDLORD') {
-			toast.error('Bạn cần có tài khoản Chủ trọ để truy cập trang này!');
+			toast.error('Báº¡n cáº§n cÃ³ tÃ i khoáº£n Chá»§ trá» Ä‘á»ƒ truy cáº­p trang nÃ y!');
 			router.push('/');
 		}
 	}, [user, authLoading, router]);
 
-	const steps = [
-		{ number: 1, title: 'Thông tin cơ bản' },
-		{ number: 2, title: 'Mô tả & Tiện nghi' },
-		{ number: 3, title: 'Hình ảnh' },
-		{ number: 4, title: 'Xem trước & Cập nhật' },
-	];
-
-	const roomTypes = [
-		{ value: 'room', label: 'Phòng trọ', icon: '🏠' },
-		{ value: 'house', label: 'Nhà riêng', icon: '🏡' },
-		{ value: 'shared', label: 'Ký túc xá', icon: '🏫' },
-		{ value: 'shophouse', label: 'Mặt bằng', icon: '🏪' },
-		{ value: 'apartment', label: 'Căn hộ chung cư', icon: '🏢' },
-		{ value: 'mini', label: 'Căn hộ mini', icon: '🏘️' },
-		{ value: 'service', label: 'Căn hộ dịch vụ', icon: '🏗️' },
-	];
-
-	const amenitiesList = [
-		{ value: 'Điều hòa', label: 'AirVent' },
-		{ value: 'Giữ xe', label: 'Car' },
-		{ value: 'Thang máy', label: 'Building2' },
-		{ value: 'An ninh', label: 'Shield' },
-		{ value: 'Kệ bếp', label: 'ChefHat' },
-		{ value: 'Máy giặt', label: 'WashingMachine' },
-		{ value: 'Đầy đủ nội thất', label: 'Sofa' },
-		{ value: 'Có gác', label: 'ArrowUp' },
-		{ value: 'Tủ lạnh', label: 'Refrigerator' },
-		{ value: 'Không chung chủ', label: 'UserX' },
-		{ value: 'Giờ giấc tự do', label: 'Clock' },
-	];
-
-	const toggleAmenity = (amenity: string) => {
-		const current = getValues('amenities') || [];
-		if (current.includes(amenity)) {
-			setValue(
-				'amenities',
-				current.filter((a) => a !== amenity),
-			);
-		} else {
-			setValue('amenities', [...current, amenity]);
-		}
-	};
-
 	const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
 		const files = e.target.files;
 		if (files) {
-			const newImages = Array.from(files).map((file) => ({
-				file,
-				preview: URL.createObjectURL(file),
-				isNew: true,
-			}));
+			const newImages: EditUploadedImage[] = Array.from(files).map(
+				(file, index) => ({
+					id: `new-${Date.now()}-${index}`,
+					file,
+					preview: URL.createObjectURL(file),
+					isNew: true,
+				})
+			);
 			setUploadedImages([...uploadedImages, ...newImages]);
 		}
 	};
@@ -224,7 +167,7 @@ const EditRoomPage = () => {
 			setIsUpdating(true);
 
 			if (uploadedImages.length < 1) {
-				toast.error('Vui lòng tải lên ít nhất 1 hình ảnh');
+				toast.error('Vui lÃ²ng táº£i lÃªn Ã­t nháº¥t 1 hÃ¬nh áº£nh');
 				setCurrentStep(3);
 				return;
 			}
@@ -272,11 +215,11 @@ const EditRoomPage = () => {
 			await updateRoom(roomId, roomData);
 			await queryClient.invalidateQueries({ queryKey: ['dashboard-my-rooms'] });
 			await queryClient.invalidateQueries({ queryKey: ['room', roomId] });
-			toast.success('Tin đăng đã được cập nhật thành công!');
+			toast.success('Tin Ä‘Äƒng Ä‘Ã£ Ä‘Æ°á»£c cáº­p nháº­t thÃ nh cÃ´ng!');
 			router.push('/dashboard');
 		} catch (err: any) {
 			const errorMessage =
-				err.response?.data?.message || err.message || 'Có lỗi xảy ra';
+				err.response?.data?.message || err.message || 'CÃ³ lá»—i xáº£y ra';
 			toast.error(errorMessage);
 		} finally {
 			setIsUpdating(false);
@@ -293,20 +236,20 @@ const EditRoomPage = () => {
 				'area',
 			]);
 			if (!valid) {
-				toast.error('Vui lòng điền đầy đủ thông tin bắt buộc');
+				toast.error('Vui lÃ²ng Ä‘iá»n Ä‘áº§y Ä‘á»§ thÃ´ng tin báº¯t buá»™c');
 				return;
 			}
 			setCurrentStep(currentStep + 1);
 		} else if (currentStep === 2) {
 			const valid = await trigger(['description']);
 			if (!valid) {
-				toast.error('Mô tả phải từ 10 ký tự trở lên');
+				toast.error('MÃ´ táº£ pháº£i tá»« 10 kÃ½ tá»± trá»Ÿ lÃªn');
 				return;
 			}
 			setCurrentStep(currentStep + 1);
 		} else if (currentStep === 3) {
 			if (uploadedImages.length < 1) {
-				toast.error('Vui lòng tải lên ít nhất 1 hình ảnh');
+				toast.error('Vui lÃ²ng táº£i lÃªn Ã­t nháº¥t 1 hÃ¬nh áº£nh');
 				return;
 			}
 			setCurrentStep(currentStep + 1);
@@ -319,22 +262,18 @@ const EditRoomPage = () => {
 				<div className='flex flex-col items-center gap-4'>
 					<Loader2 className='w-12 h-12 border-primary animate-spin' />
 					<p className='text-muted-foreground animate-pulse'>
-						Đang tải thông tin phòng...
+						Äang táº£i thÃ´ng tin phÃ²ng...
 					</p>
 				</div>
 			</div>
 		);
 	}
 
-	if (
-		!user ||
-		user.role !== 'LANDLORD' ||
-		(room && room.ownerId !== user?.id)
-	) {
+	if (!user || user.role !== 'LANDLORD' || (room && room.ownerId !== user?.id)) {
 		if (room && room.ownerId !== user?.id) {
 			return (
 				<div className='min-h-screen flex items-center justify-center'>
-					<p>Bạn không có quyền chỉnh sửa tin đăng này.</p>
+					<p>Báº¡n khÃ´ng cÃ³ quyá»n chá»‰nh sá»­a tin Ä‘Äƒng nÃ y.</p>
 				</div>
 			);
 		}
@@ -344,346 +283,66 @@ const EditRoomPage = () => {
 	return (
 		<div className='bg-background min-h-screen py-8'>
 			<div className='max-w-5xl mx-auto px-4'>
-				<div className='mb-8'>
-					<div className='flex items-center justify-between mb-4'>
-						{steps.map((step, index) => (
-							<div key={step.number} className='flex items-center flex-1'>
-								<div className='flex flex-col items-center'>
-									<div
-										className={`w-10 h-10 rounded-full flex items-center justify-center ${currentStep >= step.number ? 'bg-primary text-white' : 'bg-secondary text-muted-foreground'}`}>
-										{currentStep > step.number ?
-											<Check className='w-5 h-5' />
-										:	step.number}
-									</div>
-									<span className='text-sm mt-2'>{step.title}</span>
-								</div>
-								{index < steps.length - 1 && (
-									<div
-										className={`flex-1 h-1 mx-4 ${currentStep > step.number ? 'bg-primary' : 'bg-secondary'}`}></div>
-								)}
-							</div>
-						))}
-					</div>
-				</div>
+				<StepIndicator steps={EDIT_STEPS} currentStep={currentStep} />
 
 				<form onSubmit={handleSubmit(onSubmit)}>
 					<div className='grid grid-cols-1 lg:grid-cols-3 gap-6'>
 						<div className='lg:col-span-2 bg-card border border-border rounded-xl p-6'>
 							{currentStep === 1 && (
-								<div className='space-y-6'>
-									<h2 className='text-2xl font-bold'>Thông tin cơ bản</h2>
-
-									<div>
-										<Label className='block mb-2'>Tiêu đề *</Label>
-										<Input
-											placeholder='Ví dụ: Phòng trọ 25m² gần ĐH Bách Khoa'
-											{...register('title')}
-											className={errors.title ? 'border-red-500' : ''}
-										/>
-										{errors.title && (
-											<p className='text-sm text-red-500 mt-1'>
-												{errors.title.message}
-											</p>
-										)}
-									</div>
-
-									<div>
-										<Label className='block mb-3 text-lg'>Loại phòng *</Label>
-										<div className='grid grid-cols-2 gap-3'>
-											{roomTypes.map((type) => (
-												<Button
-													type='button'
-													variant='outline'
-													size='lg'
-													key={type.value}
-													onClick={() => setValue('roomType', type.value)}
-													className={`p-4 h-20 border rounded-lg text-left transition-all ${formData.roomType === type.value ? 'border-primary bg-primary/10 text-primary font-semibold' : 'border-border hover:bg-secondary'}`}>
-													<div className='text-2xl mb-2'>{type.icon}</div>
-													<div>{type.label}</div>
-												</Button>
-											))}
-										</div>
-										{errors.roomType && (
-											<p className='text-sm text-red-500 mt-1'>
-												{errors.roomType.message}
-											</p>
-										)}
-									</div>
-
-									<div>
-										<Label className='block mb-2'>Địa chỉ *</Label>
-										<div className='flex gap-2 mb-3'>
-											<Input
-												placeholder='Nhập địa chỉ chi tiết (số nhà, đường, phường, quận)'
-												{...register('address')}
-												className={errors.address ? 'border-red-500 flex-1' : 'flex-1'}
-											/>
-										</div>
-
-										{/* Feature: Paste Google Maps Link */}
-										<div className='p-4 bg-primary/5 border border-primary/20 rounded-xl mb-4'>
-											<Label className='text-xs font-bold text-blue-600 dark:text-blue-400 uppercase mb-2 block'>
-												Dán link Google Maps
-											</Label>
-											<div className='flex gap-2'>
-												<Input
-													id='gmaps-url'
-													placeholder='Dán liên kết từ Google Maps vào đây (ví dụ: https://maps.app.goo.gl/...)'
-													className='bg-card border-primary/30 focus:border-primary'
-												/>
-												<Button
-													type='button'
-													variant='default'
-													className='bg-primary text-primary-foreground hover:bg-primary/90'
-													onClick={() => {
-														const url = (
-															document.getElementById(
-																'gmaps-url',
-															) as HTMLInputElement
-														).value;
-														if (url) handleGeocode(url);
-													}}>
-													Áp dụng
-												</Button>
-											</div>
-											<p className='text-[10px] text-blue-500 dark:text-blue-400 mt-2 italic'>
-												* Mở Google Maps, chọn vị trí nhà bạn, nhấn Chia sẻ{' '}
-												{`->`} Sao chép liên kết rồi dán vào đây.
-											</p>
-										</div>
-
-										{errors.address && (
-											<p className='text-sm text-red-500 mt-1'>
-												{errors.address.message}
-											</p>
-										)}
-										{coords && (
-											<div className='mt-4 animate-in fade-in slide-in-from-top-2 duration-300'>
-												<Label className='text-xs text-muted-foreground mb-2 block font-medium uppercase'>
-													Xem trước vị trí:
-												</Label>
-												<PostMapPreview
-													lat={coords.lat}
-													lng={coords.lng}
-													onChange={(lat, lng) => setCoords({ lat, lng })}
-												/>
-											</div>
-										)}
-									</div>
-
-									<div className='grid grid-cols-2 gap-4'>
-										<div>
-											<Label className='block mb-2'>Giá thuê (đ/tháng) *</Label>
-											<Input
-												type='number'
-												placeholder='4500000'
-												{...register('price')}
-												className={errors.price ? 'border-red-500' : ''}
-											/>
-											{errors.price && (
-												<p className='text-sm text-red-500 mt-1'>
-													{errors.price.message}
-												</p>
-											)}
-										</div>
-										<div>
-											<Label className='block mb-2'>Diện tích (m²) *</Label>
-											<Input
-												type='number'
-												placeholder='25'
-												{...register('area')}
-												className={errors.area ? 'border-red-500' : ''}
-											/>
-											{errors.area && (
-												<p className='text-sm text-red-500 mt-1'>
-													{errors.area.message}
-												</p>
-											)}
-										</div>
-									</div>
-
-									<div className='grid grid-cols-2 gap-4'>
-										<div>
-											<Label className='block mb-2'>Tầng</Label>
-											<Input
-												type='number'
-												placeholder='3'
-												{...register('floor')}
-											/>
-										</div>
-										<div>
-											<Label className='block mb-2'>
-												Thời gian ở tối thiểu
-											</Label>
-											<Input placeholder='3 tháng' {...register('minStay')} />
-										</div>
-									</div>
-
-									<div className='grid grid-cols-3 gap-4'>
-										<div>
-											<Label className='block mb-2'>Tiền điện (đ/kWh)</Label>
-											<Input
-												type='number'
-												placeholder='3500'
-												{...register('electricityCost')}
-											/>
-										</div>
-										<div>
-											<Label className='block mb-2'>Tiền nước</Label>
-											<Input
-												type='number'
-												placeholder='25000'
-												{...register('waterCost')}
-											/>
-											<select
-												{...register('waterChargeType')}
-												className='mt-2 w-full h-9 rounded-lg border border-border bg-input-background px-2 text-sm'>
-												<option value='PER_M3'>đồng / m³</option>
-												<option value='PER_MONTH'>đồng / tháng</option>
-											</select>
-										</div>
-										<div>
-											<Label className='block mb-2'>Tiền cọc (đ)</Label>
-											<Input
-												type='number'
-												placeholder='5000000'
-												{...register('deposit')}
-											/>
-										</div>
-									</div>
-								</div>
+								<EditStepBasics
+									register={register}
+									errors={errors}
+									setValue={setValue}
+									formData={formData}
+									coords={coords}
+									onCoordsChange={setCoords}
+									onGeocode={handleGeocode}
+									MapPreview={PostMapPreview}
+								/>
 							)}
 
 							{currentStep === 2 && (
-								<div className='space-y-6'>
-									<h2 className='text-2xl font-bold'>Mô tả và Tiện nghi</h2>
-
-									<div>
-										<Label className='block mb-3 text-lg'>
-											Mô tả chi tiết *
-										</Label>
-										<Textarea
-											className='w-full px-4 py-3 rounded-lg border border-border bg-input-background min-h-[200px]'
-											placeholder='Mô tả chi tiết về phòng của bạn...'
-											{...register('description')}
-										/>
-										<div className='flex items-center justify-between mt-2'>
-											<p className='text-sm text-muted-foreground'>
-												{formData.description?.length || 0} ký tự
-											</p>
-											{errors.description && (
-												<p className='text-sm text-red-500'>
-													{errors.description.message}
-												</p>
-											)}
-										</div>
-									</div>
-
-									<div>
-										<Label className='block mb-2'>Tiện nghi</Label>
-										<div className='grid grid-cols-2 md:grid-cols-4 gap-3'>
-											{amenitiesList.map((amenity) => (
-												<Button
-													type='button'
-													variant='outline'
-													size='lg'
-													key={amenity.value}
-													onClick={() => toggleAmenity(amenity.value)}
-													className={`p-3 border rounded-lg transition-all ${formData.amenities?.includes(amenity.value) ? 'border-primary bg-primary/10 text-primary font-semibold' : 'border-border hover:bg-secondary'}`}>
-													{amenity.value}
-												</Button>
-											))}
-										</div>
-									</div>
-
-									<div>
-										<Label className='block mb-2'>Quy định nhà</Label>
-										<Textarea
-											className='w-full px-4 py-3 rounded-lg border border-border bg-input-background min-h-[120px]'
-											placeholder='Ví dụ: Không nuôi thú cưng, không hút thuốc trong phòng...'
-											{...register('rules')}
-										/>
-									</div>
-								</div>
+								<StepDescription
+									register={register}
+									errors={errors}
+									setValue={setValue}
+									formData={formData}
+									amenitiesList={AMENITIES_LIST}
+								/>
 							)}
 
 							{currentStep === 3 && (
 								<div className='space-y-6'>
-									<h2 className='text-2xl font-bold'>Hình ảnh</h2>
-
-									<div>
-										<Label
-											htmlFor='image-upload'
-											className='block border-2 border-dashed border-border rounded-xl p-12 text-center cursor-pointer hover:bg-secondary transition-colors'>
-											<Upload className='w-12 h-12 mx-auto mb-4 text-muted-foreground' />
-											<p className='mb-2'>
-												Kéo thả hình ảnh vào đây hoặc nhấn để chọn
-											</p>
-											<p className='text-sm text-muted-foreground'>
-												Tối thiểu 1 ảnh
-											</p>
-											<Input
-												id='image-upload'
-												type='file'
-												multiple
-												accept='image/*'
-												className='hidden'
-												onChange={handleImageUpload}
-											/>
-										</Label>
-									</div>
-
-									{uploadedImages.length > 0 && (
-										<div>
-											<div className='flex items-center justify-between mb-3'>
-												<label>Đã có {uploadedImages.length} ảnh</label>
-												<p className='text-sm text-muted-foreground'>
-													Kéo để sắp xếp
-												</p>
-											</div>
-											<div className='grid grid-cols-3 gap-4'>
-												{uploadedImages.map((image, index) => (
-													<div key={index} className='relative group'>
-														<Image
-															src={image.preview}
-															width='200'
-															height='200'
-															alt={`Upload ${index + 1}`}
-															className='w-full h-32 object-cover rounded-lg'
-														/>
-														<div className='absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity rounded-lg flex items-center justify-center gap-2'>
-															<button
-																type='button'
-																className='p-2 bg-card rounded-full hover:scale-110 transition-transform'>
-																<GripVertical className='w-4 h-4' />
-															</button>
-															<button
-																type='button'
-																onClick={() => removeImage(index)}
-																className='p-2 bg-card rounded-full hover:scale-110 transition-transform'>
-																<X className='w-4 h-4 text-destructive' />
-															</button>
-														</div>
-														{index === 0 && (
-															<Badge
-																variant='secondary'
-																className='absolute top-2 left-2 text-xs'>
-																Ảnh bìa
-															</Badge>
-														)}
-													</div>
-												))}
-											</div>
-										</div>
-									)}
+									{/* FR-ROOM-012: mÃ¡y Ä‘á» xuáº¥t báº£n nhÃ¡p, chá»§ tá»± sá»­a vÃ  cáº­p nháº­t */}
+									<DraftFromImagesPanel
+										images={uploadedImages.map((image) => ({
+											id: image.id,
+											preview: image.preview,
+											file: image.file,
+										}))}
+										amenitiesList={AMENITIES_LIST}
+										filledFields={filledDraftFields(formData)}
+										onApply={(patch) => {
+											for (const [key, value] of Object.entries(patch)) {
+												setValue(key as keyof RoomFormData, value as never, {
+													shouldValidate: true,
+												});
+											}
+										}}
+									/>
+									<EditStepImages
+										images={uploadedImages}
+										onUpload={handleImageUpload}
+										onRemove={removeImage}
+									/>
 								</div>
 							)}
 
 							{currentStep === 4 && (
 								<EditStepPreview
 									formData={formData}
-									roomTypes={roomTypes}
-									amenitiesList={amenitiesList}
+									roomTypes={ROOM_TYPES}
+									amenitiesList={AMENITIES_LIST}
 									coords={coords}
 									onCoordsChange={setCoords}
 									MapPreview={PostMapPreview}
@@ -691,51 +350,39 @@ const EditRoomPage = () => {
 							)}
 
 							<div className='flex items-center justify-between mt-8 pt-6 border-t border-border'>
-								{currentStep > 1 ?
+								{currentStep > 1 ? (
 									<Button
 										type='button'
 										variant='secondary'
 										onClick={() => setCurrentStep(currentStep - 1)}>
-										Quay lại
+										Quay láº¡i
 									</Button>
-								:	<div />}
+								) : (
+									<div />
+								)}
 
-								{currentStep < 4 ?
+								{currentStep < 4 ? (
 									<Button
 										key='next-btn'
 										type='button'
 										variant='default'
 										onClick={handleNextStep}>
-										Tiếp tục
+										Tiáº¿p tá»¥c
 									</Button>
-								:	<Button
+								) : (
+									<Button
 										key='submit-btn'
 										type='submit'
 										disabled={isUpdating}
 										className='bg-accent hover:bg-accent/90'>
-										{isUpdating ? 'Đang cập nhật...' : 'Cập nhật tin'}
+										{isUpdating ? 'Äang cáº­p nháº­t...' : 'Cáº­p nháº­t tin'}
 									</Button>
-								}
+								)}
 							</div>
 						</div>
 
 						<div className='lg:col-span-1'>
-							<div className='sticky top-24 bg-card border border-border rounded-xl p-6'>
-								<h3 className='mb-4'>💡 Mẹo chỉnh sửa</h3>
-								<ul className='space-y-3 text-sm text-muted-foreground'>
-									<li>✓ Cập nhật giá thuê nếu có thay đổi</li>
-									<li>✓ Thêm ảnh mới nếu bạn vừa sửa sang lại phòng</li>
-									<li>✓ Mô tả rõ các tiện ích mới thêm vào</li>
-									<li>✓ Kiểm tra kỹ địa chỉ và số điện thoại</li>
-								</ul>
-
-								<Separator className='my-4' />
-
-								<div className='text-sm font-medium text-primary'>
-									Việc cập nhật thông tin thường xuyên giúp tin đăng của bạn nổi
-									bật hơn.
-								</div>
-							</div>
+							<EditTipsPanel />
 						</div>
 					</div>
 				</form>

@@ -37,3 +37,27 @@ export interface UploadedImage {
 	file: File;
 	preview: string;
 }
+
+/**
+ * Các trường AI được phép đề xuất, dùng cho nút "Dùng" của khối soạn nháp
+ * (`FR-ROOM-012`). Tách khỏi component để form đăng tin và sửa tin dùng chung.
+ */
+export const DRAFT_TARGET_FIELDS = [
+	'title',
+	'description',
+	'roomType',
+	'area',
+	'amenities',
+] as const;
+
+export type DraftTargetField = (typeof DRAFT_TARGET_FIELDS)[number];
+
+/** Trường nào trong form đã có giá trị (để không ghi đè thứ người dùng đã gõ). */
+export function filledDraftFields(formData: RoomFormData): DraftTargetField[] {
+	return DRAFT_TARGET_FIELDS.filter((key) => {
+		const value = formData[key];
+		if (Array.isArray(value)) return value.length > 0;
+		if (key === 'area' || key === 'roomType') return Boolean(value);
+		return typeof value === 'string' && value.trim() !== '';
+	});
+}

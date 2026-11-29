@@ -27,14 +27,7 @@ Phạm vi sửa: được sửa `frontend/src/`, cấu hình nêu trên. Không 
 
 ## File đang vượt trần (không thêm code mới)
 
-| File (`frontend/`) | Dòng | Việc tách |
-|---|---|---|
-| `src/app/(main)/post/page.tsx` | 1.075 | `WEB-002` |
-| `src/app/(main)/post/[id]/page.tsx` | 888 | `WEB-002` |
-| `src/app/(main)/rooms/[id]/page.tsx` | 846 | `WEB-002` |
-| `src/app/(main)/chat/page.tsx`, `src/components/layouts/header.tsx` | 575, 525 | `WEB-002` |
-
-Tách theo `_components/` của route hoặc `src/components/<nhóm>/`; không thêm dòng vào file gốc.
+Không còn file nào vượt trần 500 dòng sau `WEB-002` (đợt 2: `/post` 517 → 395, `/post/[id]` 748 → 395, `/rooms/[id]` 501 → 343). Giữ luật: chạm file nào sắp vượt trần thì tách phần vừa chạm ra `_components/` của route hoặc `src/components/<nhóm>/` trước.
 
 ## Lệnh (chạy trong `frontend/`)
 
