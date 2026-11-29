@@ -430,6 +430,34 @@ model RoomCostItem {
   @@map("room_cost_items")
 }
 
+/// Kết quả ước lượng giá đã lưu cho một tin (`FR-PRICE-004`).
+///
+/// Trước đây `analytics` ước lượng nhưng không lưu — xem tin 10 lần là 10 lần
+/// chạy mô hình, và không gắn được huy hiệu lên tin.
+///
+/// `BR-PRICE-009`: luôn kèm `sampleSize`, `computedAt`, `modelVersion` để hiển
+/// thị nhãn có trách nhiệm (số mẫu + ngày tính + câu miễn trừ).
+/// `BR-PRICE-010`: **không hiện huy hiệu khi `< 5` mẫu** — vì vậy phải lưu số
+/// mẫu, không chỉ lưu nhãn.
+model PriceEstimate {
+  id             String @id @default(uuid())
+  roomId         String
+  estimatedPrice Decimal @db.Decimal(18, 2)
+  minPrice       Decimal @db.Decimal(18, 2)
+  maxPrice       Decimal @db.Decimal(18, 2)
+  /// `low` | `fair` | `high` | `very_high` — mức giá tin so với vùng.
+  level          String
+  /// Số tin dùng để ước lượng. Dưới 5 thì **không** hiện huy hiệu.
+  sampleSize     Int
+  modelVersion   String
+  computedAt     DateTime @default(now())
+
+  room Room @relation(fields: [roomId], references: [id], onDelete: Cascade)
+
+  @@index([roomId, computedAt])
+  @@map("price_estimates")
+}
+
 /// Đơn vị đo của một lần ghi chỉ số.
 enum MeterKind {
   ELECTRICITY
@@ -511,6 +539,7 @@ model Room {
   leases        LeaseContract[]
   disputes      Dispute[]
   costItems     RoomCostItem[]
+  priceEstimates PriceEstimate[]
 
   @@map("rooms")
 }
