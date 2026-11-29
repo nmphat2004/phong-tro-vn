@@ -95,6 +95,7 @@ model User {
   disputesAgainst  Dispute[] @relation("DisputesAgainst")
   disputesResolved Dispute[] @relation("DisputesResolved")
   trustScores      LandlordTrustScore[] @relation("LandlordTrustScores")
+  verificationCodes VerificationCode[]
   notifications Notification[]
   notificationPreference NotificationPreference?
   conversationReads ConversationRead[]
@@ -352,6 +353,30 @@ model LandlordTrustScore {
 
   @@index([landlordId, computedAt])
   @@map("landlord_trust_scores")
+}
+
+/// Mã xác minh danh tính (`ENG-039`).
+///
+/// Vì sao cần: `User.isVerified` không có đường bật lên qua API, nên `BR-ROOM-012`
+/// luôn áp hạn mức 3 tin cho mọi người — hạn mức 10 không ai chạm tới.
+///
+/// Dùng email chứ không SMS: dự án đã có `MailService` và luồng OTP quen thuộc.
+/// `codeHash` băm bằng bcrypt, **không lưu mã thô** (cùng nguyên tắc `API-009`).
+model VerificationCode {
+  id        String @id @default(uuid())
+  userId    String
+  /// `ACCOUNT_VERIFICATION` hiện là mục đích duy nhất; để cột riêng cho sau này.
+  purpose   String @default("ACCOUNT_VERIFICATION")
+  codeHash  String
+  attempts  Int    @default(0)
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, purpose])
+  @@map("verification_codes")
 }
 
 /// Đơn vị đo của một lần ghi chỉ số.
