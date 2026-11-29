@@ -6,12 +6,19 @@ import Security from '@/components/profiles/security';
 import Notification from '@/components/profiles/notification';
 import SavedRooms from '@/components/profiles/saved-rooms';
 import SavedSearches from '@/components/profiles/saved-searches';
+import { MyDisputes } from '@/components/profiles/my-disputes';
 import { useSearchParams } from 'next/navigation';
 import { useAuthStore } from '@/stores/auth.store';
 import { AUTH_MESSAGES } from '@/lib/messages/auth';
 import { useRouter } from 'next/navigation';
 
-type Tab = 'personal' | 'security' | 'notifications' | 'saved' | 'searches';
+type Tab =
+	| 'personal'
+	| 'security'
+	| 'notifications'
+	| 'saved'
+	| 'searches'
+	| 'disputes';
 
 const ProfileContent = () => {
 	const router = useRouter();
@@ -26,6 +33,8 @@ const ProfileContent = () => {
 		{ id: 'notifications' as Tab, label: AUTH_MESSAGES.tabNotifications },
 		{ id: 'saved' as Tab, label: AUTH_MESSAGES.tabSavedRooms },
 		{ id: 'searches' as Tab, label: AUTH_MESSAGES.tabSavedSearches },
+		// REQ: FR-TRUST-001 (`SCR-USER-03`) — người dùng tự mở và theo dõi khiếu nại
+		{ id: 'disputes' as Tab, label: AUTH_MESSAGES.tabDisputes },
 	];
 
 	useEffect(() => {
@@ -71,6 +80,9 @@ const ProfileContent = () => {
 
 						{/* REQ: FR-REC-008 — bộ lọc tìm kiếm đã lưu */}
 						{activeTab === 'searches' && <SavedSearches />}
+
+						{/* REQ: FR-TRUST-001 — khiếu nại của tôi (`SCR-USER-03`) */}
+						{activeTab === 'disputes' && <MyDisputes />}
 					</div>
 				</div>
 			</div>

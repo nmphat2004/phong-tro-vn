@@ -3,6 +3,13 @@ import { PUBLIC_ROOM_IMAGES } from './rooms.image-select';
 import { SearchRoomDto } from './dto/room.dto';
 import { getDistrictSearchTerms } from './rooms.district-map';
 import { estimateCommute, withinCommute } from '../analytics/commute';
+import {
+  isNearSchool,
+  resolveRadius,
+  resolveSchool,
+  schoolDistanceKm,
+  type SchoolPoint,
+} from './rooms.school-filter';
 
 /**
  * Tìm kiếm và lọc phòng đang hiện (ENG-001).
@@ -161,6 +168,13 @@ export async function searchRooms(prisma: PrismaService, dto: SearchRoomDto) {
 
   const skip = (page - 1) * limit;
 
+  // REQ: FR-SEARCH-002 — đọc trường từ cache TRƯỚC khi truy vấn, để trường không
+  // tồn tại thì trả 400 ngay chứ không lặng lẽ bỏ bộ lọc.
+  const school: SchoolPoint | null = dto.nearSchoolId
+    ? await resolveSchool(prisma, dto.nearSchoolId)
+    : null;
+  const schoolRadius = school ? resolveRadius(dto.schoolRadiusKm) : undefined;
+
   const [rooms, total] = await Promise.all([
     prisma.room.findMany({
       where,
@@ -178,10 +192,12 @@ export async function searchRooms(prisma: PrismaService, dto: SearchRoomDto) {
     prisma.room.count({ where }),
   ]);
 
-  // REQ: FR-SEARCH-001 — lọc theo thời gian đi làm. Lọc SAU khi lấy trang vì
-  // ước lượng phút phụ thuộc giờ cao điểm, không diễn đạt được bằng SQL đơn
-  // giản. Đổi lại `meta.total` là của trang chưa lọc — `commuteFiltered: true`
-  // cho web biết để không hiện "trang 3/12" sai.
+  // REQ: FR-SEARCH-001, FR-SEARCH-002 — lọc theo thời gian đi làm và/hoặc gần
+  // trường. Lọc SAU khi lấy trang vì cả hai tính trên toạ độ: ước lượng phút phụ
+  // thuộc giờ cao điểm, khoảng cách dùng haversine — Prisma không có hàm khoảng
+  // cách, và `$queryRaw` với công thức đó khó đọc khó test.
+  // Đổi lại `meta.total` là của trang chưa lọc — các cờ `commuteFiltered`/
+  // `schoolFiltered` cho web biết để không hiện "trang 3/12" sai.
   const workplaceLat = Number(dto.workplaceLat);
   const workplaceLng = Number(dto.workplaceLng);
   const hasCommuteFilter =
@@ -189,7 +205,7 @@ export async function searchRooms(prisma: PrismaService, dto: SearchRoomDto) {
     Number.isFinite(workplaceLng) &&
     Boolean(dto.maxCommute);
 
-  if (!hasCommuteFilter) {
+  if (!hasCommuteFilter && !school) {
     return {
       data: rooms,
       meta: {
@@ -201,16 +217,39 @@ export async function searchRooms(prisma: PrismaService, dto: SearchRoomDto) {
     };
   }
 
+  let filtered = rooms;
+
+  if (school) {
+    // `BR-SEARCH-004`: tin thiếu toạ độ bị loại — không được coi là "gần trường"
+    filtered = filtered.filter((room) =>
+      isNearSchool(room, school, schoolRadius as number),
+    );
+  }
+
   const workplace = { lat: workplaceLat, lng: workplaceLng };
-  const filtered = rooms.filter((room) =>
-    withinCommute(room, workplace, dto.maxCommute as number),
-  );
+  if (hasCommuteFilter) {
+    filtered = filtered.filter((room) =>
+      withinCommute(room, workplace, dto.maxCommute as number),
+    );
+  }
 
   return {
-    // Gắn thời gian đi làm cho từng tin để web hiện "≈ 22 phút"
     data: filtered.map((room) => ({
       ...room,
-      commute: estimateCommute(room, workplace),
+      // Gắn thời gian đi làm cho từng tin để web hiện "≈ 22 phút"
+      ...(hasCommuteFilter
+        ? { commute: estimateCommute(room, workplace) }
+        : {}),
+      // Gắn khoảng cách tới trường để web hiện "cách ĐH Bách Khoa 1,2 km"
+      ...(school
+        ? {
+            nearSchool: {
+              osmId: school.osmId,
+              name: school.name,
+              distanceKm: schoolDistanceKm(room, school),
+            },
+          }
+        : {}),
     })),
     meta: {
       total,
@@ -218,9 +257,17 @@ export async function searchRooms(prisma: PrismaService, dto: SearchRoomDto) {
       limit,
       totalPages: Math.ceil(total / limit),
       /** `true` = `total` chưa tính bộ lọc đi làm; `data` đã lọc. */
-      commuteFiltered: true,
+      ...(hasCommuteFilter ? { commuteFiltered: true } : {}),
+      /** `true` = `total` chưa tính bộ lọc gần trường; `data` đã lọc. */
+      ...(school ? { schoolFiltered: true, schoolRadiusKm: schoolRadius } : {}),
       /** Số tin còn lại sau khi lọc trong trang hiện tại. */
-      commuteCount: filtered.length,
+      filteredCount: filtered.length,
+      /**
+       * Tên cũ của `filteredCount`, giữ để client đang đọc nó không vỡ.
+       * Luồng `maxCommute` đã có trước khi thêm bộ lọc trường nên đổi tên không
+       * báo trước là phá hợp đồng.
+       */
+      ...(hasCommuteFilter ? { commuteCount: filtered.length } : {}),
     },
   };
 }

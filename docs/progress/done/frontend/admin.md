@@ -4,6 +4,18 @@ Mục mới nhất ở trên. Mẫu mục ở [update-rules.md](../../update-rul
 
 <!-- Thêm mục mới ngay dưới đây. -->
 
+### Tab "Khiếu nại" trong `/profile` (`SCR-USER-03`, `FR-TRUST-001`)
+
+- Việc: `POST /disputes` và `GET /disputes/mine` đã có từ trước nhưng **không có giao diện nào gọi tới**, nên tính năng coi như không tồn tại: người bị giữ cọc không có đường khiếu nại, dù cam kết 48 giờ đã ghi trong luật.
+  - `components/profiles/my-disputes.tsx`: form mở khiếu nại (loại, mô tả, link bằng chứng, mã tin liên quan) + danh sách khiếu nại của mình kèm trạng thái, hạn xử lý, cờ quá hạn và kết luận.
+  - **Chặn sớm ở web** cho dễ hiểu: mô tả dưới 30 ký tự và thiếu bằng chứng bị báo ngay khi bấm gửi, thay vì gửi xong mới nhận `400` từ backend (`BR-TRUST-008`). Backend vẫn là nơi quyết.
+  - Cờ quá hạn **do backend tính** (`BR-TRUST-007`) — web không tự so giờ, vì hạn tính theo giờ server. Không có nút xoá (`BR-TRUST-009`).
+  - Thêm `getMyDisputes`/`openDispute` vào `dispute.api.ts`, nhãn vào `messages/complaints.ts` (`WEB-001`), tab vào `/profile`.
+- Mã: `FR-TRUST-001`; `BR-TRUST-007`, `BR-TRUST-008`, `BR-TRUST-009`; `SCR-USER-03`
+- File: `frontend/src/components/profiles/my-disputes.tsx`, `frontend/src/app/(main)/profile/page.tsx`, `frontend/src/lib/api/dispute.api.ts`, `frontend/src/lib/messages/{complaints,auth}.ts`
+- Kiểm: `npx tsc --noEmit` đạt; `npm run lint` 0 lỗi; `npm run build` đạt. Đã mở `/profile?tab=disputes` trên `npm run dev` bằng tài khoản thật: tab hiện, form mở được, và để trống bằng chứng thì bị chặn tại chỗ với câu "Cần ít nhất một link bằng chứng."
+- Còn lại: (1) `/admin/complaints` chưa phân trang; (2) form chưa upload ảnh trực tiếp — nhận link; (3) chưa có nút chặn/bỏ chặn người dùng trên `/roommates`.
+
 ### Tách nhãn tiếng Việt của `(admin)` ra `lib/messages/admin.ts` (lead)
 
 - Việc: bước 1 của `WEB-001` cho bốn màn quản trị — `users` (36 ký tự tiếng Việt viết cứng), `rooms`, `reviews`, `dashboard`. Thêm `ADMIN_MESSAGES` gồm nhãn nút, nhãn mức rủi ro gian lận, thông điệp toast và câu `confirm`.

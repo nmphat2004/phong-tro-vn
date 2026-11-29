@@ -42,9 +42,9 @@ Cột "Trạng thái" chú thích file đã có nhãn `// SCR:` đầu chưa; đ
 | SCR-ROOM-07 | Cây sổ xác minh | `/rooms/[id]` khối "đã thuê" | đề xuất đợt 1 (`FR-TRUST-002`) |
 | SCR-DASH-01 | Hàng chờ xác nhận đã thuê của chủ phòng | `/dashboard` | đề xuất đợt 1 (`FR-TRUST-002`) |
 | SCR-USER-02 | Uy tín chủ phòng | `/profile`, khối trên `/rooms/[id]` | đề xuất đợt 1 (`FR-TRUST-003`) |
-| SCR-USER-03 | Mở và theo dõi khiếu nại | `/profile` | đề xuất đợt 1 (`FR-TRUST-001`) |
+| SCR-USER-03 | Mở và theo dõi khiếu nại | `/profile?tab=disputes` | `(main)` | `disputes` (`POST /disputes`, `GET /disputes/mine`) | **đã có** (`FR-TRUST-001`): khối `MyDisputes` — form mở khiếu nại (loại, mô tả ≥ 30 ký tự, link bằng chứng bắt buộc), danh sách khiếu nại của mình kèm trạng thái, hạn xử lý, cờ quá hạn **do backend tính** (`BR-TRUST-007`) và kết luận. Chặn sớm mô tả ngắn / thiếu bằng chứng ở web, backend vẫn là nơi quyết (`BR-TRUST-008`). Không có nút xoá (`BR-TRUST-009`). |
 | SCR-ROOM-08 | Chi phí mỗi tháng | khối trên `/rooms/[id]` | `(main)` | `rooms` (`GET /rooms/:id/cost-breakdown`, `PUT /rooms/:id/costs`) | **đã có** (`FR-MONEY-001`): `RoomCostBreakdown` hiện **khoảng** 3 mức + giả định + đơn vị từng khoản + phí một lần tách riêng + cảnh báo khoản tin chưa khai; có nút đổi số người. Form khai khoản cho chủ phòng đã có (`RoomCostForm`): `ONE_TIME` chỉ mở cho khoản `OTHER` (`BR-MONEY-008`), tiền gửi dạng chuỗi thập phân. |
-| SCR-ROOM-10 | Gần trường | khối trên `/rooms`, `/rooms/[id]` | đề xuất đợt 4 (`FR-SEARCH-002`) |
+| SCR-ROOM-10 | Gần trường | khối trên `/rooms`, `/rooms/[id]` | `(main)` | `rooms` (`GET /rooms` với `nearSchoolId`/`schoolRadiusKm`), `analytics` (`GET /analytics/schools`) | **API đã có** (`FR-SEARCH-002`, `ENG-033`): lọc `nearSchoolId` trên `GET /rooms` trả tin trong bán kính (mặc định 3 km, tối đa 20 km) kèm `nearSchool.distanceKm`. **Chưa có bộ chọn trường trên web** — web cần gọi `/analytics/schools` trước rồi mới có `osmId`. |
 | SCR-ANALYTICS-04 | Mặt bằng giá và điện nước theo quận | `/prices/[district]` | đề xuất đợt 2 (`FR-MONEY-003`) |
 | SCR-MONEY-01 | Hợp đồng thuê | `/lease/[contractId]` | `(main)` | `lease` (`GET /lease`, `GET /lease/:id`, `POST /lease`, `POST /lease/:id/sign`, `POST /lease/:id/amendments`, `GET /lease/:id/pdf`) | **đã có** (`FR-LEASE-001`): xem các bên, phòng, thời hạn, tiền, điều khoản, phụ lục; xác nhận ký; tải PDF. Chưa có màn tạo hợp đồng (hiện tạo qua API). |
 | SCR-MONEY-02 | Ghi nhận cọc | `/lease/[contractId]` | đề xuất đợt 2 (`FR-MONEY-006`) |
@@ -69,7 +69,7 @@ Mã `SCR-…` của màn đề xuất chỉ có hiệu lực khi tính năng và
 | `/lease/[contractId]` | `GET /lease/:id`, `/invoices`, `/move-in`, `/settlement`, `/tickets` | `leases`, `lease_amendments`, `utility_invoices`, `move_in_reports`, `move_in_items`, `lease_settlements`, `maintenance_tickets`, `ticket_events` |
 | `/dashboard` | `GET /rooms/my-rooms`, `/tickets/mine` | `rooms`, `reviews`, `maintenance_tickets` |
 | `/admin/complaints` | `/admin/disputes*` | `disputes`, `dispute_events` |
-| `/profile` | `/users/me`, `saved-rooms`, `/notifications` | `users`, `saved_rooms`, `notifications`, `notification_preferences` |
+| `/profile` | `/users/me`, `saved-rooms`, `/notifications`, `/disputes/mine` | `users`, `saved_rooms`, `notifications`, `notification_preferences`, `disputes`, `saved_searches` |
 | `/login`, `/register`, `/forgot-password` | `/auth/*` | `users`, `password_reset_codes` |
 | `/admin/*` | `/admin/*` | tất cả + `reports` |
 

@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from 'src/prisma/prisma.service';
+import { NotificationsService } from '../notifications/notifications.service';
 import {
   AdminDisputeQueryDto,
   OpenDisputeDto,
@@ -13,11 +14,15 @@ import {
   startReview,
   type DisputeActor,
 } from './disputes.rules';
+import { notifyDisputeResolved } from './disputes.notify';
 
 /** Service mỏng: nghiệp vụ ở `disputes.rules.ts`. */
 @Injectable()
 export class DisputesService {
-  constructor(private prisma: PrismaService) {}
+  constructor(
+    private prisma: PrismaService,
+    private notifications: NotificationsService,
+  ) {}
 
   // REQ: FR-TRUST-001, BR-TRUST-007 (hạn 48 giờ gán ngay lúc mở)
   async open(actor: DisputeActor, dto: OpenDisputeDto) {
@@ -40,11 +45,17 @@ export class DisputesService {
   }
 
   // REQ: BR-TRUST-008 (kết luận + căn cứ bắt buộc)
+  // REQ: BR-TRUST-009, FR-TRUST-001 (báo cả hai bên khi có kết luận)
   async resolve(
     disputeId: string,
     actor: DisputeActor,
     dto: ResolveDisputeDto,
   ) {
-    return resolveDispute(this.prisma, disputeId, actor, dto);
+    const resolved = await resolveDispute(this.prisma, disputeId, actor, dto);
+
+    // Gửi SAU khi kết luận đã ghi: thông báo hỏng không được làm hỏng việc đóng
+    await notifyDisputeResolved(this.prisma, this.notifications, disputeId);
+
+    return resolved;
   }
 }

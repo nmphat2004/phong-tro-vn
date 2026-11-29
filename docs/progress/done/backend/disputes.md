@@ -4,6 +4,19 @@ Mục mới nhất ở trên. Mẫu mục ở [update-rules.md](../../update-rul
 
 <!-- Thêm mục mới ngay dưới đây. -->
 
+### Báo cả hai bên khi khiếu nại có kết luận (lead)
+
+- Việc: `resolveDispute` chỉ đổi trạng thái và ghi nhật ký — người mở khiếu nại lẫn bên bị khiếu nại **không nhận được gì**, phải tự mở lại trang để kiểm, có khi không bao giờ biết kết quả. Cam kết 48 giờ chỉ có nghĩa nếu hai bên được báo lúc nó kết thúc.
+  - Thêm giá trị `DISPUTE_RESOLVED` vào enum `NotificationType` (migration `20261129000019`, `ADD VALUE IF NOT EXISTS` nên chạy lại không hỏng).
+  - `disputes.notify.ts` `notifyDisputeResolved()` gửi cho **người mở** ("Khiếu nại của bạn đã được xử lý/đã được xem xét") và **bên bị khiếu nại** ("Có kết luận về một khiếu nại liên quan tới bạn"). Câu chữ khác nhau theo góc nhìn người nhận: gửi một câu chung là nói với người dùng bằng giọng admin, không phải giọng hệ thống.
+  - Báo **cả bên thắng và bên thua**: chỉ báo người thắng thì bên bị kết luận có lỗi không biết mình bị ghi nhận gì — đó là cách chắc chắn nhất để họ khiếu nại lại lần nữa.
+  - Gửi **sau** khi kết luận đã ghi, và nuốt lỗi gửi: kết luận trong CSDL là sự thật, thông báo chỉ là cách báo tin.
+- Mã: `FR-TRUST-001`; `BR-TRUST-009`, `BR-TRUST-007`, `BR-TRUST-008`; `AC-TRUST-030…035`
+- File: `backend/prisma/schema.prisma`, `backend/prisma/migrations/20261129000019_add_dispute_resolved_notification/migration.sql`, `backend/src/disputes/{disputes.notify.ts,disputes.notify.spec.ts,disputes.service.ts,disputes.module.ts}`
+- Kiểm: `npx prisma migrate deploy` áp migration thứ 39 đạt; `npx tsc --noEmit -p tsconfig.json` đạt; `npx eslint src --max-warnings=0` đạt; `npm test` **57 suite / 678 test** đạt; `npm run test:e2e` **103/103 + 5 ca mới của lọc trường** đạt; `npx nest build` đạt
+- Commit: `feat(trust,search): nối phiếu quá hạn vào uy tín, lọc gần trường, báo hai bên khi đóng khiếu nại`
+- Còn lại: chưa có báo động tự động khi khiếu nại quá hạn (hiện chỉ có cờ `overdue` cho admin xem trên `/admin/complaints`).
+
 ### Khiếu nại có cam kết thời gian xử lý (DeepSeek Harness)
 
 - Việc: `FR-TRUST-001` / `ENG-021`. Trước đây chỉ có `Report` (báo cáo tin: ai cũng báo được, không có hạn, người gửi không thấy gì xảy ra). Khiếu nại là việc nghiêm trọng hơn: có bằng chứng, có bên bị khiếu nại, có yêu cầu bồi thường/hoàn cọc, và **có cam kết thời gian với người dùng**. Bảng `disputes` + `dispute_events`; API `POST /disputes`, `GET /disputes/mine`, `GET /admin/disputes`, `PUT /admin/disputes/:id/review`, `PUT /admin/disputes/:id/resolve`.

@@ -26,6 +26,8 @@ describe('trust.config (FR-TRUST-003)', () => {
     hiddenRoomCount: 0,
     totalRoomCount: 5,
     upheldDisputeCount: 0,
+    overdueTicketCount: 0,
+    totalTicketCount: 4,
   };
 
   const worst: TrustInput = {
@@ -36,6 +38,9 @@ describe('trust.config (FR-TRUST-003)', () => {
     hiddenRoomCount: 5,
     totalRoomCount: 5,
     upheldDisputeCount: 3,
+    // Quá nửa số phiếu trễ → hết điểm thành phần này
+    overdueTicketCount: 4,
+    totalTicketCount: 4,
   };
 
   describe('cấu hình', () => {
@@ -188,6 +193,64 @@ describe('trust.config (FR-TRUST-003)', () => {
       expect(slow.score).toBeLessThan(fast.score);
     });
 
+    // REQ: BR-LEASE-012 (phiếu sửa chữa quá hạn phải được ghi nhận trong uy tín)
+    it('AC-TRUST-020: bỏ mặc phiếu sửa chữa quá hạn thì điểm uy tín thấp hơn', () => {
+      const onTime = computeTrustScore({
+        ...perfect,
+        overdueTicketCount: 0,
+        totalTicketCount: 4,
+      });
+      const neglectful = computeTrustScore({
+        ...perfect,
+        overdueTicketCount: 4,
+        totalTicketCount: 4,
+      });
+
+      expect(neglectful.score).toBeLessThan(onTime.score);
+      expect(
+        neglectful.components.find((item) => item.key === 'overdueTickets')
+          ?.ratio,
+      ).toBe(0);
+    });
+
+    // Thiếu dữ liệu thì KHÔNG phạt (cùng nguyên tắc với tốc độ trả lời)
+    it('AC-TRUST-021: chủ phòng chưa từng nhận phiếu nào không bị trừ điểm', () => {
+      const noTickets = computeTrustScore({
+        ...perfect,
+        overdueTicketCount: 0,
+        totalTicketCount: 0,
+      });
+      const allOnTime = computeTrustScore({
+        ...perfect,
+        overdueTicketCount: 0,
+        totalTicketCount: 4,
+      });
+
+      // Không có phiếu thì thành phần bị loại, không phải bị cho 0 điểm
+      expect(
+        noTickets.components.find((item) => item.key === 'overdueTickets'),
+      ).toBeUndefined();
+      expect(allOnTime.components.some((c) => c.key === 'overdueTickets')).toBe(
+        true,
+      );
+      // Và điểm vẫn bằng trường hợp hoàn hảo có phiếu đúng hạn
+      expect(noTickets.score).toBeCloseTo(allOnTime.score, 5);
+    });
+
+    // Trễ một phần tư số phiếu là chuyện thường, không nên trừ nặng
+    it('AC-TRUST-022: trễ một phần tư số phiếu vẫn còn phần lớn điểm thành phần', () => {
+      const result = computeTrustScore({
+        ...perfect,
+        overdueTicketCount: 1,
+        totalTicketCount: 4,
+      });
+      const component = result.components.find(
+        (item) => item.key === 'overdueTickets',
+      );
+
+      expect(component?.ratio).toBeCloseTo(0.5, 5);
+    });
+
     it('điểm luôn nằm trong 0…100 với dữ liệu bất thường', () => {
       const weird = computeTrustScore({
         reviewCount: 1000,
@@ -197,6 +260,8 @@ describe('trust.config (FR-TRUST-003)', () => {
         hiddenRoomCount: 900,
         totalRoomCount: 10,
         upheldDisputeCount: 1000,
+        overdueTicketCount: 999,
+        totalTicketCount: 3,
       });
 
       expect(weird.score).toBeGreaterThanOrEqual(0);

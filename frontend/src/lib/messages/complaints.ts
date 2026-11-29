@@ -50,4 +50,31 @@ export const COMPLAINTS_MESSAGES = {
 	categoryUnfairDeduction: 'Trừ cọc vô lý',
 	categorySafety: 'An toàn, an ninh',
 	categoryOther: 'Khác',
+	// `SCR-USER-03` — người dùng tự mở và theo dõi khiếu nại trong `/profile`
+	myTitle: 'Khiếu nại của tôi',
+	myHint:
+		'Cam kết xử lý trong 48 giờ. Mọi lượt xử lý đều được ghi lại, bạn theo dõi được ở đây.',
+	myEmpty: 'Bạn chưa mở khiếu nại nào.',
+	openTitle: 'Mở khiếu nại mới',
+	openHint:
+		'Khiếu nại chỉ dùng cho việc có bằng chứng. Mô tả rõ và đính kèm ảnh, biên bản — thiếu căn cứ thì không xử lý được.',
+	openCategory: 'Loại khiếu nại',
+	openDescription: 'Chuyện gì đã xảy ra',
+	openDescriptionPlaceholder:
+		'Ví dụ: Tôi trả phòng ngày 20/11, hai bên đã ký biên bản bàn giao nhưng đến nay chưa nhận lại 7.000.000đ tiền cọc.',
+	openEvidence: 'Link bằng chứng (mỗi dòng một link)',
+	openEvidenceHint:
+		'Ảnh biên bản, ảnh hiện trạng, ảnh chuyển khoản — càng cụ thể càng dễ kết luận.',
+	openRoom: 'Mã tin liên quan (nếu có)',
+	openAgainst: 'Người bị khiếu nại (nếu biết mã)',
+	submitOpen: 'Gửi khiếu nại',
+	submittingOpen: 'Đang gửi…',
+	openSuccess: 'Đã gửi khiếu nại. Bạn sẽ nhận thông báo khi có kết luận.',
+	openFailed: 'Không gửi được khiếu nại',
+	needDescription: 'Mô tả phải rõ ràng, ít nhất 30 ký tự.',
+	needEvidence: 'Cần ít nhất một link bằng chứng.',
+	needCategory: 'Hãy chọn loại khiếu nại.',
+	myOpenedAt: 'Mở lúc',
+	myConclusion: 'Kết luận',
+	closeForm: 'Đóng',
 } as const;

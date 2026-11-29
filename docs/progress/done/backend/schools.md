@@ -4,6 +4,21 @@ Mục mới nhất ở trên. Mẫu mục ở [update-rules.md](../../update-rul
 
 <!-- Thêm mục mới ngay dưới đây. -->
 
+### Lọc danh sách tin theo trường (`FR-SEARCH-002`, `ENG-033`)
+
+- Việc: `GET /analytics/schools` đã trả trường gần một toạ độ, nhưng người tìm phòng **không lọc được** danh sách tin theo trường — phải tự mở từng tin xem có gần trường mình không. Nay có `nearSchoolId` + `schoolRadiusKm` trên `GET /rooms`.
+  - `rooms/rooms.school-filter.ts`: `resolveSchool()` đọc toạ độ từ **cache** `poi_schools` (không gọi mạng mỗi lần bấm lọc); `resolveRadius()` mặc định 3 km, chặn trên 20 km; `isNearSchool()` + `schoolDistanceKm()` dùng chung một bản haversine với commute.
+  - **`BR-SEARCH-004`, hai quyết định quan trọng:**
+    1. Tin **thiếu toạ độ bị loại**, không được coi là "gần trường". Coi là đạt là nói dối người dùng theo hướng có lợi cho tin đăng — đúng kiểu lỗi bộ lọc này phải tránh.
+    2. Trường không có trong cache trả **`400`** kèm cách sửa, không lặng lẽ bỏ bộ lọc. Bỏ lọc mà không nói là cách tệ nhất để "không tìm thấy gì".
+  - Lọc **sau** khi lấy trang (cùng cách `maxCommute`): haversine không diễn đạt được bằng Prisma, `$queryRaw` với công thức đó khó đọc khó test. Đổi lại `meta.schoolFiltered: true` + `schoolRadiusKm` để web không hiện "trang 3/12" sai. Thêm `meta.filteredCount`; giữ `commuteCount` cũ cho client đang đọc nó.
+  - Tin trả về kèm `nearSchool: { osmId, name, distanceKm }` để web hiện "cách ĐH Bách Khoa 1,2 km". Lọc trường và lọc đi làm **kết hợp được** (giao hai điều kiện).
+- Mã: `FR-SEARCH-002`, `ENG-033`; `BR-SEARCH-003`, `BR-SEARCH-004`, `BR-ROOM-006`; `AC-SCHOOL-001…008`, `AC-SEARCH-010…014`
+- File: `backend/src/rooms/{rooms.school-filter.ts,rooms.school-filter.spec.ts,rooms.search.ts,dto/room.dto.ts}`, `backend/test/school-filter.e2e-spec.ts`
+- Kiểm: `npx tsc --noEmit -p tsconfig.json` đạt; `npx eslint src --max-warnings=0` đạt; `npm test` **57 suite / 678 test** đạt; `npm run test:e2e` **108/108** đạt (thêm 5 ca lọc trường); `npx nest build` đạt
+- Commit: `feat(trust,search): nối phiếu quá hạn vào uy tín, lọc gần trường, báo hai bên khi đóng khiếu nại`
+- Còn lại: chưa có **bộ chọn trường trên web** — web phải gọi `GET /analytics/schools` trước để lấy `osmId` rồi mới truyền vào `GET /rooms`.
+
 ### Trường học gần đây, có cache và ghi nguồn (DeepSeek Harness)
 
 - Việc: `FR-SEARCH-002` / `ENG-033`. **Bài toán:** phụ huynh và sinh viên tìm theo **trường**, không theo quận. `neighborhood.service.ts` đã có POI trường nhưng chỉ dùng để chấm điểm, không tra được. Đã thêm bảng cache `poi_schools` + `GET /analytics/schools?lat=&lng=&limit=` (công khai) và khối "Trường học gần đây" trên `/rooms/[id]`.

@@ -1,0 +1,11 @@
+-- `FR-TRUST-001` (`BR-TRUST-009`): thêm giá trị `DISPUTE_RESOLVED` vào enum
+-- `NotificationType` để báo **cả hai bên** khi khiếu nại có kết luận.
+--
+-- Vì sao cần: `resolveDispute` chỉ đổi trạng thái và ghi nhật ký. Người mở khiếu
+-- nại và bên bị khiếu nại đều không nhận được gì, nên họ phải tự mở lại trang để
+-- kiểm — có khi không bao giờ biết kết quả. Cam kết 48 giờ chỉ có nghĩa nếu hai
+-- bên được báo lúc nó kết thúc.
+--
+-- `ADD VALUE IF NOT EXISTS`: chạy lại nhiều lần không hỏng (cùng kiểu migration
+-- `20261127000001_add_pending_room_status`).
+ALTER TYPE "NotificationType" ADD VALUE IF NOT EXISTS 'DISPUTE_RESOLVED';

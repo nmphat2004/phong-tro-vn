@@ -311,6 +311,28 @@ export class CommuteFilterDto {
   @Min(1)
   @Max(240)
   maxCommute?: number;
+
+  // REQ: FR-SEARCH-002 (lọc tin gần một trường đã có trong cache)
+  @ApiProperty({
+    required: false,
+    example: 'node/123456',
+    description: 'osmId của trường, lấy từ GET /analytics/schools',
+  })
+  @IsOptional()
+  @IsString()
+  nearSchoolId?: string;
+
+  @ApiProperty({
+    required: false,
+    example: 3,
+    description: 'Bán kính quanh trường (km), mặc định 3, tối đa 20',
+  })
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  @Min(0.5)
+  @Max(20)
+  schoolRadiusKm?: number;
 }
 
 export class SearchRoomDto extends CommuteFilterDto {

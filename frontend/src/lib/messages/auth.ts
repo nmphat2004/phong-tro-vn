@@ -77,4 +77,5 @@ export const AUTH_MESSAGES = {
 	tabNotifications: 'Thông báo',
 	tabSavedRooms: 'Phòng đã lưu',
 	tabSavedSearches: 'Bộ lọc đã lưu',
+	tabDisputes: 'Khiếu nại',
 } as const;

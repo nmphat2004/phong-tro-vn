@@ -6,6 +6,7 @@ import {
   computeTrustScore,
   type TrustInput,
 } from './trust.config';
+import { countOverdueTickets } from '../lease/lease.ticket';
 
 /**
  * Tính và lưu điểm uy tín chủ phòng (`FR-TRUST-003`).
@@ -67,6 +68,15 @@ export class TrustService {
       (room) => room.status === 'HIDDEN',
     ).length;
 
+    // `BR-LEASE-012`: phiếu sửa chữa quá hạn — trước đây công thức không thấy
+    // dù `countOverdueTickets()` đã viết.
+    const [overdueTicketCount, totalTicketCount] = await Promise.all([
+      countOverdueTickets(this.prisma, landlordId),
+      this.prisma.maintenanceTicket.count({
+        where: { lease: { landlordId } },
+      }),
+    ]);
+
     const medianResponseHours = await this.medianResponseHours(
       conversations.map((conversation) => conversation.id),
     );
@@ -79,6 +89,8 @@ export class TrustService {
       hiddenRoomCount,
       totalRoomCount: activeRooms.length,
       upheldDisputeCount: upheldDisputes,
+      overdueTicketCount,
+      totalTicketCount,
     };
   }
 

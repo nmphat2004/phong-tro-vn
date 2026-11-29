@@ -11,8 +11,13 @@
  * điểm vì thiếu dữ liệu, vì như vậy là phạt người mới.
  */
 
-/** Phiên bản công thức. Đổi bất kỳ trọng số nào thì tăng số này. */
-export const MODEL_VERSION = '2026-11-v1';
+/**
+ * Phiên bản công thức. Đổi bất kỳ trọng số nào thì tăng số này.
+ *
+ * `v2`: thêm thành phần `overdueTickets` (`BR-LEASE-012`); giảm `avgRating`
+ * 30→25 và `responseSpeed` 25→20 để tổng vẫn đúng 100.
+ */
+export const MODEL_VERSION = '2026-11-v2';
 
 /**
  * Dưới ngưỡng này thì **không hiện điểm** (`BR-TRUST-006`).
@@ -26,13 +31,25 @@ export const TRUST_WEIGHTS = {
   /** Tỷ lệ đánh giá đã xác thực đã thuê (mức 2–3) trên tổng đánh giá. */
   verifiedRatio: 30,
   /** Điểm trung bình các đánh giá, quy từ thang 1–5 về 0–1. */
-  avgRating: 30,
+  avgRating: 25,
   /** Thời gian trả lời chat: càng nhanh càng tốt, bão hoà ở 48 giờ. */
-  responseSpeed: 25,
+  responseSpeed: 20,
   /** Tin bị ẩn vì gian lận: càng nhiều càng trừ. */
   fraudPenalty: 10,
   /** Khiếu nại **đã kết luận chủ phòng có lỗi** (`BR-TRUST-005`). */
   upheldDisputes: 5,
+  /**
+   * `BR-LEASE-012`: phiếu sửa chữa quá hạn phản hồi (`FR-LEASE-004`).
+   *
+   * Trọng số nhỏ nhưng có thật: chủ phòng bỏ mặc sự cố khẩn 24 giờ là dấu hiệu
+   * rõ nhất của "không quản lý phòng", mà trước đây điểm uy tín **không** thấy
+   * việc đó — `countOverdueTickets()` đã viết nhưng chưa nối vào công thức.
+   *
+   * Thêm thành phần này thì hai trọng số cũ (`avgRating` 30→25,
+   * `responseSpeed` 25→20) phải giảm để tổng vẫn đúng 100 — `BR-TRUST-004` đòi
+   * công thức công khai và tổng trọng số cố định, nên `MODEL_VERSION` đã tăng.
+   */
+  overdueTickets: 10,
 } as const;
 
 /** Tổng trọng số, dùng để kiểm cấu hình và để chia lại khi thiếu dữ liệu. */
@@ -54,6 +71,10 @@ export interface TrustInput {
   /** Số tin đang hoạt động, để quy tỷ lệ tin bị ẩn. */
   totalRoomCount: number;
   upheldDisputeCount: number;
+  /** Phiếu sửa chữa đang quá hạn phản hồi (`BR-LEASE-012`). */
+  overdueTicketCount: number;
+  /** Tổng số phiếu đã mở, để quy ra tỷ lệ quá hạn. */
+  totalTicketCount: number;
 }
 
 /** Một thành phần điểm, kèm lý do đọc được bằng tiếng Việt. */
@@ -114,6 +135,22 @@ export function computeTrustScore(input: TrustInput): TrustResult {
   // Khiếu nại: 3 cái đã kết luận có lỗi là hết điểm thành phần này
   const disputeRatio = clamp01(1 - input.upheldDisputeCount / 3);
 
+  /**
+   * `BR-LEASE-012`: phiếu sửa chữa quá hạn.
+   *
+   * Trả `null` khi **chưa có phiếu nào** — giống `responseSpeedRatio`: chủ phòng
+   * mới chưa từng nhận phiếu không bị trừ điểm vì thiếu dữ liệu. Một khiếu nại
+   * về "không chịu sửa" mà không có phiếu nào là chuyện khác, và nó được xử lý ở
+   * `upheldDisputes`.
+   *
+   * Quá 1/2 số phiếu bị quá hạn là hết điểm thành phần: thỉnh thoảng trễ một
+   * phiếu là chuyện thường, để quá nửa số phiếu trễ thì không phải trục trặc.
+   */
+  const ticketRatio =
+    input.totalTicketCount > 0
+      ? clamp01(1 - (input.overdueTicketCount / input.totalTicketCount) * 2)
+      : null;
+
   const parts: {
     key: keyof typeof TRUST_WEIGHTS;
     label: string;
@@ -139,6 +176,11 @@ export function computeTrustScore(input: TrustInput): TrustResult {
       key: 'upheldDisputes',
       label: 'Khiếu nại đã kết luận chủ phòng có lỗi',
       ratio: disputeRatio,
+    },
+    {
+      key: 'overdueTickets',
+      label: 'Phiếu sửa chữa quá hạn phản hồi',
+      ratio: ticketRatio,
     },
   ];
 

@@ -46,6 +46,32 @@ export interface Dispute {
 	createdAt: string;
 }
 
+/** Danh sách khiếu nại của CHÍNH tôi (mở hoặc bị khiếu nại) — `FR-TRUST-001`. */
+export const getMyDisputes = async (): Promise<Dispute[]> => {
+	const res = await api.get<Dispute[]>('/disputes/mine');
+	return res.data;
+};
+
+/**
+ * Mở khiếu nại mới (`BR-TRUST-008`: mô tả ≥ 30 ký tự, phải có căn cứ).
+ *
+ * `evidenceUrls` là link ảnh/tài liệu — chứng từ quyết định kết luận, nên
+ * backend bắt buộc có (`BR-TRUST-008`), không phải tuỳ chọn.
+ */
+export const openDispute = async (input: {
+	category: DisputeCategory;
+	description: string;
+	evidenceUrls: string[];
+	roomId?: string;
+	againstUserId?: string;
+}): Promise<Dispute> => {
+	const res = await api.post<Dispute>('/disputes', input);
+	return res.data;
+};
+
+/** Mô tả tối thiểu — khớp `MinLength(30)` của backend. */
+export const MIN_DISPUTE_DESCRIPTION = 30;
+
 /** Hàng chờ khiếu nại của admin (`GET /admin/disputes`), quá hạn lên đầu. */
 export const getAdminDisputes = async (filter?: {
 	status?: DisputeStatus;
