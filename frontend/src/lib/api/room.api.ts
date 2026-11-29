@@ -138,6 +138,8 @@ export interface CostBreakdown {
 	explanation: string;
 	/** Khoản tin CHƯA khai, để người xem biết còn thiếu gì. */
 	missingKinds: string[];
+	/** Quận tách từ địa chỉ tin (backend tách), cho dòng so mặt bằng. */
+	district: string | null;
 }
 
 export const getCostBreakdown = async (
@@ -156,5 +158,35 @@ export const replaceCostItems = async (
 	items: { kind: string; amount: string; unit: string; note?: string }[]
 ): Promise<CostLine[]> => {
 	const res = await api.put<CostLine[]>(`/rooms/${roomId}/costs`, { items });
+	return res.data;
+};
+
+/** Chuẩn đơn giá điện/nước của quận (`FR-MONEY-003`). */
+export interface UtilityBenchmark {
+	published: boolean;
+	district: string;
+	kind: 'ELECTRICITY' | 'WATER';
+	kindLabel: string;
+	unitLabel: string;
+	hiddenReason: string | null;
+	period: string | null;
+	median: string | null;
+	p25: string | null;
+	p75: string | null;
+	sampleSize: number;
+	computedAt: string | null;
+	position: 'BELOW' | 'WITHIN' | 'ABOVE' | null;
+	explanation: string | null;
+}
+
+export const getUtilityBenchmark = async (
+	district: string,
+	kind: 'ELECTRICITY' | 'WATER',
+	price?: string
+): Promise<UtilityBenchmark> => {
+	const res = await api.get<UtilityBenchmark>(
+		'/analytics/utility-benchmark',
+		{ params: { district, kind, ...(price ? { price } : {}) } }
+	);
 	return res.data;
 };

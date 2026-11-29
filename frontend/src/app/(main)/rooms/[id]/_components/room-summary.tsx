@@ -151,7 +151,12 @@ export function RoomSummary({ room }: RoomSummaryProps) {
 			<PriceBadgeBlock roomId={room.id} />
 
 			{/* SCR-ROOM-08 — chi phí mỗi tháng, backend tính và trả KHOẢNG */}
-			<RoomCostBreakdown roomId={room.id} fallbackRent={room.price} />
+			<RoomCostBreakdown
+				roomId={room.id}
+				fallbackRent={room.price}
+				electricityPrice={room.electricityCost}
+				waterPrice={room.waterCost}
+			/>
 		</>
 	);
 }

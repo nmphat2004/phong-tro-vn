@@ -638,6 +638,44 @@ model TicketEvent {
   @@map("ticket_events")
 }
 
+/// Loại đơn giá dùng cho chuẩn điện nước (`FR-MONEY-003`).
+enum UtilityBenchmarkKind {
+  ELECTRICITY
+  WATER
+}
+
+/// Chuẩn đơn giá điện/nước theo quận (`FR-MONEY-003`).
+///
+/// Vì sao: mỗi chủ thu điện 3.500–4.500 đ/kWh, nước 25.000–40.000 đ/m³, không
+/// ai biết mặt bằng chung — người thuê bị thu cao mà không có căn cứ.
+///
+/// **`BR-DATA-009`: ẩn danh hoàn toàn.** Không `roomId`, không `userId`, không
+/// địa chỉ; `period` chỉ tới cấp tháng. Có khoá ngoại tới `rooms` là đủ để suy
+/// ngược một hộ dùng bao nhiêu điện.
+///
+/// `BR-MONEY-011`: **chỉ công bố khi n ≥ 30**, và ràng buộc `CHECK` ở CSDL bảo
+/// đảm không lưu bản dưới ngưỡng.
+model UtilityBenchmark {
+  id       String               @id @default(uuid())
+  /// Quận/huyện đã chuẩn hoá chữ thường, ví dụ `quan-1`.
+  district String
+  kind     UtilityBenchmarkKind
+  /// Kỳ thống kê `YYYY-MM`.
+  period   String
+
+  /// Đơn giá: đ/kWh với `ELECTRICITY`, đ/m³ với `WATER`.
+  median Decimal @db.Decimal(18, 2)
+  p25    Decimal @db.Decimal(18, 2)
+  p75    Decimal @db.Decimal(18, 2)
+  /// Số mẫu — dưới 30 thì không lưu (ràng buộc CSDL).
+  sampleSize Int
+  computedAt DateTime @default(now())
+
+  @@unique([district, kind, period])
+  @@index([district, kind])
+  @@map("utility_benchmarks")
+}
+
 /// Đơn vị đo của một lần ghi chỉ số.
 enum MeterKind {
   ELECTRICITY

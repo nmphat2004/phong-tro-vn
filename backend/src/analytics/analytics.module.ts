@@ -5,6 +5,8 @@ import {
   PriceEstimateWriteController,
 } from './price-badge.controller';
 import { PriceEstimateService } from './price-estimate.service';
+import { UtilityBenchmarkController } from './utility-benchmark.controller';
+import { UtilityBenchmarkService } from './utility-benchmark.service';
 import { SeasonalService } from './seasonal.service';
 import { NeighborhoodService } from './neighborhood.service';
 import { PriceEstimatorService } from './price-estimator.service';
@@ -16,6 +18,7 @@ import { GeocodingService } from './geocoding.service';
     AnalyticsController,
     PriceBadgeController,
     PriceEstimateWriteController,
+    UtilityBenchmarkController,
   ],
   providers: [
     SeasonalService,
@@ -24,6 +27,7 @@ import { GeocodingService } from './geocoding.service';
     AiService,
     GeocodingService,
     PriceEstimateService,
+    UtilityBenchmarkService,
   ],
   exports: [
     SeasonalService,
@@ -32,6 +36,7 @@ import { GeocodingService } from './geocoding.service';
     GeocodingService,
     AiService,
     PriceEstimateService,
+    UtilityBenchmarkService,
   ],
 })
 export class AnalyticsModule {}

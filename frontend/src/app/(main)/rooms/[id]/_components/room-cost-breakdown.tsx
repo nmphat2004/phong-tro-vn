@@ -9,11 +9,17 @@ import { Button } from '@/components/ui/button';
 import { formatMoney } from '@/lib/money-format';
 import { getCostBreakdown } from '@/lib/api/room.api';
 import { ROOM_COST_MESSAGES as M } from '@/lib/messages/room-cost';
+import { UtilityBenchmarkLine } from '@/components/room/utility-benchmark-line';
 
 interface RoomCostBreakdownProps {
 	roomId: string;
 	/** Giá thuê từ tin, dùng khi chưa tải xong bảng chi phí. */
 	fallbackRent: string;
+	/** Quận lấy từ địa chỉ tin, cho dòng so sánh mặt bằng (`FR-MONEY-003`). */
+	district?: string | null;
+	/** Đơn giá điện/nước của tin để so với mặt bằng. */
+	electricityPrice?: string | null;
+	waterPrice?: string | null;
 }
 
 /**
@@ -27,6 +33,9 @@ interface RoomCostBreakdownProps {
 export function RoomCostBreakdown({
 	roomId,
 	fallbackRent,
+	district,
+	electricityPrice,
+	waterPrice,
 }: RoomCostBreakdownProps) {
 	const [occupants, setOccupants] = useState(1);
 
@@ -165,6 +174,14 @@ export function RoomCostBreakdown({
 					</span>
 				</p>
 			)}
+
+			{/* REQ: FR-MONEY-003 — so đơn giá điện/nước với mặt bằng quận.
+			    Quận do BACKEND tách từ địa chỉ, web không tự phân tích. */}
+			<UtilityBenchmarkLine
+				district={data.district}
+				electricity={electricityPrice}
+				water={waterPrice}
+			/>
 		</div>
 	);
 }

@@ -5,6 +5,7 @@ import {
 } from '@nestjs/common';
 import { CostKind, CostUnit, Prisma } from '@prisma/client';
 import { PrismaService } from 'src/prisma/prisma.service';
+import { extractDistrict } from './rooms.district';
 import {
   breakdownExplanation,
   buildCostBreakdown,
@@ -114,7 +115,12 @@ export class RoomCostService {
     roomId: string,
     occupants = 1,
   ): Promise<
-    CostBreakdown & { explanation: string; missingKinds: CostKind[] }
+    CostBreakdown & {
+      explanation: string;
+      missingKinds: CostKind[];
+      /** Quận tách từ địa chỉ tin, cho dòng so mặt bằng (`FR-MONEY-003`). */
+      district: string | null;
+    }
   > {
     const room = await this.prisma.room.findUnique({
       where: { id: roomId },
@@ -125,6 +131,7 @@ export class RoomCostService {
         waterCost: true,
         waterChargeType: true,
         deposit: true,
+        address: true,
         deletedAt: true,
         costItems: {
           select: { kind: true, amount: true, unit: true, note: true },
@@ -185,6 +192,9 @@ export class RoomCostService {
       ...breakdown,
       explanation: breakdownExplanation(breakdown),
       missingKinds,
+      // REQ: FR-MONEY-003 — web cần tên quận để so mặt bằng điện nước. Tách ở
+      // backend để web và job tổng hợp dùng cùng một logic.
+      district: extractDistrict(room.address),
     };
   }
 }
