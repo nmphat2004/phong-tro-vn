@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
+import { ImageUploader } from '@/components/common/image-uploader';
 import { formatDateTime } from '@/lib/time-format';
 import {
 	changeTicketStatus,
@@ -50,6 +51,8 @@ export function TicketList({ leaseId, isLandlord }: TicketListProps) {
 	const [showForm, setShowForm] = useState(false);
 	const [title, setTitle] = useState('');
 	const [description, setDescription] = useState('');
+	// Ảnh hiện trạng (`BR-LEASE-009`) — tải trực tiếp, không bắt dán link
+	const [imageUrls, setImageUrls] = useState<string[]>([]);
 	const [severity, setSeverity] = useState<TicketSeverity>('NORMAL');
 	const queryClient = useQueryClient();
 
@@ -63,13 +66,19 @@ export function TicketList({ leaseId, isLandlord }: TicketListProps) {
 
 	const createMutation = useMutation({
 		mutationFn: () =>
-			openTicket(leaseId, { title, description, severity }),
+			openTicket(leaseId, {
+				title,
+				description,
+				severity,
+				imageUrls: imageUrls.length > 0 ? imageUrls : undefined,
+			}),
 		onSuccess: () => {
 			invalidate();
 			toast.success(M.ticketCreated);
 			setShowForm(false);
 			setTitle('');
 			setDescription('');
+			setImageUrls([]);
 			setSeverity('NORMAL');
 		},
 		onError: (error: unknown) => {
@@ -147,6 +156,18 @@ export function TicketList({ leaseId, isLandlord }: TicketListProps) {
 								{M.ticketUrgentHint}
 							</p>
 						)}
+					</div>
+
+					{/* REQ: BR-LEASE-009 — ảnh hiện trạng là bằng chứng mạnh nhất khi
+					    tranh chấp "sửa rồi hay chưa". Tải trực tiếp thay vì dán link. */}
+					<div>
+						<Label className='block mb-1 text-xs'>{M.ticketPhotos}</Label>
+						<ImageUploader
+							value={imageUrls}
+							onChange={setImageUrls}
+							max={4}
+							label={M.ticketUploadImage}
+						/>
 					</div>
 					<Button
 						size='sm'

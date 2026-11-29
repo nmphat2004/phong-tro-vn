@@ -4,6 +4,17 @@ Mục mới nhất ở trên. Mẫu mục ở [update-rules.md](../../update-rul
 
 <!-- Thêm mục mới ngay dưới đây. -->
 
+### Tải ảnh hiện trạng trong phiếu sửa chữa
+
+- Việc: `openTicket` đã nhận `imageUrls` từ trước nhưng form **không có ô nào** để nhập — API có tham số mà không ai truyền. Ảnh hiện trạng là bằng chứng mạnh nhất khi tranh chấp "sửa rồi hay chưa".
+  - Dùng lại `ImageUploader` (đã làm cho biên bản nhận phòng), tối đa 4 ảnh, không bắt dán link.
+  - Gửi `imageUrls` chỉ khi có ảnh — `undefined` thay vì `[]` để không ghi mảng rỗng vào CSDL.
+- Mã: `BR-LEASE-009`, `FR-LEASE-004`; `SCR-LEASE-01`
+- File: `frontend/src/components/room/ticket-list.tsx`, `frontend/src/lib/messages/lease-lifecycle.ts`
+- Kiểm: `npx tsc --noEmit` đạt; `npm run lint` 0 lỗi; `npm run build` đạt; `npm run test:e2e` 17/17 đạt. Đã mở `/lease/[contractId]` bằng tài khoản **người thuê** thật, bấm "Mở phiếu sửa chữa": hiện mục "Ảnh hiện trạng" + nút "Tải ảnh hiện trạng".
+- Commit: `feat(web): tải ảnh hiện trạng trong phiếu sửa chữa`
+- Còn lại: chưa có xem trước ảnh đã đính kèm **trong phiếu đã gửi** (chỉ hiện số lượng) — `TicketList` mới đếm `imageUrls.length`.
+
 ### Tải ảnh trực tiếp trong biên bản nhận phòng (`ImageUploader`)
 
 - Việc: form biên bản nhận phòng nhận **link** ảnh. Người dùng thật không có link — ảnh nằm trong điện thoại. Nghĩa là phần "đính kèm bằng chứng" (`BR-LEASE-009`) trên giấy thì có, trên thực tế không ai dùng được.
