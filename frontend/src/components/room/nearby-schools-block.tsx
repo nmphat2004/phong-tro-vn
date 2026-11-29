@@ -3,6 +3,7 @@
 'use client';
 import { useQuery } from '@tanstack/react-query';
 import { GraduationCap } from 'lucide-react';
+import Link from 'next/link';
 import { getNearbySchools } from '@/lib/api/room.api';
 import { SCHOOL_MESSAGES as M } from '@/lib/messages/schools';
 
@@ -20,6 +21,10 @@ interface NearbySchoolsBlockProps {
  * một trường họ biết là có thật.
  *
  * Số phút đi bộ là **ước lượng** theo đường chim bay (`BR-SEARCH-001`) — ghi rõ.
+ *
+ * Mỗi trường có link sang `/rooms?nearSchoolId=…` (`ENG-033`): đây là đường duy
+ * nhất để người dùng lấy được `osmId` mà lọc danh sách tin. Không có link này
+ * thì bộ lọc ở backend không ai dùng được, vì `osmId` không hiện ở đâu khác.
  */
 export function NearbySchoolsBlock({
 	roomLat,
@@ -51,7 +56,11 @@ export function NearbySchoolsBlock({
 						key={school.osmId}
 						className='flex items-baseline justify-between gap-3 text-sm'>
 						<span className='min-w-0'>
-							<span className='font-medium'>{school.name}</span>
+							<Link
+								href={`/rooms?nearSchoolId=${encodeURIComponent(school.osmId)}`}
+								className='font-medium hover:text-primary hover:underline'>
+								{school.name}
+							</Link>
 							{school.address && (
 								<span className='block text-[11px] text-muted-foreground truncate'>
 									{school.address}
@@ -68,6 +77,9 @@ export function NearbySchoolsBlock({
 			{/* BR-SEARCH-003: ghi nguồn. BR-SEARCH-001: số phút là ước lượng. */}
 			<p className='text-[11px] text-muted-foreground mt-2'>
 				{M.sourceNote} {data.source}. {M.estimateNote}
+			</p>
+			<p className='text-[11px] text-muted-foreground mt-1'>
+				{M.filterHint}
 			</p>
 		</div>
 	);

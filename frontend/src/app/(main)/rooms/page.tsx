@@ -67,6 +67,11 @@ const RoomsContent = () => {
   >('districts');
   const [browsingDistrict, setBrowsingDistrict] = useState('');
   const [openFilter, setOpenFilter] = useState<OpenFilter>(null);
+  // REQ: FR-SEARCH-002 — trường đến từ link `?nearSchoolId=` ở khối trường gần
+  // (`NearbySchoolsBlock`). Đọc từ URL để link chia sẻ được và F5 không mất lọc.
+  const [nearSchoolId, setNearSchoolId] = useState(
+    searchParams.get('nearSchoolId') || '',
+  );
 
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
@@ -217,6 +222,7 @@ const RoomsContent = () => {
       minArea,
       maxArea,
       page,
+      nearSchoolId,
     ],
     queryFn: () =>
       getRooms({
@@ -225,6 +231,8 @@ const RoomsContent = () => {
         minPrice: minPrice ? `${minPrice}.00` : undefined,
         maxPrice: maxPrice ? `${maxPrice}.00` : undefined,
         minRating: minRating ? Number(minRating) : undefined,
+        // REQ: FR-SEARCH-002 (lọc danh sách tin theo trường)
+        nearSchoolId: nearSchoolId || undefined,
         selectedDistrict: selectedWard
           ? `${selectedWard}, ${selectedDistrict}`
           : selectedDistrict !== 'all'
@@ -296,6 +304,24 @@ const RoomsContent = () => {
         <div className="mb-4">
           <SaveSearchBlock filters={currentFilters} enabled={Boolean(user)} />
         </div>
+
+      {/* REQ: FR-SEARCH-002 — lọc theo trường, đến từ link ở khối trường gần */}
+      {nearSchoolId && (
+        <div className='mb-3 flex flex-wrap items-center gap-2 rounded-xl border border-primary/30 bg-primary/5 px-3 py-2'>
+          <span className='text-sm'>Đang lọc phòng gần trường đã chọn</span>
+          <Button
+            size='sm'
+            variant='ghost'
+            className='h-7 px-2 text-xs'
+            onClick={() => {
+              setNearSchoolId('');
+              updateUrl({ nearSchoolId: '' });
+              setPage(1);
+            }}>
+            Bỏ lọc trường
+          </Button>
+        </div>
+      )}
 
         {!isLoading && data && (
           <p className="mb-4 text-sm text-muted-foreground">

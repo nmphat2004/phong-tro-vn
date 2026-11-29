@@ -7,4 +7,5 @@ export const SCHOOL_MESSAGES = {
 	minutes: 'phút đi bộ',
 	sourceNote: 'Nguồn dữ liệu:',
 	estimateNote: 'Số phút là ước lượng theo đường chim bay.',
+	filterHint: 'Bấm tên trường để xem phòng cho thuê gần trường đó.',
 } as const;

@@ -12,6 +12,7 @@ import { RoomReviewsSection } from "./_components/room-reviews-section";
 import { RoomOwnerCard } from "./_components/room-owner-card";
 import { RoomMobileActionBar } from "./_components/room-mobile-action-bar";
 import { RoomCostForm } from "@/components/room/room-cost-form";
+import { LandlordTrustBlock } from "@/components/room/landlord-trust-block";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Separator } from "@/components/ui/separator";
 import {
@@ -309,6 +310,9 @@ const RoomDetailPage = () => {
                 onToggleSaved={() => toggleSavedRoom(saved)}
                 onReport={() => setShowReportDialog(true)}
               />
+              {/* REQ: FR-TRUST-003 (`SCR-USER-02`) — người thuê xem được uy tín
+                  chủ phòng trước khi liên hệ; dưới 3 mẫu thì không hiện số */}
+              <LandlordTrustBlock landlordId={room.owner.id} />
               <FeaturedSidebarList rooms={featuredRooms} />
             </aside>
           </div>

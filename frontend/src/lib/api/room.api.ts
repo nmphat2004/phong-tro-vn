@@ -16,6 +16,10 @@ export interface SearchRoomParams {
 	page?: number;
 	limit?: number;
 	sortBy?: string;
+	/** REQ: FR-SEARCH-002 — `osmId` trường, lấy từ `GET /analytics/schools`. */
+	nearSchoolId?: string;
+	/** Bán kính quanh trường (km); backend mặc định 3, tối đa 20. */
+	schoolRadiusKm?: number;
 }
 
 export const getRooms = async (params: SearchRoomParams) => {
