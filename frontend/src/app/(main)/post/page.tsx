@@ -29,6 +29,7 @@ import { StepBasics } from './_components/step-basics';
 import { StepDescription } from './_components/step-description';
 import { StepIndicator, type PostStep } from './_components/step-indicator';
 import { PostTipsPanel } from './_components/post-tips-panel';
+import { PostQuotaBanner } from './_components/post-quota-banner';
 import { DraftFromImagesPanel } from './_components/draft-from-images-panel';
 import { ROOM_TYPES, AMENITIES_LIST } from '@/lib/catalog/room-form';
 
@@ -290,6 +291,9 @@ const PostRoomPage = () => {
 		<div className='bg-background min-h-screen py-8'>
 			<div className='max-w-5xl mx-auto px-4'>
 				<StepIndicator steps={STEPS} currentStep={currentStep} />
+
+				{/* REQ: FR-ROOM-011 (báo hạn mức TRƯỚC khi điền form) */}
+				<PostQuotaBanner />
 
 				<form onSubmit={handleSubmit(onSubmit)}>
 					<div className='grid grid-cols-1 lg:grid-cols-3 gap-6'>

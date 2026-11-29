@@ -4,6 +4,18 @@ Mục mới nhất ở trên. Mẫu mục ở [update-rules.md](../../update-rul
 
 <!-- Thêm mục mới ngay dưới đây. -->
 
+### Hiện hạn mức đăng tin trên `/post` (`FR-ROOM-011`)
+
+- Việc: backend chặn `409` khi vượt hạn mức (`BR-ROOM-012`) nhưng web **không hiện hạn mức ở đâu cả**. Chủ phòng điền hết form 4 bước rồi mới bị từ chối ở bước cuối, và không biết vì sao.
+  - `_components/post-quota-banner.tsx`: hiện "Hạn mức tin đang đăng: 2/3 — còn 1" **trước** khi bắt đầu điền. Hết hạn mức thì đổi sang màu cảnh báo kèm hướng xử lý (xác minh để nâng lên 10, hoặc ẩn/đánh dấu đã cho thuê một tin cũ).
+  - Đếm do **backend** làm (`GET /rooms/quota`), web không tự suy từ danh sách tin — danh sách đó có thể đang tải hoặc đang lọc dở, và điều kiện đếm (chỉ `AVAILABLE` + `PENDING`) nằm ở `rooms.quota.ts`.
+  - Thêm `getRoomQuota` + kiểu `RoomQuota` vào `room.api.ts`.
+- Mã: `FR-ROOM-011`, `ENG-023`; `BR-ROOM-012`, `LC-009`; `SCR-ROOM-04`
+- File: `frontend/src/app/(main)/post/_components/post-quota-banner.tsx`, `frontend/src/app/(main)/post/page.tsx`, `frontend/src/lib/api/room.api.ts`, `frontend/src/lib/messages/auth.ts`
+- Kiểm: `npx tsc --noEmit` đạt; `npm run lint` 0 lỗi; `npm run build` đạt. Đã mở `/post` trên `npm run dev` bằng tài khoản chủ trọ thật (đang dùng 2/3 tin): banner hiện đúng "2/3 — còn 1" kèm lời nhắc xác minh.
+- Commit: `feat(web): hiện hạn mức đăng tin trên /post`
+- Còn lại: hạn mức 10 chỉ đạt được qua xác minh **email** (`ENG-039`), chưa phải số điện thoại như `LC-009` mô tả.
+
 ### Tách nốt `/post` và `/post/[id]`, gắn khối soạn nháp + hỏi đáp (lead)
 
 - Việc: đợt 2 của `WEB-002` — hai file cuối cùng còn vượt trần.

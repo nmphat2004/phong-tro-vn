@@ -78,4 +78,11 @@ export const AUTH_MESSAGES = {
 	tabSavedRooms: 'Phòng đã lưu',
 	tabSavedSearches: 'Bộ lọc đã lưu',
 	tabDisputes: 'Khiếu nại',
+	// Hạn mức đăng tin (`FR-ROOM-011`) — hiện trên `/post`
+	quotaLabel: 'Hạn mức tin đang đăng',
+	quotaRemaining: 'còn',
+	quotaFull:
+		'Bạn đã dùng hết hạn mức tin đang hiển thị. Xác minh tài khoản để nâng lên 10 tin, hoặc ẩn/đánh dấu đã cho thuê một tin cũ.',
+	quotaUnverifiedHint:
+		'Tài khoản chưa xác minh: tối đa 3 tin đang hiển thị. Xác minh ở trang cá nhân để nâng lên 10.',
 } as const;

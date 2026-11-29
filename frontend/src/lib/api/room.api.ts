@@ -37,6 +37,21 @@ export const getRoomById = async (id: string) => {
 	return res.data;
 };
 
+/** Hạn mức đăng tin theo mức xác minh (`FR-ROOM-011`, `BR-ROOM-012`). */
+export interface RoomQuota {
+	used: number;
+	limit: number;
+	remaining: number;
+	isVerified: boolean;
+	verificationLevel: 'VERIFIED' | 'UNVERIFIED';
+}
+
+/** Chỉ chủ phòng. Backend trả `409` khi đăng vượt hạn mức. */
+export const getRoomQuota = async (): Promise<RoomQuota> => {
+	const res = await api.get<RoomQuota>('/rooms/quota');
+	return res.data;
+};
+
 export const createRoom = async (data: any) => {
 	const res = await api.post<Room>('/rooms', data);
 	return res.data;
