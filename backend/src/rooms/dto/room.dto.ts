@@ -133,6 +133,16 @@ export class CreateRoomDto {
   @IsArray()
   imageHashes?: string[];
 
+  // REQ: BR-FRAUD-011 (băm nội dung gốc để phát hiện ảnh trùng, không dùng ETag)
+  @ApiProperty({
+    required: false,
+    example: ['a3f5…60 ký tự sha256'],
+    description: 'Băm sha256 nội dung ảnh gốc, cùng thứ tự với imageUrls',
+  })
+  @IsOptional()
+  @IsArray()
+  imageContentHashes?: string[];
+
   @ApiProperty({ example: 'https://cloudinary.com/img1.jpg' })
   @IsOptional()
   @IsString()

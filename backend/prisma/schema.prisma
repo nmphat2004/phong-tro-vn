@@ -467,11 +467,25 @@ model RoomImage {
   id        String  @id @default(uuid())
   roomId    String
   url       String
+  /// ETag của Cloudinary. **Không** dùng để phát hiện trùng — ETag sinh trên
+  /// bản đã nén nên ảnh cắt lại sẽ có ETag mới (`BR-FRAUD-011`).
   hash      String?
+  /// `BR-FRAUD-011`: băm sha256 **nội dung gốc** trước khi nén. Đây mới là thứ
+  /// dùng để phát hiện ảnh trùng giữa các tin (`FR-UPLOAD-007`).
+  contentHash String?
   isPrimary Boolean @default(false)
+
+  /// `BR-UPLOAD-001`: EXIF chỉ dùng **nội bộ** để đối chiếu vị trí, không hiển
+  /// thị công khai; ảnh trên CDN đã bị `strip_metadata`.
+  exifTakenAt DateTime?
+  exifLat     Decimal?  @db.Decimal(9, 6)
+  exifLng     Decimal?  @db.Decimal(9, 6)
+  /// `true` = ảnh không có EXIF — khả năng cao là ảnh chụp màn hình hoặc tải về.
+  exifMissing Boolean   @default(false)
 
   room Room @relation(fields: [roomId], references: [id], onDelete: Cascade)
 
+  @@index([contentHash])
   @@map("room_images")
 }
 

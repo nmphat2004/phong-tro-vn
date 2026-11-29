@@ -1,14 +1,24 @@
-import { Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { v2 as cloudinary } from 'cloudinary';
+import { contentHash, isTooSmall } from './image-hash';
 
 export interface UploadResult {
   url: string;
+  /** ETag của Cloudinary — giữ để tương thích chỗ đang đọc, **không** dùng để phát hiện trùng. */
   hash: string;
+  /**
+   * `BR-FRAUD-011`: băm **nội dung gốc** của file, không phải ETag. Đây mới là
+   * thứ dùng để phát hiện ảnh trùng — ETag sinh trên bản đã nén nên ảnh bị cắt
+   * lại rồi tải lên sẽ có ETag mới và lọt qua.
+   */
+  contentHash: string;
 }
 
 @Injectable()
 export class UploadService {
+  private readonly logger = new Logger(UploadService.name);
+
   constructor(private configService: ConfigService) {
     cloudinary.config({
       cloud_name: this.configService.get('CLOUDINARY_CLOUD_NAME'),
@@ -18,6 +28,17 @@ export class UploadService {
   }
 
   async uploadImage(file: Express.Multer.File): Promise<UploadResult> {
+    // REQ: BR-UPLOAD-002 (ảnh quá nhỏ gần như chắc chắn không phải ảnh phòng)
+    if (isTooSmall(file.buffer)) {
+      throw new BadRequestException(
+        'Ảnh quá nhỏ để làm ảnh tin đăng. Vui lòng dùng ảnh chụp thật, cạnh dài từ 400 pixel.',
+      );
+    }
+
+    // Băm TRƯỚC khi upload vì Cloudinary nén ảnh (`transformation`) làm mất
+    // thông tin gốc
+    const content = contentHash(file.buffer);
+
     return new Promise((resolve, reject) => {
       cloudinary.uploader
         .upload_stream(
@@ -27,6 +48,9 @@ export class UploadService {
               { width: 1280, height: 720, crop: 'fill' },
               { quality: 'auto' },
             ],
+            // `BR-UPLOAD-001`: không giữ GPS/EXIF công khai. `strip_metadata`
+            // bảo đảm toạ độ nhà người dùng không lộ ra CDN công khai.
+            strip_metadata: true,
           },
           (error, result) => {
             // eslint-disable-next-line @typescript-eslint/prefer-promise-reject-errors
@@ -35,6 +59,7 @@ export class UploadService {
               resolve({
                 url: result!.secure_url,
                 hash: result!.etag || '',
+                contentHash: content,
               });
           },
         )

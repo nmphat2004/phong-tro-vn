@@ -93,6 +93,8 @@ export async function createRoom(
             create: dto.imageUrls.map((url, index) => ({
               url,
               hash: dto.imageHashes?.[index] || null,
+              // REQ: BR-FRAUD-011 (băm nội dung gốc mới dùng để phát hiện trùng)
+              contentHash: dto.imageContentHashes?.[index] || null,
               isPrimary: url === dto.primaryImageUrl || index === 0,
             })),
           }

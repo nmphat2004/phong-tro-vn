@@ -1,6 +1,7 @@
 import { ConfigService } from '@nestjs/config';
 import { v2 as cloudinary } from 'cloudinary';
 import { UploadService } from './upload.service';
+import { contentHash } from './image-hash';
 
 jest.mock('cloudinary', () => ({
   v2: {
@@ -59,7 +60,12 @@ describe('UploadService (ENG-003)', () => {
     const file = { buffer: Buffer.from('anh') } as Express.Multer.File;
     const result = await service.uploadImage(file);
 
-    expect(result).toEqual({ url: 'https://cdn/x.jpg', hash: 'abc123' });
+    expect(result).toEqual({
+      url: 'https://cdn/x.jpg',
+      hash: 'abc123',
+      // BR-FRAUD-011: thêm băm nội dung gốc
+      contentHash: contentHash(Buffer.from('anh')),
+    });
     expect(cloudinaryMock.uploader.upload_stream).toHaveBeenCalledWith(
       expect.objectContaining({
         folder: 'phong_tro_vn/rooms',
@@ -121,9 +127,10 @@ describe('UploadService (ENG-003)', () => {
 
     const results = await service.uploadMultipleImages(files);
 
+    // BR-FRAUD-011: kết quả có thêm `contentHash` nên so khớp từng phần
     expect(results).toEqual([
-      { url: 'https://cdn/1.jpg', hash: 'h1' },
-      { url: 'https://cdn/2.jpg', hash: 'h2' },
+      expect.objectContaining({ url: 'https://cdn/1.jpg', hash: 'h1' }),
+      expect.objectContaining({ url: 'https://cdn/2.jpg', hash: 'h2' }),
     ]);
   });
 

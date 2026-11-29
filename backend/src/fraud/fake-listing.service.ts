@@ -143,25 +143,27 @@ export class FakeListingService {
     score += details.bulkPosting; // Cộng điểm phạt của Rule 5 vào tổng điểm
 
     // ── Rule 6: Ảnh trùng lặp với phòng khác trong hệ thống (0–60 điểm; docs/business-rules.md mục 5) ──
-    // Lọc lấy danh sách các mã băm ảnh (image hashes) hợp lệ từ các ảnh của phòng hiện tại
+    // REQ: BR-FRAUD-011 — so `contentHash` (băm nội dung gốc), KHÔNG so `hash`
+    // (ETag của bản đã nén). ETag sinh trên bản qua transformation nên ảnh bị
+    // cắt lại rồi tải lên sẽ có ETag mới và lọt qua kiểm trùng.
     const imageHashes = room.images
-      .map((img) => img.hash)
+      .map((img) => img.contentHash)
       .filter((h): h is string => !!h);
 
     let duplicateScore = 0; // Khởi tạo điểm phạt trùng ảnh
     let duplicateRooms: { id: string; title: string }[] = [];
     if (imageHashes.length > 0) {
-      // Tìm kiếm xem các mã băm ảnh này có xuất hiện ở các phòng trọ khác trong DB hay không
+      // Tìm kiếm xem ảnh có cùng NỘI DUNG này có xuất hiện ở các phòng khác không
       const duplicateImages = await this.prisma.roomImage.findMany({
         where: {
-          hash: { in: imageHashes }, // Mã băm trùng với danh sách của phòng hiện tại
+          contentHash: { in: imageHashes }, // Cùng nội dung gốc với ảnh của phòng này
           roomId: { not: room.id }, // Không thuộc về phòng trọ đang phân tích này
           room: {
             createdAt: { lt: room.createdAt }, // Chỉ phạt phòng tạo sau nếu trùng ảnh với phòng đầu
           },
         },
         select: {
-          hash: true,
+          contentHash: true,
           roomId: true,
           room: {
             select: { title: true, ownerId: true },

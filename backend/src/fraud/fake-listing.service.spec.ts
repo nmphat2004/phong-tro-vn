@@ -35,7 +35,7 @@ describe('FakeListingService (ENG-003)', () => {
       status: 'AVAILABLE',
       createdAt: roomDate,
       owner: { id: 'owner1', createdAt: oldDate },
-      images: [{ hash: 'h1' }, { hash: 'h2' }, { hash: 'h3' }],
+      images: [{ contentHash: 'h1' }, { contentHash: 'h2' }, { contentHash: 'h3' }],
       amenities: [],
       reviews: [],
       ...overrides,
@@ -65,7 +65,7 @@ describe('FakeListingService (ENG-003)', () => {
     prisma.room.findUnique.mockResolvedValue(makeRoom());
     prisma.roomImage.findMany.mockResolvedValue([
       {
-        hash: 'h1',
+        contentHash: 'h1',
         roomId: 'otherRoom',
         room: { title: 'Other', ownerId: 'owner2' },
       },
@@ -94,7 +94,7 @@ describe('FakeListingService (ENG-003)', () => {
       makeRoom({
         title: 'Phòng siêu rẻ miễn phí',
         description: 'Ngắn',
-        images: [{ hash: 'h1' }],
+        images: [{ contentHash: 'h1' }],
         lat: null,
         lng: null,
         owner: {
@@ -106,7 +106,7 @@ describe('FakeListingService (ENG-003)', () => {
     prisma.room.count.mockResolvedValue(12);
     prisma.roomImage.findMany.mockResolvedValue([
       {
-        hash: 'h1',
+        contentHash: 'h1',
         roomId: 'otherRoom',
         room: { title: 'Other', ownerId: 'owner2' },
       },
@@ -134,7 +134,7 @@ describe('FakeListingService (ENG-003)', () => {
     );
     prisma.roomImage.findMany.mockResolvedValue([
       {
-        hash: 'h1',
+        contentHash: 'h1',
         roomId: 'otherRoom',
         room: { title: 'Other', ownerId: 'owner2' },
       },
@@ -173,7 +173,7 @@ describe('FakeListingService (ENG-003)', () => {
     prisma.room.findUnique.mockResolvedValue(makeRoom({ status: 'AVAILABLE' }));
     prisma.roomImage.findMany.mockResolvedValue([
       {
-        hash: 'h1',
+        contentHash: 'h1',
         roomId: 'otherRoom',
         room: { title: 'Other', ownerId: 'owner2' },
       },
