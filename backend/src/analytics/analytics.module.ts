@@ -6,6 +6,7 @@ import {
 } from './price-badge.controller';
 import { PriceEstimateService } from './price-estimate.service';
 import { UtilityBenchmarkController } from './utility-benchmark.controller';
+import { CommuteController } from './commute.controller';
 import { UtilityBenchmarkService } from './utility-benchmark.service';
 import { SeasonalService } from './seasonal.service';
 import { NeighborhoodService } from './neighborhood.service';
@@ -19,6 +20,7 @@ import { GeocodingService } from './geocoding.service';
     PriceBadgeController,
     PriceEstimateWriteController,
     UtilityBenchmarkController,
+    CommuteController,
   ],
   providers: [
     SeasonalService,

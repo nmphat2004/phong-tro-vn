@@ -272,7 +272,34 @@ export class ChangeRoomStatusDto {
   status: RoomStatus;
 }
 
-export class SearchRoomDto {
+/**
+ * Bộ lọc thời gian đi làm (`FR-SEARCH-001`) — gắn vào `SearchRoomDto` qua kế thừa
+ * để giữ file này dưới trần và không phải sửa DTO tìm kiếm hiện có.
+ *
+ * `BR-SEARCH-002`: toạ độ nơi làm do người dùng cung cấp, hệ thống **không** gọi
+ * dịch vụ chỉ đường có phí.
+ */
+export class CommuteFilterDto {
+  @ApiProperty({ required: false, example: '10.7769' })
+  @IsOptional()
+  @Matches(/^-?\d{1,3}(\.\d{1,8})?$/, { message: 'Vĩ độ không hợp lệ' })
+  workplaceLat?: string;
+
+  @ApiProperty({ required: false, example: '106.7009' })
+  @IsOptional()
+  @Matches(/^-?\d{1,3}(\.\d{1,8})?$/, { message: 'Kinh độ không hợp lệ' })
+  workplaceLng?: string;
+
+  @ApiProperty({ required: false, example: 30, description: 'Số phút tối đa' })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(240)
+  maxCommute?: number;
+}
+
+export class SearchRoomDto extends CommuteFilterDto {
   @ApiProperty({ required: false, example: 'Quận 1' })
   @IsOptional()
   @IsString()

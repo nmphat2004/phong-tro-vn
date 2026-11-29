@@ -190,3 +190,25 @@ export const getUtilityBenchmark = async (
 	);
 	return res.data;
 };
+
+/** Ước lượng thời gian đi làm (`FR-SEARCH-001`). */
+export interface CommuteEstimate {
+	straightKm: number;
+	roadKm: number;
+	minutes: number;
+	isEstimate: true;
+	note: string;
+}
+
+export const getCommute = async (
+	fromLat: number,
+	fromLng: number,
+	toLat: number,
+	toLng: number,
+	hour?: number
+): Promise<CommuteEstimate | null> => {
+	const res = await api.get<CommuteEstimate | null>('/analytics/commute', {
+		params: { fromLat, fromLng, toLat, toLng, ...(hour ? { hour } : {}) },
+	});
+	return res.data;
+};

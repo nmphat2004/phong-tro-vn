@@ -1,6 +1,7 @@
 import { PrismaService } from 'src/prisma/prisma.service';
 import { SearchRoomDto } from './dto/room.dto';
 import { getDistrictSearchTerms } from './rooms.district-map';
+import { estimateCommute, withinCommute } from '../analytics/commute';
 
 /**
  * Tìm kiếm và lọc phòng đang hiện (ENG-001).
@@ -176,13 +177,49 @@ export async function searchRooms(prisma: PrismaService, dto: SearchRoomDto) {
     prisma.room.count({ where }),
   ]);
 
+  // REQ: FR-SEARCH-001 — lọc theo thời gian đi làm. Lọc SAU khi lấy trang vì
+  // ước lượng phút phụ thuộc giờ cao điểm, không diễn đạt được bằng SQL đơn
+  // giản. Đổi lại `meta.total` là của trang chưa lọc — `commuteFiltered: true`
+  // cho web biết để không hiện "trang 3/12" sai.
+  const workplaceLat = Number(dto.workplaceLat);
+  const workplaceLng = Number(dto.workplaceLng);
+  const hasCommuteFilter =
+    Number.isFinite(workplaceLat) &&
+    Number.isFinite(workplaceLng) &&
+    Boolean(dto.maxCommute);
+
+  if (!hasCommuteFilter) {
+    return {
+      data: rooms,
+      meta: {
+        total,
+        page,
+        limit,
+        totalPages: Math.ceil(total / limit),
+      },
+    };
+  }
+
+  const workplace = { lat: workplaceLat, lng: workplaceLng };
+  const filtered = rooms.filter((room) =>
+    withinCommute(room, workplace, dto.maxCommute as number),
+  );
+
   return {
-    data: rooms,
+    // Gắn thời gian đi làm cho từng tin để web hiện "≈ 22 phút"
+    data: filtered.map((room) => ({
+      ...room,
+      commute: estimateCommute(room, workplace),
+    })),
     meta: {
       total,
       page,
       limit,
       totalPages: Math.ceil(total / limit),
+      /** `true` = `total` chưa tính bộ lọc đi làm; `data` đã lọc. */
+      commuteFiltered: true,
+      /** Số tin còn lại sau khi lọc trong trang hiện tại. */
+      commuteCount: filtered.length,
     },
   };
 }

@@ -60,22 +60,11 @@ export async function readExif(buffer: Buffer): Promise<ImageExif> {
   }
 }
 
-/** Khoảng cách (km) giữa hai toạ độ, công thức haversine. */
-export function distanceKm(
-  a: { lat: number; lng: number },
-  b: { lat: number; lng: number },
-): number {
-  const R = 6371;
-  const toRad = (deg: number) => (deg * Math.PI) / 180;
-  const dLat = toRad(b.lat - a.lat);
-  const dLng = toRad(b.lng - a.lng);
+/** Khoảng cách (km) giữa hai toạ độ — dùng chung một bản haversine duy nhất. */
+import { computeHaversineKm } from '../rooms/rooms.distance';
 
-  const h =
-    Math.sin(dLat / 2) ** 2 +
-    Math.cos(toRad(a.lat)) * Math.cos(toRad(b.lat)) * Math.sin(dLng / 2) ** 2;
-
-  return Math.round(2 * R * Math.asin(Math.sqrt(h)) * 100) / 100;
-}
+/** Re-export de noi khac dung cung mot ban haversine. */
+export { computeHaversineKm as distanceKm };
 
 /**
  * Ảnh chụp cách địa chỉ tin bao xa — tín hiệu gian lận (`FR-UPLOAD-007`).
@@ -93,7 +82,7 @@ export function isPhotoFarFromRoom(
   if (exif.lat === null || exif.lng === null) return false;
   if (room.lat === null || room.lng === null) return false;
 
-  const km = distanceKm(
+  const km = computeHaversineKm(
     { lat: exif.lat, lng: exif.lng },
     { lat: room.lat, lng: room.lng },
   );
