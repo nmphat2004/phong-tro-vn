@@ -43,7 +43,7 @@ Cột "Trạng thái" chú thích file đã có nhãn `// SCR:` đầu chưa; đ
 | SCR-ADMIN-06 | Hàng chờ khiếu nại + SLA | `/admin/complaints` | đề xuất đợt 1 (`FR-TRUST-001`) |
 | SCR-USER-02 | Uy tín chủ phòng | `/profile`, khối trên `/rooms/[id]` | đề xuất đợt 1 (`FR-TRUST-003`) |
 | SCR-USER-03 | Mở và theo dõi khiếu nại | `/profile` | đề xuất đợt 1 (`FR-TRUST-001`) |
-| SCR-ROOM-08 | Tổng chi phí tháng | khối trên `/rooms/[id]` | đề xuất đợt 2 (`FR-MONEY-001`) |
+| SCR-ROOM-08 | Chi phí mỗi tháng | khối trên `/rooms/[id]` | `(main)` | `rooms` (`GET /rooms/:id/cost-breakdown`, `PUT /rooms/:id/costs`) | **đã có** (`FR-MONEY-001`): `RoomCostBreakdown` hiện **khoảng** 3 mức + giả định + đơn vị từng khoản + phí một lần tách riêng + cảnh báo khoản tin chưa khai; có nút đổi số người. Chưa có form khai khoản cho chủ phòng. |
 | SCR-ROOM-10 | Gần trường | khối trên `/rooms`, `/rooms/[id]` | đề xuất đợt 4 (`FR-SEARCH-002`) |
 | SCR-ANALYTICS-04 | Mặt bằng giá và điện nước theo quận | `/prices/[district]` | đề xuất đợt 2 (`FR-MONEY-003`) |
 | SCR-MONEY-01 | Hợp đồng thuê | `/lease/[contractId]` | `(main)` | `lease` (`GET /lease`, `GET /lease/:id`, `POST /lease`, `POST /lease/:id/sign`, `POST /lease/:id/amendments`, `GET /lease/:id/pdf`) | **đã có** (`FR-LEASE-001`): xem các bên, phòng, thời hạn, tiền, điều khoản, phụ lục; xác nhận ký; tải PDF. Chưa có màn tạo hợp đồng (hiện tạo qua API). |

@@ -52,6 +52,7 @@ npx prisma db seed                     # chạy prisma/seed.ts
 - `chat.gateway.ts` tắt 5 luật ESLint (`no-floating-promises`, `no-unsafe-*`, `require-await`) và dùng `console.log`: không chép mẫu này.
 - `docker-compose.yml` dùng biến môi trường `${POSTGRES_PASSWORD}` (mẫu ở `backend/.env.example`, `ENG-006` đã xong); `backend/.env` có mật khẩu DB thật — không đọc/in, không commit.
 - `schema.prisma` đã đồng bộ 7 migration (`ENG-002`/`API-001`); kiểm `npx prisma migrate diff` khi thêm migration mới.
+- **Thêm route mới thì phải `npm run build` rồi khởi động lại backend** trước khi chạy E2E. `node dist/main.js` chạy code trong `dist/`, không phải `src/` — quên build thì route mới trả **404** dù code đúng và `tsc` sạch. Bẫy này đã gặp 2 lần trong một phiên (route hoá đơn, route chi phí).
 
 ## Báo xong
 

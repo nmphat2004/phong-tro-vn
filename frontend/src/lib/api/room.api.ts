@@ -109,3 +109,52 @@ export const createMeterReading = async (
 	);
 	return res.data;
 };
+
+/** Một khoản chi phí của tin (`FR-MONEY-001`). */
+export interface CostLine {
+	kind: string;
+	label: string;
+	amount: string;
+	unit: string;
+	unitLabel: string;
+	fixed: boolean;
+	oneTime: boolean;
+	perLevel: { low: string; medium: string; high: string } | null;
+	note?: string | null;
+}
+
+/** Bảng tổng chi phí tháng — luôn là **khoảng** (`BR-MONEY-007`). */
+export interface CostBreakdown {
+	total: { low: string; medium: string; high: string };
+	fixedTotal: string;
+	oneTimeTotal: string;
+	lines: CostLine[];
+	assumptions: {
+		occupants: number;
+		electricityPerPerson: { low: number; medium: number; high: number };
+		waterPerPerson: { low: number; medium: number; high: number };
+	};
+	/** Câu giải thích giả định — bắt buộc hiện cùng con số. */
+	explanation: string;
+	/** Khoản tin CHƯA khai, để người xem biết còn thiếu gì. */
+	missingKinds: string[];
+}
+
+export const getCostBreakdown = async (
+	roomId: string,
+	occupants?: number
+): Promise<CostBreakdown> => {
+	const res = await api.get<CostBreakdown>(
+		`/rooms/${roomId}/cost-breakdown`,
+		{ params: occupants ? { occupants } : {} }
+	);
+	return res.data;
+};
+
+export const replaceCostItems = async (
+	roomId: string,
+	items: { kind: string; amount: string; unit: string; note?: string }[]
+): Promise<CostLine[]> => {
+	const res = await api.put<CostLine[]>(`/rooms/${roomId}/costs`, { items });
+	return res.data;
+};
