@@ -5,15 +5,18 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { Heart, Loader2, Lock, UserCheck } from 'lucide-react';
+import { Ban, Heart, Loader2, Lock, UserCheck } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { formatMoney } from '@/lib/money-format';
 import {
+	blockRoommate,
 	expressRoommateInterest,
+	getMyRoommateBlocks,
 	getMyRoommateProfile,
 	getRoommateSuggestions,
+	unblockRoommate,
 	upsertRoommateProfile,
 	type RoommateSuggestion,
 } from '@/lib/api/room.api';
@@ -64,6 +67,21 @@ export function RoommateFinder() {
 		onError: () => toast.error(M.interestFailed),
 	});
 
+	// REQ: BR-REC-002 — hỏi trước khi chặn: chặn ẩn cả hai chiều, khó lấy lại
+	const blockMutation = useMutation({
+		mutationFn: (userId: string) => blockRoommate(userId),
+		onSuccess: () => {
+			queryClient.invalidateQueries({ queryKey: ['roommate-suggestions'] });
+			queryClient.invalidateQueries({ queryKey: ['roommate-blocks'] });
+			toast.success(M.blocked);
+		},
+		onError: () => toast.error(M.blockFailed),
+	});
+
+	const handleBlock = (userId: string) => {
+		if (confirm(M.blockConfirm)) blockMutation.mutate(userId);
+	};
+
 	if (isLoading) {
 		return (
 			<div className='space-y-3'>
@@ -105,14 +123,63 @@ export function RoommateFinder() {
 									onInterest={() =>
 										interestMutation.mutate(suggestion.userId)
 									}
-									busy={interestMutation.isPending}
+									onBlock={() => handleBlock(suggestion.userId)}
+									busy={interestMutation.isPending || blockMutation.isPending}
 								/>
 							))}
 						</ul>
 					)}
 				</section>
 			)}
+
+			{/* REQ: BR-REC-002 — bỏ chặn được. Không có khối này thì chặn là
+			    vĩnh viễn: người dùng bấm nhầm không có đường lấy lại. */}
+			{profile && <BlockedList />}
 		</div>
+	);
+}
+
+/** Người tôi đã chặn, kèm nút bỏ chặn (`BR-REC-002`). */
+function BlockedList() {
+	const queryClient = useQueryClient();
+
+	const { data: blocks = [] } = useQuery({
+		queryKey: ['roommate-blocks'],
+		queryFn: getMyRoommateBlocks,
+		retry: false,
+	});
+
+	const unblockMutation = useMutation({
+		mutationFn: (blockedId: string) => unblockRoommate(blockedId),
+		onSuccess: () => {
+			queryClient.invalidateQueries({ queryKey: ['roommate-blocks'] });
+			queryClient.invalidateQueries({ queryKey: ['roommate-suggestions'] });
+			toast.success(M.unblocked);
+		},
+	});
+
+	if (blocks.length === 0) return null;
+
+	return (
+		<section>
+			<h2 className='font-bold mb-2'>{M.blocksTitle}</h2>
+			<ul className='space-y-2'>
+				{blocks.map((block) => (
+					<li
+						key={block.blockedId}
+						className='p-3 rounded-xl border border-border/60 flex items-center justify-between gap-3'>
+						<span className='text-sm'>{block.fullName}</span>
+						<Button
+							size='sm'
+							variant='outline'
+							disabled={unblockMutation.isPending}
+							onClick={() => unblockMutation.mutate(block.blockedId)}>
+							{M.unblock}
+						</Button>
+					</li>
+				))}
+			</ul>
+		</section>
 	);
 }
 
@@ -280,10 +347,12 @@ function ProfileForm({
 function SuggestionRow({
 	suggestion,
 	onInterest,
+	onBlock,
 	busy,
 }: {
 	suggestion: RoommateSuggestion;
 	onInterest: () => void;
+	onBlock: () => void;
 	busy: boolean;
 }) {
 	const alreadyInterested = suggestion.reasons.some((reason) =>
@@ -331,6 +400,18 @@ function SuggestionRow({
 						{M.interest}
 					</>
 				)}
+			</Button>
+
+			{/* REQ: BR-REC-002 — chặn người quấy rối. Gợi ý ẩn cả hai chiều, nên
+			    đây là cách duy nhất để ngừng thấy một người cụ thể. */}
+			<Button
+				size='sm'
+				variant='ghost'
+				className='h-7 px-2 text-[11px] text-muted-foreground hover:text-destructive'
+				disabled={busy}
+				onClick={onBlock}>
+				<Ban className='w-3.5 h-3.5 mr-1' />
+				{M.block}
 			</Button>
 		</li>
 	);

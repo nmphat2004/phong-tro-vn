@@ -428,3 +428,34 @@ export const expressRoommateInterest = async (
 	const res = await api.post('/roommates/interest', { toUserId });
 	return res.data;
 };
+
+/** Một người tôi đã chặn (`BR-REC-002`). */
+export interface RoommateBlock {
+	blockedId: string;
+	fullName: string;
+	avatarUrl: string | null;
+	reason: string | null;
+	createdAt: string;
+}
+
+export const getMyRoommateBlocks = async (): Promise<RoommateBlock[]> => {
+	const res = await api.get<RoommateBlock[]>('/roommates/blocks');
+	return res.data;
+};
+
+/**
+ * Chặn một người (`BR-REC-002`).
+ *
+ * Chặn **có hướng** nhưng gợi ý ẩn **cả hai chiều** — backend gom cả "tôi chặn
+ * họ" và "họ chặn tôi", vì gợi ý là nơi hai bên nhìn thấy nhau.
+ */
+export const blockRoommate = async (
+	blockedId: string,
+	reason?: string
+): Promise<void> => {
+	await api.post('/roommates/blocks', { blockedId, ...(reason ? { reason } : {}) });
+};
+
+export const unblockRoommate = async (blockedId: string): Promise<void> => {
+	await api.delete(`/roommates/blocks/${blockedId}`);
+};

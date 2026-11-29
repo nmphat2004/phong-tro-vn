@@ -39,4 +39,14 @@ export const ROOMMATE_MESSAGES = {
 	waitingOther: 'Đã bày tỏ. Chờ người kia phản hồi.',
 	sharedBudget: 'Ngân sách chung',
 	sharedDistricts: 'Cùng khu vực',
+	// BR-REC-002: chặn người dùng
+	block: 'Chặn',
+	blockConfirm:
+		'Chặn người này? Hai bạn sẽ không thấy nhau trong gợi ý ở ghép nữa, cả hai chiều.',
+	blocked: 'Đã chặn',
+	blockFailed: 'Không chặn được',
+	unblock: 'Bỏ chặn',
+	unblocked: 'Đã bỏ chặn',
+	blocksTitle: 'Người đã chặn',
+	blocksEmpty: 'Bạn chưa chặn ai.',
 } as const;
