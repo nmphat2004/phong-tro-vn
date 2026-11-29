@@ -1,4 +1,104 @@
 import { createHash } from 'node:crypto';
+import exifr from 'exifr';
+
+/** EXIF đọc được từ ảnh — chỉ phần cần cho `FR-UPLOAD-007`. */
+export interface ImageExif {
+  /** Thời điểm chụp, `null` nếu ảnh không có EXIF. */
+  takenAt: Date | null;
+  /** Toạ độ GPS lúc chụp, `null` nếu không có. */
+  lat: number | null;
+  lng: number | null;
+  /** `true` = không đọc được EXIF — khả năng cao là ảnh chụp màn hình / tải về. */
+  missing: boolean;
+}
+
+/**
+ * Đọc EXIF của ảnh (`FR-UPLOAD-007`).
+ *
+ * **`BR-UPLOAD-001`: chỉ dùng NỘI BỘ.** Toạ độ GPS trong EXIF là vị trí nhà của
+ * người dùng — tuyệt đối không trả ra API công khai, chỉ dùng để đối chiếu với
+ * địa chỉ tin. Ảnh trên CDN đã bị `strip_metadata`.
+ *
+ * Ảnh chụp lại màn hình, ảnh tải từ trang web, ảnh cắt lại bằng công cụ online
+ * **không có** EXIF — đó là tín hiệu gian lận mà `FR-UPLOAD-007` cần (`BR-FRAUD-010`).
+ *
+ * Không đọc được thì trả `missing: true` chứ **không ném lỗi**: ảnh hỏng EXIF
+ * vẫn có thể là ảnh thật (một số điện thoại xoá EXIF khi chia sẻ).
+ */
+export async function readExif(buffer: Buffer): Promise<ImageExif> {
+  try {
+    const parsed = await exifr.parse(buffer, {
+      pick: ['DateTimeOriginal', 'CreateDate', 'GPSLatitude', 'GPSLongitude'],
+      gps: true,
+    });
+
+    if (!parsed) {
+      return { takenAt: null, lat: null, lng: null, missing: true };
+    }
+
+    const takenAt =
+      parsed.DateTimeOriginal instanceof Date
+        ? parsed.DateTimeOriginal
+        : parsed.CreateDate instanceof Date
+          ? parsed.CreateDate
+          : null;
+
+    const lat = typeof parsed.latitude === 'number' ? parsed.latitude : null;
+    const lng = typeof parsed.longitude === 'number' ? parsed.longitude : null;
+
+    return {
+      takenAt,
+      lat,
+      lng,
+      // Chỉ có ngày chụp mà không có GPS vẫn là "có EXIF" — ảnh chụp thật
+      // thường có ngày; ảnh chụp màn hình thì không có gì.
+      missing: takenAt === null && lat === null,
+    };
+  } catch {
+    // Ảnh không phải JPEG/HEIC hoặc EXIF hỏng — coi là thiếu, không chặn
+    return { takenAt: null, lat: null, lng: null, missing: true };
+  }
+}
+
+/** Khoảng cách (km) giữa hai toạ độ, công thức haversine. */
+export function distanceKm(
+  a: { lat: number; lng: number },
+  b: { lat: number; lng: number },
+): number {
+  const R = 6371;
+  const toRad = (deg: number) => (deg * Math.PI) / 180;
+  const dLat = toRad(b.lat - a.lat);
+  const dLng = toRad(b.lng - a.lng);
+
+  const h =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(toRad(a.lat)) * Math.cos(toRad(b.lat)) * Math.sin(dLng / 2) ** 2;
+
+  return Math.round(2 * R * Math.asin(Math.sqrt(h)) * 100) / 100;
+}
+
+/**
+ * Ảnh chụp cách địa chỉ tin bao xa — tín hiệu gian lận (`FR-UPLOAD-007`).
+ *
+ * `BR-FRAUD-010`: ảnh chụp ở nơi khác hẳn địa chỉ tin là dấu hiệu ảnh lấy từ
+ * nguồn khác. Ngưỡng 50 km vì người chụp có thể ở ngoại thành khi chụp, còn
+ * ảnh lấy từ tỉnh khác thì thường cách hàng trăm km.
+ */
+export const MAX_PHOTO_DISTANCE_KM = 50;
+
+export function isPhotoFarFromRoom(
+  exif: ImageExif,
+  room: { lat: number | null; lng: number | null },
+): boolean {
+  if (exif.lat === null || exif.lng === null) return false;
+  if (room.lat === null || room.lng === null) return false;
+
+  const km = distanceKm(
+    { lat: exif.lat, lng: exif.lng },
+    { lat: room.lat, lng: room.lng },
+  );
+  return km > MAX_PHOTO_DISTANCE_KM;
+}
 
 /**
  * Băm **nội dung gốc** của file ảnh (`BR-FRAUD-011`).

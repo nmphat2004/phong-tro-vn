@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { RoomStatus } from '@prisma/client';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { CreateRoomDto, SearchRoomDto, UpdateRoomDto } from './dto/room.dto';
@@ -12,6 +12,7 @@ import {
 } from './rooms.write';
 import { reportRoom } from './rooms.report';
 import { getQuota } from './rooms.quota';
+import { NotificationsService } from '../notifications/notifications.service';
 import {
   CreateMeterReadingInput,
   listMeterReadings,
@@ -25,9 +26,12 @@ import {
  */
 @Injectable()
 export class RoomsService {
+  private readonly logger = new Logger(RoomsService.name);
+
   constructor(
     private prisma: PrismaService,
     private fakeListingService: FakeListingService,
+    private notifications: NotificationsService,
   ) {}
 
   async create(ownerId: string, dto: CreateRoomDto) {
@@ -35,7 +39,10 @@ export class RoomsService {
   }
 
   async update(id: string, ownerId: string, dto: UpdateRoomDto) {
-    return updateRoom(this.prisma, this.fakeListingService, id, ownerId, dto);
+    return updateRoom(this.prisma, this.fakeListingService, id, ownerId, dto, {
+      notifications: this.notifications,
+      logger: this.logger,
+    });
   }
 
   async remove(

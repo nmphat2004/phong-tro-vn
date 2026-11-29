@@ -65,6 +65,11 @@ describe('UploadService (ENG-003)', () => {
       hash: 'abc123',
       // BR-FRAUD-011: thêm băm nội dung gốc
       contentHash: contentHash(Buffer.from('anh')),
+      // FR-UPLOAD-007: thêm EXIF; buffer 'anh' không phải ảnh nên thiếu EXIF
+      exifTakenAt: null,
+      exifLat: null,
+      exifLng: null,
+      exifMissing: true,
     });
     expect(cloudinaryMock.uploader.upload_stream).toHaveBeenCalledWith(
       expect.objectContaining({

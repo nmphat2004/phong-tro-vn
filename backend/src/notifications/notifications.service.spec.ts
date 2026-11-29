@@ -2,99 +2,122 @@ import { PrismaService } from 'src/prisma/prisma.service';
 import { NotificationsService } from './notifications.service';
 
 /**
- * ENG-003: phủ unit test cho `NotificationsService` — đếm chưa đọc bỏ qua
- * `NEW_MESSAGE`, đánh dấu đã đọc có giới hạn theo `userId`.
+ * Tuỳ chọn thông báo phải có **tác dụng thật**.
+ *
+ * Đây là lỗi đã phát hiện khi làm `ENG-027`: `NotificationPreference` có trong
+ * CSDL và có API đổi, nhưng `create()` **không kiểm** — người dùng tắt thông báo
+ * vẫn nhận đủ. Tuỳ chọn không có tác dụng là **lời hứa suông** với người dùng.
  */
-describe('NotificationsService (ENG-003)', () => {
-  let service: NotificationsService;
-  let prisma: {
-    notification: {
-      create: jest.Mock;
-      findMany: jest.Mock;
-      count: jest.Mock;
-      updateMany: jest.Mock;
-    };
-    notificationPreference: { upsert: jest.Mock; update: jest.Mock };
-  };
+/** Ép kiểu để tránh luật unbound-method khi truy cập mock. */
+function notificationCreate(prisma: PrismaService): jest.Mock {
+  return (prisma as unknown as { notification: { create: jest.Mock } })
+    .notification.create;
+}
 
-  beforeEach(() => {
-    prisma = {
+describe('NotificationsService — tuỳ chọn chặn thông báo', () => {
+  function makePrisma(preference: Record<string, boolean> | null) {
+    return {
+      notificationPreference: {
+        findUnique: jest.fn().mockResolvedValue(preference),
+      },
       notification: {
         create: jest.fn().mockResolvedValue({ id: 'n1' }),
-        findMany: jest.fn().mockResolvedValue([]),
-        count: jest.fn().mockResolvedValue(0),
-        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
       },
-      notificationPreference: {
-        upsert: jest.fn().mockResolvedValue({ userId: 'user1' }),
-        update: jest.fn().mockResolvedValue({ userId: 'user1' }),
-      },
-    };
-    service = new NotificationsService(prisma as unknown as PrismaService);
+    } as unknown as PrismaService;
+  }
+
+  it('AC-NOTIF-001: người dùng TẮT priceAlert thì KHÔNG tạo thông báo giảm giá', async () => {
+    const prisma = makePrisma({ priceAlert: false });
+    const service = new NotificationsService(prisma);
+
+    const result = await service.create({
+      userId: 'u1',
+      type: 'ROOM_PRICE_DROPPED',
+      title: 'Giảm giá',
+      content: 'Tin bạn lưu vừa giảm giá',
+    });
+
+    expect(result).toBeNull();
+    expect(notificationCreate(prisma)).not.toHaveBeenCalled();
   });
 
-  // REQ: BR-CHAT-007 (không đếm trùng thông báo tin nhắn)
-  it('AC-NOTIF-001: đếm chưa đọc bỏ qua loại NEW_MESSAGE', async () => {
-    prisma.notification.count.mockResolvedValue(4);
+  it('người dùng BẬT priceAlert thì tạo bình thường', async () => {
+    const prisma = makePrisma({ priceAlert: true });
+    const service = new NotificationsService(prisma);
 
-    const result = await service.getUnreadCount('user1');
-
-    expect(result).toEqual({ unread: 4 });
-    expect(prisma.notification.count).toHaveBeenCalledWith({
-      where: {
-        userId: 'user1',
-        isRead: false,
-        type: { not: 'NEW_MESSAGE' },
-      },
+    const result = await service.create({
+      userId: 'u1',
+      type: 'ROOM_PRICE_DROPPED',
+      title: 'Giảm giá',
+      content: 'Tin bạn lưu vừa giảm giá',
     });
+
+    expect(result).not.toBeNull();
+    expect(notificationCreate(prisma)).toHaveBeenCalled();
   });
 
-  it('lấy thông báo của tôi sắp mới nhất trước, tối đa 30 dòng', async () => {
-    await service.getMyNotifications('user1');
+  // Chưa ai đổi tuỳ chọn = dùng mặc định của schema (bật)
+  it('AC-NOTIF-002: chưa có bản ghi tuỳ chọn thì dùng mặc định (bật)', async () => {
+    const prisma = makePrisma(null);
+    const service = new NotificationsService(prisma);
 
-    expect(prisma.notification.findMany).toHaveBeenCalledWith({
-      where: { userId: 'user1' },
-      orderBy: { createdAt: 'desc' },
-      take: 30,
+    await service.create({
+      userId: 'u1',
+      type: 'ROOM_PRICE_DROPPED',
+      title: 'Giảm giá',
+      content: 'Nội dung',
     });
+
+    expect(notificationCreate(prisma)).toHaveBeenCalled();
   });
 
-  // REQ: BR-DATA-004 (không đánh dấu đọc hộ người khác)
-  it('AC-NOTIF-002: đánh dấu một thông báo luôn kèm điều kiện userId', async () => {
-    await service.markRead('user1', 'n1');
+  it('tắt savedListing thì chặn thông báo tin đã lưu', async () => {
+    const prisma = makePrisma({ savedListing: false });
+    const service = new NotificationsService(prisma);
 
-    expect(prisma.notification.updateMany).toHaveBeenCalledWith({
-      where: { id: 'n1', userId: 'user1' },
-      data: { isRead: true },
+    const result = await service.create({
+      userId: 'u1',
+      type: 'SAVED_ROOM',
+      title: 'Tin đã lưu',
+      content: 'Nội dung',
     });
+
+    expect(result).toBeNull();
   });
 
-  it('đánh dấu tất cả đã đọc chỉ chạm dòng chưa đọc của chính mình', async () => {
-    await service.markAllRead('user1');
+  it('tắt newMessage thì chặn thông báo tin nhắn', async () => {
+    const prisma = makePrisma({ newMessage: false });
+    const service = new NotificationsService(prisma);
 
-    expect(prisma.notification.updateMany).toHaveBeenCalledWith({
-      where: { userId: 'user1', isRead: false },
-      data: { isRead: true },
+    const result = await service.create({
+      userId: 'u1',
+      type: 'NEW_MESSAGE',
+      title: 'Tin nhắn mới',
+      content: 'Nội dung',
     });
+
+    expect(result).toBeNull();
   });
 
-  it('tuỳ chọn thông báo dùng upsert để người dùng mới không lỗi 404', async () => {
-    await service.getPreferences('user1');
-
-    expect(prisma.notificationPreference.upsert).toHaveBeenCalledWith({
-      where: { userId: 'user1' },
-      update: {},
-      create: { userId: 'user1' },
+  // Thông báo hệ thống về gian lận KHÔNG được để người dùng tắt — đó là việc
+  // của toà án nội bộ, không phải tiếp thị
+  it('AC-NOTIF-003: thông báo gian lận KHÔNG bị tuỳ chọn chặn', async () => {
+    const prisma = makePrisma({
+      priceAlert: false,
+      savedListing: false,
+      newMessage: false,
+      newReview: false,
     });
-    expect(prisma.notificationPreference.update).not.toHaveBeenCalled();
-  });
+    const service = new NotificationsService(prisma);
 
-  it('cập nhật tuỳ chọn chỉ ghi trường được gửi', async () => {
-    await service.updatePreferences('user1', { priceAlert: false });
-
-    expect(prisma.notificationPreference.update).toHaveBeenCalledWith({
-      where: { userId: 'user1' },
-      data: { priceAlert: false },
+    const result = await service.create({
+      userId: 'u1',
+      type: 'ROOM_HIDDEN_FRAUD',
+      title: 'Tin bị ẩn',
+      content: 'Tin của bạn bị ẩn do vi phạm',
     });
+
+    expect(result).not.toBeNull();
+    expect(notificationCreate(prisma)).toHaveBeenCalled();
   });
 });

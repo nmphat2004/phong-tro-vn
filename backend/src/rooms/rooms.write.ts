@@ -4,14 +4,16 @@ import {
   Logger,
   NotFoundException,
 } from '@nestjs/common';
-import { RoomStatus } from '@prisma/client';
+import { RoomStatus, Prisma } from '@prisma/client';
 import { ROOM_STATUS_LABELS } from '@phongtro/shared-types';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { CreateRoomDto, UpdateRoomDto } from './dto/room.dto';
 import { FakeListingService } from '../fraud/fake-listing.service';
 import { canOwnerChangeStatus } from './room-status';
 import { assertCanCreateRoom } from './rooms.quota';
+import { notifyPriceDrop } from './rooms.price-alert';
 import { CAPABILITIES, can } from '../auth/capabilities';
+import type { NotificationsService } from '../notifications/notifications.service';
 
 const logger = new Logger('RoomsWrite');
 
@@ -142,12 +144,24 @@ export async function createRoom(
   return updatedRoom || room;
 }
 
+/**
+ * Phụ thuộc phụ của `updateRoom`, gom lại để không vượt trần 5 tham số.
+ *
+ * `notifications` + `logger` phục vụ `FR-MONEY-002` (báo giảm giá); logger để
+ * lỗi gửi thông báo còn vết mà **không** làm hỏng việc cập nhật tin.
+ */
+export interface UpdateRoomDeps {
+  notifications: NotificationsService;
+  logger: { warn: (message: string) => void };
+}
+
 export async function updateRoom(
   prisma: PrismaService,
   fakeListingService: FakeListingService,
   id: string,
   ownerId: string,
   dto: UpdateRoomDto,
+  deps: UpdateRoomDeps,
 ) {
   // Chủ phòng không tự đặt trạng thái qua API sửa tin (BR-ROOM-004).
   // Đổi trạng thái đi qua `changeOwnerRoomStatus` để kiểm bảng chuyển (BR-ROOM-005).
@@ -192,6 +206,18 @@ export async function updateRoom(
 
   // Tự động phân tích lại tin đăng ảo sau khi chỉnh sửa
   await analyzeRoomQuietly(prisma, fakeListingService, id, 'update');
+
+  // REQ: FR-MONEY-002 — chủ hạ giá thì báo cho người đã lưu tin. Chỉ báo khi
+  // giảm từ 1% trở lên: sửa vài nghìn đồng không đáng đánh thức ai, và báo
+  // những thay đổi đó sẽ làm người ta tắt thông báo rồi bỏ lỡ lần giảm thật.
+  if (rest.price) {
+    await notifyPriceDrop(prisma, deps.notifications, deps.logger, {
+      roomId: id,
+      roomTitle: room.title,
+      oldPrice: room.price,
+      newPrice: new Prisma.Decimal(rest.price),
+    });
+  }
 
   // Lấy lại phòng đã được cập nhật trạng thái
   const finalRoom = await prisma.room.findUnique({

@@ -57,6 +57,8 @@ enum NotificationType {
   ROOM_HIDDEN_FRAUD
   ROOM_PENDING_FRAUD
   ROOM_APPROVED_FRAUD
+  /// `FR-MONEY-002`: chủ phòng hạ giá tin — báo cho người đã lưu tin.
+  ROOM_PRICE_DROPPED
 }
 
 /// API-002: sắc thái đánh giá do AI chấm, thay cột `Review.sentiment` tự do.

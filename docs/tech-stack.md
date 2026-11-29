@@ -77,6 +77,8 @@ Trạng thái: **Đang dùng** = có trong code hoặc cấu hình; **Khai nhưn
 | `nodemailer`, `@types/nodemailer` | `^8.0.7`, `^8.0.0` | 8.0.7, 8.0.7 | Gửi mã đặt lại mật khẩu qua Gmail | Đang dùng |
 | `axios` | `^1.15.2` | 1.15.2 | Gọi Nominatim và Overpass | Đang dùng |
 | `reflect-metadata`, `rxjs` | `^0.2.2`, `^7.8.1` | 0.2.2, 7.8.2 | Nest bắt buộc | Đang dùng |
+| `@nestjs/schedule` | `6.0.1` (ghim) | 6.0.1 | Job theo lịch: tính lại điểm uy tín, tính lại ước lượng giá (`FR-TRUST-003`, `FR-PRICE-004`) | Đang dùng |
+| `exifr` | `7.1.3` (ghim) | 7.1.3 | Đọc EXIF ảnh trước khi nén: ngày chụp, GPS, cờ thiếu EXIF (`FR-UPLOAD-007`) | Đang dùng |
 | `@nestjs/cli` | `^11.0.0` | 11.0.16 | `nest build`, `nest start` | Đang dùng |
 | `jest`, `ts-jest`, `@types/jest`, `supertest` | `^30.0.0`, `^29.2.5`, `^30.0.0`, `^7.0.0` | 30.3.0, 29.4.6, 30.x, 7.2.2 | 23 suite / 158 unit test (`backend/src/**/*.spec.ts`) + 10 test E2E API (`backend/test/app.e2e-spec.ts`) | Đang dùng |
 | `eslint`, `typescript-eslint`, `eslint-config-prettier`, `eslint-plugin-prettier` | `^9.18.0`, `^8.20.0`, `^10.0.1`, `^5.2.2` | 9.39.4, 8.57.0, 10.1.8, — | Lint backend; nhiều file tắt luật bằng `eslint-disable` | Đang dùng |

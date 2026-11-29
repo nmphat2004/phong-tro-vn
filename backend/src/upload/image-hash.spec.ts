@@ -1,4 +1,12 @@
-import { contentHash, isTooSmall, readImageSize } from './image-hash';
+import {
+  MAX_PHOTO_DISTANCE_KM,
+  contentHash,
+  distanceKm,
+  isPhotoFarFromRoom,
+  isTooSmall,
+  readExif,
+  readImageSize,
+} from './image-hash';
 
 /**
  * FR-UPLOAD-007 / `BR-FRAUD-011`: băm **nội dung gốc** của ảnh.
@@ -126,6 +134,92 @@ describe('image-hash (FR-UPLOAD-007)', () => {
     // Không đọc được kích thước thì KHÔNG chặn — tránh chặn oan định dạng lạ
     it('định dạng lạ thì không chặn', () => {
       expect(isTooSmall(Buffer.from('dinh-dang-la'))).toBe(false);
+    });
+  });
+});
+
+/**
+ * FR-UPLOAD-007: đọc EXIF — phần cần thư viện `exifr` (đã cài theo yêu cầu).
+ *
+ * `BR-UPLOAD-001`: GPS **chỉ dùng nội bộ**, không trả ra API công khai.
+ * `BR-FRAUD-010`: ảnh thiếu EXIF là tín hiệu nhẹ (ảnh chụp màn hình / tải về).
+ */
+describe('image-hash — EXIF (FR-UPLOAD-007)', () => {
+  it('ảnh không phải JPEG/EXIF thì báo thiếu, không ném lỗi', async () => {
+    const exif = await readExif(Buffer.from('khong-phai-anh'));
+
+    expect(exif.missing).toBe(true);
+    expect(exif.takenAt).toBeNull();
+    expect(exif.lat).toBeNull();
+  });
+
+  // Test với ảnh JPEG thật cần fixture nhị phân — chưa có trong repo. Hành vi
+  // đọc EXIF của ảnh thật do chính `exifr` bảo đảm; ở đây kiểm phần QUAN TRỌNG
+  // NHẤT với hệ thống: ảnh không đọc được thì KHÔNG chặn và KHÔNG làm sập.
+  it('ảnh JPEG không có EXIF thì báo thiếu, không ném lỗi', async () => {
+    // JPEG tối thiểu chỉ có SOI + EOI, không có APP1
+    const plainJpeg = Buffer.from([0xff, 0xd8, 0xff, 0xd9]);
+    const exif = await readExif(plainJpeg);
+
+    expect(exif.missing).toBe(true);
+  });
+
+  it('buffer rỗng không làm sập', async () => {
+    await expect(readExif(Buffer.alloc(0))).resolves.toMatchObject({
+      missing: true,
+    });
+  });
+
+  describe('khoảng cách ảnh so với tin', () => {
+    it('AC-EXIF-001: ảnh chụp cùng thành phố thì không coi là xa', () => {
+      // Quận 1 và Quận 7, TP.HCM — khoảng 7 km
+      const far = isPhotoFarFromRoom(
+        { takenAt: new Date(), lat: 10.7769, lng: 106.7009, missing: false },
+        { lat: 10.7295, lng: 106.7215 },
+      );
+
+      expect(far).toBe(false);
+    });
+
+    // BR-FRAUD-010: ảnh lấy từ tỉnh khác là dấu hiệu ảnh không có thật
+    it('AC-EXIF-002: ảnh chụp ở tỉnh khác (Hà Nội vs TP.HCM) là quá xa', () => {
+      const far = isPhotoFarFromRoom(
+        { takenAt: new Date(), lat: 21.0285, lng: 105.8542, missing: false },
+        { lat: 10.7769, lng: 106.7009 },
+      );
+
+      expect(far).toBe(true);
+    });
+
+    it('ảnh không có GPS thì KHÔNG kết luận xa (không chặn oan)', () => {
+      expect(
+        isPhotoFarFromRoom(
+          { takenAt: null, lat: null, lng: null, missing: true },
+          { lat: 10.7769, lng: 106.7009 },
+        ),
+      ).toBe(false);
+    });
+
+    it('tin không có toạ độ thì không so được', () => {
+      expect(
+        isPhotoFarFromRoom(
+          { takenAt: new Date(), lat: 21.0285, lng: 105.8542, missing: false },
+          { lat: null, lng: null },
+        ),
+      ).toBe(false);
+    });
+
+    it('khoảng cách cùng một điểm là 0', () => {
+      expect(
+        distanceKm(
+          { lat: 10.7769, lng: 106.7009 },
+          { lat: 10.7769, lng: 106.7009 },
+        ),
+      ).toBe(0);
+    });
+
+    it('ngưỡng là 50 km', () => {
+      expect(MAX_PHOTO_DISTANCE_KM).toBe(50);
     });
   });
 });
