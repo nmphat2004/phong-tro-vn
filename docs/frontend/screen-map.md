@@ -48,10 +48,10 @@ Cột "Trạng thái" chú thích file đã có nhãn `// SCR:` đầu chưa; đ
 | SCR-ANALYTICS-04 | Mặt bằng giá và điện nước theo quận | `/prices/[district]` | đề xuất đợt 2 (`FR-MONEY-003`) |
 | SCR-MONEY-01 | Hợp đồng thuê | `/lease/[contractId]` | `(main)` | `lease` (`GET /lease`, `GET /lease/:id`, `POST /lease`, `POST /lease/:id/sign`, `POST /lease/:id/amendments`, `GET /lease/:id/pdf`) | **đã có** (`FR-LEASE-001`): xem các bên, phòng, thời hạn, tiền, điều khoản, phụ lục; xác nhận ký; tải PDF. Chưa có màn tạo hợp đồng (hiện tạo qua API). |
 | SCR-MONEY-02 | Ghi nhận cọc | `/lease/[contractId]` | đề xuất đợt 2 (`FR-MONEY-006`) |
-| SCR-MONEY-03 | Biên bản nhận phòng | `/lease/[contractId]` | đề xuất đợt 3 (`FR-LEASE-002`) |
+| SCR-MONEY-03 | Biên bản nhận phòng | khối trên `/lease/[contractId]` | `(main)` | `lease` (`GET/POST /lease/:id/move-in`, `PUT /lease/move-in/:id/confirm`) | **đã có** (`FR-LEASE-002`): khối `MoveInReportBlock` — từng khu vực + tình trạng + số ảnh, chỉ số đầu kỳ, nút xác nhận của mỗi bên. Chưa có form **tạo** biên bản trên web (API sẵn). |
 | SCR-MONEY-04 | Hoá đơn điện nước | `/lease/[contractId]` (khối trong trang) | `(main)` | `lease` (`GET/POST /lease/:id/invoices`, `POST /lease/invoices/:id/confirm`) | **đã có** (`FR-LEASE-003`): khối `InvoiceList` trong trang hợp đồng — mỗi hoá đơn có tháng, tiền điện/nước/tổng và nút "Đã đối chiếu". Chưa có màn lập hoá đơn (lập qua API). |
-| SCR-MONEY-05 | Tất toán trả phòng | `/lease/[contractId]/settlement` | đề xuất đợt 3 (`FR-LEASE-005`) |
-| SCR-LEASE-01 | Phiếu sửa chữa | `/lease/[contractId]/tickets` | đề xuất đợt 3 (`FR-LEASE-004`) |
+| SCR-MONEY-05 | Tất toán trả phòng | khối trên `/lease/[contractId]` | `(main)` | `lease` (`GET/POST /lease/:id/settlement`, `PUT /lease/settlements/:id/confirm`) | **đã có** (`FR-LEASE-005`): khối `SettlementBlock` — cọc, nợ, hư hỏng, số trả lại (không bao giờ âm), cảnh báo phần còn nợ, nút xác nhận của mỗi bên. Chưa có form **lập** tất toán trên web. |
+| SCR-LEASE-01 | Phiếu sửa chữa | khối trên `/lease/[contractId]` | `(main)` | `lease` (`GET/POST /lease/:id/tickets`, `PUT /lease/tickets/:id/status`, `GET /tickets/mine`) | **đã có** (`FR-LEASE-004`): khối `TicketList` — mở phiếu, cảnh báo hạn 24 giờ khi chọn mức khẩn, cờ quá hạn, nút theo vai. Chưa upload ảnh; chưa có `SCR-DASH-02`. |
 | SCR-DASH-02 | Hàng chờ phiếu sửa chữa của chủ | `/dashboard` | đề xuất đợt 3 (`FR-LEASE-004`) |
 | SCR-REC-03 | Ghép người ở ghép | `/roommates` | đề xuất đợt 4 (`FR-REC-007`) |
 | SCR-ROOM-09 | So sánh phòng | `/compare` | đề xuất đợt 4 (`FR-REC-009`) |

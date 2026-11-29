@@ -25,6 +25,8 @@ import {
 import { LEASE_MESSAGES as M } from '@/lib/messages/lease';
 import { InvoiceList } from '@/components/room/invoice-list';
 import { TicketList } from '@/components/room/ticket-list';
+import { MoveInReportBlock } from '@/components/room/move-in-report-block';
+import { SettlementBlock } from '@/components/room/settlement-block';
 import { useAuthStore } from '@/stores/auth.store';
 
 /** Nhãn + màu badge theo trạng thái hợp đồng. */
@@ -225,6 +227,12 @@ export default function LeaseDetailPage() {
 
 			{/* REQ: FR-LEASE-004 — phiếu sửa chữa */}
 			<TicketList leaseId={contract.id} isLandlord={isLandlord} />
+
+			{/* REQ: FR-LEASE-002 — biên bản nhận phòng (chứng từ khi tất toán) */}
+			<MoveInReportBlock leaseId={contract.id} isLandlord={isLandlord} />
+
+			{/* REQ: FR-LEASE-005 — bản tất toán trả phòng */}
+			<SettlementBlock leaseId={contract.id} isLandlord={isLandlord} />
 
 			{/* Ký */}
 			<section className='p-5 rounded-2xl border border-border bg-card space-y-3'>
