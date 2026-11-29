@@ -84,7 +84,11 @@ export interface Review {
 	comment?: string;
 	sentiment?: string;
 	isVerified?: boolean;
-	rentalVerified?: boolean;
+	/**
+	 * Mức xác minh "đã thuê" (`BR-TRUST-001…003`): `CONTACTED` = mới nhắn tin
+	 * (không có huy hiệu), `LANDLORD_CONFIRMED` / `BOTH_CONFIRMED` = có huy hiệu.
+	 */
+	rentalVerification?: 'CONTACTED' | 'LANDLORD_CONFIRMED' | 'BOTH_CONFIRMED';
 	createdAt: string;
 	reviewer: {
 		id: string;

@@ -12,6 +12,10 @@ import { FakeReviewService } from 'src/fraud/fake-review.service';
 import { AiService } from '../analytics/ai.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { recalculateRoomRating } from './room-rating';
+import {
+  findLeaseForReview,
+  verificationFromLease,
+} from './rental-verification';
 import { CAPABILITIES, can } from '../auth/capabilities';
 
 @Injectable()
@@ -211,6 +215,16 @@ export class ReviewsService {
       });
     }
 
+    // REQ: BR-TRUST-001…003, LC-007 — mức "đã thuê" suy từ hợp đồng, không
+    // phải `true` mặc định. Có hội thoại chỉ đủ mức 1 (`CONTACTED`), và mức 1
+    // KHÔNG được gắn huy hiệu "đã thuê".
+    const lease = await findLeaseForReview(this.prisma, {
+      roomId,
+      reviewerId,
+      landlordId: room.ownerId,
+    });
+    const verification = verificationFromLease(lease);
+
     const review = await this.prisma.review.create({
       data: {
         roomId,
@@ -222,7 +236,9 @@ export class ReviewsService {
         locationRating: dto.locationRating,
         comment: dto.comment,
         isVerified: fraudResult.action === 'approve',
-        rentalVerified: true, // Đã qua kiểm tra conversation
+        rentalVerification: verification.level,
+        landlordConfirmedAt: verification.landlordConfirmedAt,
+        renterConfirmedAt: verification.renterConfirmedAt,
         ipAddress,
       },
       include: {

@@ -30,7 +30,7 @@ Mười tám tính năng trong [features-roadmap.md](../../proposals/features-ro
 
 | Mã | Việc | Điều kiện | Liên quan |
 |---|---|---|---|
-| ENG-020 | **`FR-TRUST-002`** Sổ xác minh "đã thuê": hôm nay `reviews.service.ts` luôn gán `rentalVerified: true` khi có hội thoại, nên nhãn "đã thuê" không có nghĩa. Cần ba mức theo `LC-007`: (1) đã nhắn tin, (2) chủ phòng xác nhận đã cho thuê, (3) hai bên xác nhận — chỉ mức 2–3 được gắn huy hiệu (`BR-TRUST-001…003`) | `LC-007` đã chốt | `reviews.service.ts`, `BR-REVIEW-002` |
+| ENG-020 | ~~**`FR-TRUST-002`** Sổ xác minh "đã thuê"~~ — đã thay boolean bằng enum 3 mức, suy từ hợp đồng; sửa lỗi cũ luôn gán `true` ([done/backend/reviews.md](../done/backend/reviews.md)). Còn lại: xoá cột `rentalVerified` cũ, đường thu hồi (`BR-TRUST-003`) | — | `reviews.service.ts` |
 | ENG-021 | **`FR-TRUST-001`** Khiếu nại và cam kết thời gian xử lý: người dùng gửi khiếu nại (không phải báo cáo tin), hệ thống ghi mốc hạn xử lý, admin đóng khiếu nại. Cần mã `BR-ADMIN-005` | `LC-010`, `LC-011` đã chốt; sau `ENG-020` | `admin` module |
 | ENG-022 | **`FR-TRUST-003`** Uy tín chủ phòng: điểm tổng hợp từ số tin đã cho thuê (mức 2–3 của `ENG-020`), số đánh giá, thời gian phản hồi, số khiếu nại đã xử lý. **Chặn bởi `ENG-020` + `ENG-021`** — không có dữ liệu "đã thuê thật" thì điểm vô nghĩa | Sau `ENG-020`, `ENG-021` | `docs/domains/users/` |
 | ENG-023 | **`FR-ROOM-011`** Giới hạn số tin theo mức xác minh (`BR-ROOM-012`): đếm tin đang hoạt động của chủ phòng, chặn tạo tin mới khi vượt hạn mức của mức xác minh hiện tại | `LC-009` đã chốt; sau `ENG-020` (cần biết mức xác minh) | `rooms.write.ts` |
@@ -48,7 +48,7 @@ Mười tám tính năng trong [features-roadmap.md](../../proposals/features-ro
 | ENG-035 | **`FR-REC-008`** Lưu tìm kiếm và cảnh báo phòng mới: bảng `saved_searches` (điều kiện lọc dạng JSONB), job so khớp tin mới rồi tạo thông báo | `ENG-027` (cần thông báo theo loại chạy đúng) | `recommendation` |
 | ENG-036 | **`FR-REC-007`** Ghép người ở ghép: khai nhu cầu ở ghép, gợi ý cặp theo ngân sách/khu vực/giới tính. **Chặn bởi `ENG-020`** (cần biết ai đã thuê thật) và `ENG-022` (uy tín) | Sau `ENG-020`, `ENG-022` | `docs/domains/rooms/` |
 | ENG-037 | **`FR-REVIEW-011`** Hỏi đáp trên đánh giá: bảng `review_questions` + `review_answers`, chỉ chủ phòng của phòng đó trả lời được, một câu hỏi một trả lời | `ENG-001` đã xong | `reviews` module |
-| ENG-038 | **`FR-ROOM-012`** AI soạn tin từ ảnh: gửi ảnh, `AiService` (đã có `@google/generative-ai`) sinh tiêu đề + mô tả nháp, người dùng sửa trước khi đăng. **Không tự đăng** | `LC-010` đã chốt; `ENG-012` (thiếu khoá AI làm sập backend) phải sửa trước | `ai.service.ts` |
+| ENG-038 | **`FR-ROOM-012`** AI soạn tin từ ảnh: gửi ảnh, `AiService` (đã có `@google/generative-ai`) sinh tiêu đề + mô tả nháp, người dùng sửa trước khi đăng. **Không tự đăng** | `LC-010` đã chốt; `ENG-012` đã xong (thiếu khoá AI thì chỉ `warn` và tắt tính năng, không sập backend) | `analytics/ai.service.ts` |
 
 ## 2. Dữ liệu và CSDL (`API`)
 

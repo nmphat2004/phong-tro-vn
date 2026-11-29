@@ -17,6 +17,7 @@ describe('ReviewsService (ENG-003)', () => {
       updateMany: jest.Mock;
     };
     conversation: { findFirst: jest.Mock };
+    leaseContract: { findFirst: jest.Mock };
   };
   let fakeReviewService: { analyze: jest.Mock };
   let aiService: { generateText: jest.Mock };
@@ -37,6 +38,8 @@ describe('ReviewsService (ENG-003)', () => {
         findUnique: jest.fn(),
         update: jest.fn().mockResolvedValue({}),
       },
+      // FR-TRUST-002: mức "đã thuê" suy từ hợp đồng; mặc định không có hợp đồng
+      leaseContract: { findFirst: jest.fn().mockResolvedValue(null) },
       review: {
         findFirst: jest.fn().mockResolvedValue(null),
         create: jest.fn().mockResolvedValue({ id: 'rev1', ...dto }),

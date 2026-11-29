@@ -349,6 +349,16 @@ model RoomAmenity {
   @@map("room_amenities")
 }
 
+/// Mức xác minh "đã thuê" của một đánh giá (`LC-007`, `BR-TRUST-001…003`).
+///
+/// Chỉ `LANDLORD_CONFIRMED` và `BOTH_CONFIRMED` được gắn huy hiệu "đã thuê";
+/// `CONTACTED` chỉ có nghĩa người đánh giá đã nhắn tin cho chủ phòng.
+enum RentalVerification {
+  CONTACTED
+  LANDLORD_CONFIRMED
+  BOTH_CONFIRMED
+}
+
 model Review {
   id             String   @id @default(uuid())
   roomId         String
@@ -361,7 +371,11 @@ model Review {
   comment        String?
   sentiment      Sentiment?
   isVerified     Boolean  @default(false)
-  rentalVerified Boolean  @default(false)
+  /// Mức xác minh "đã thuê" (`BR-TRUST-001…003`). `CONTACTED` = mới nhắn tin.
+  rentalVerification RentalVerification @default(CONTACTED)
+  /// Mốc chủ phòng và người thuê xác nhận đã thuê; dùng cho `BR-TRUST-003` (thu hồi).
+  landlordConfirmedAt DateTime?
+  renterConfirmedAt   DateTime?
   ipAddress      String?
   createdAt      DateTime @default(now())
 
