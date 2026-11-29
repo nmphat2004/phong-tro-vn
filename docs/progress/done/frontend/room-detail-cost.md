@@ -4,6 +4,18 @@ Mục mới nhất ở trên. Mẫu mục ở [update-rules.md](../../update-rul
 
 <!-- Thêm mục mới ngay dưới đây. -->
 
+### Màn mặt bằng giá điện nước theo quận (`SCR-ANALYTICS-04`)
+
+- Việc: `GET /analytics/utility-benchmark` đã có từ lâu và **công khai**, nhưng **không có trang nào hiện nó** — người thuê phải tin lời chủ phòng về đơn giá điện nước, đúng thứ mà `FR-MONEY-003` muốn chấm dứt.
+  - `/prices/[district]` (server component, công khai): hai thẻ điện/nước với trung vị, khoảng phổ biến, số hộ, kỳ, ngày tính; ô **tự kiểm đơn giá của bạn** (`?price=`).
+  - `BR-MONEY-011`: dưới 30 hộ thì backend trả `published: false` và **không kèm số**; web hiện lý do, không tự nội suy, không hiện `0`.
+  - **Lối vào** là chỗ dễ bỏ sót nhất: tôi làm xong màn rồi mới nhận ra không có link nào dẫn tới — đúng lỗi vừa sửa cho `/admin/qa`. Đã thêm "Xem mặt bằng cả quận" trong `UtilityBenchmarkLine` ở khối chi phí `/rooms/[id]`.
+- Mã: `FR-MONEY-003`, `BR-MONEY-011`, `BR-DATA-009`; `SCR-ANALYTICS-04`, `SCR-ROOM-08`
+- File: `frontend/src/app/(main)/prices/[district]/{page.tsx,_components/price-cards.tsx}`, `frontend/src/components/room/utility-benchmark-line.tsx`, `frontend/src/lib/messages/{prices,utility-benchmark}.ts`
+- Kiểm: `npx tsc --noEmit` đạt; `npm run lint` 0 lỗi; `npm run build` đạt (`ƒ /prices/[district]`); `npm run test:e2e` web **17/17** đạt. Đã mở trên `npm run dev`: `/prices/Quận 1` hiện hai thẻ + "Chưa đủ dữ liệu để công bố"; và đi trọn luồng `/rooms` → chi tiết phòng → "Xem mặt bằng cả quận" → `/prices/…`.
+- Commit: `feat(web): màn mặt bằng giá điện nước theo quận`
+- Còn lại: dữ liệu `utility_benchmarks` chưa có job tổng hợp (`ENG-031`) nên phần lớn quận sẽ hiện "chưa đủ dữ liệu"; chưa có trang chỉ mục danh sách quận
+
 ### Khối chi phí mỗi tháng hiện KHOẢNG (DeepSeek Harness)
 
 - Việc: nối web vào `GET /rooms/:id/cost-breakdown` (`ENG-025`). Khối cũ trên `/rooms/[id]` tự cộng tiền thuê + cọc rồi ghi **"Tổng cộng"** — người thuê đọc xong tưởng đó là toàn bộ tiền nhà mỗi tháng, trong khi điện/nước/internet/gửi xe hoàn toàn không có trong đó. Đây là hiểu nhầm **gây thiệt cho người dùng**, nên thay cả khối.

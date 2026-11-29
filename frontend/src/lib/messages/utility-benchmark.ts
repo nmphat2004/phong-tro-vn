@@ -6,4 +6,6 @@ export const UTILITY_BENCHMARK_MESSAGES = {
 	basedOn: 'Dựa trên',
 	households: 'hộ',
 	range: 'phổ biến',
+	/** Lối vào màn mặt bằng đầy đủ của quận (`SCR-ANALYTICS-04`). */
+	seeDistrictPage: 'Xem mặt bằng cả quận',
 } as const;

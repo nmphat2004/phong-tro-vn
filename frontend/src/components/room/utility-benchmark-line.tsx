@@ -2,6 +2,7 @@
 // (FR-MONEY-003, BR-MONEY-011: dưới 30 hộ thì không công bố số).
 'use client';
 import { useQuery } from '@tanstack/react-query';
+import Link from 'next/link';
 import { Info, TrendingDown, TrendingUp } from 'lucide-react';
 import { formatMoney } from '@/lib/money-format';
 import { getUtilityBenchmark } from '@/lib/api/room.api';
@@ -41,6 +42,15 @@ export function UtilityBenchmarkLine({
 				price={electricity ?? null}
 			/>
 			<BenchmarkRow district={district} kind='WATER' price={water ?? null} />
+
+			{/* REQ: FR-MONEY-003 — lối vào màn mặt bằng đầy đủ (`SCR-ANALYTICS-04`).
+			    Dòng trên chỉ tóm tắt; màn riêng cho xem cả quận và tự kiểm đơn giá.
+			    Không có link này thì màn `/prices/[district]` không ai mở được. */}
+			<Link
+				href={`/prices/${encodeURIComponent(district)}`}
+				className='inline-flex items-center gap-1 text-[11px] font-medium text-primary hover:underline'>
+				{M.seeDistrictPage}
+			</Link>
 		</div>
 	);
 }
