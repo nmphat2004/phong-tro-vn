@@ -9,4 +9,7 @@ export const PRICE_BADGE_MESSAGES = {
 	rooms: 'tin tương tự',
 	computedAt: 'tính ngày',
 	range: 'khoảng giá vùng',
+	// Dùng trên thẻ tin trong danh sách (`ENG-026`)
+	samplePrefix: 'dựa trên',
+	disclaimerNote: 'Đây là ước lượng tham khảo, không phải định giá chính thức.',
 } as const;

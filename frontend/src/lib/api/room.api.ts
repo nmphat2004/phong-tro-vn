@@ -20,6 +20,11 @@ export interface SearchRoomParams {
 	nearSchoolId?: string;
 	/** Bán kính quanh trường (km); backend mặc định 3, tối đa 20. */
 	schoolRadiusKm?: number;
+	/** REQ: FR-SEARCH-001 — toạ độ nơi làm, để backend tính phút đi đường. */
+	workplaceLat?: number;
+	workplaceLng?: number;
+	/** Số phút tối đa; chỉ có tác dụng khi gửi kèm toạ độ nơi làm. */
+	maxCommute?: number;
 }
 
 export const getRooms = async (params: SearchRoomParams) => {
@@ -29,6 +34,63 @@ export const getRooms = async (params: SearchRoomParams) => {
 
 export const getAmenities = async () => {
 	const res = await api.get<Amenity[]>('/rooms/amenities');
+	return res.data;
+};
+
+/** Huy hiệu giá hợp lý của một tin (`FR-PRICE-004`). */
+export interface PriceBadge {
+	/** Endpoint lẻ không trả `roomId` phẳng; endpoint batch thì có. */
+	roomId?: string;
+	/** `low` / `fair` / `high` / `very_high`; `null` = chưa đủ mẫu. */
+	level: string | null;
+	label: string | null;
+	sampleSize: number;
+	estimatedPrice: string | null;
+	minPrice: string | null;
+	maxPrice: string | null;
+	computedAt: string | null;
+	modelVersion: string | null;
+	/** `BR-PRICE-009`: câu miễn trừ bắt buộc đi kèm con số. */
+	disclaimer: string;
+	/** `BR-PRICE-010`: lý do ẩn huy hiệu khi dưới 5 mẫu. */
+	hiddenReason: string | null;
+}
+
+/**
+ * Huy hiệu giá hợp lý cho **nhiều tin** trong một lượt (`FR-PRICE-004`,
+ * `ENG-026`).
+ *
+ * Trang danh sách hiện 12 tin; gọi endpoint lẻ 12 lần là 12 request cho một màn.
+ * Backend chặn tối đa 50 id mỗi lượt.
+ */
+export const getPriceBadges = async (
+	roomIds: string[]
+): Promise<(PriceBadge & { roomId: string })[]> => {
+	if (roomIds.length === 0) return [];
+	const res = await api.get<(PriceBadge & { roomId: string })[]>(
+		'/rooms/price-badges',
+		{ params: { ids: roomIds.join(',') } }
+	);
+	return res.data;
+};
+
+/**
+ * Đổi địa chỉ / link Google Maps thành toạ độ (`GET /analytics/geocode`).
+ *
+ * Dùng cho bộ lọc "thời gian đi làm" trên `/rooms` (`FR-SEARCH-001`): người dùng
+ * dán link nơi làm, web cần toạ độ để backend tính phút đi đường.
+ *
+ * Trả `null` khi không định vị được — chỗ gọi tự báo cho người dùng, KHÔNG tự
+ * đoán toạ độ.
+ */
+export const geocodeAddress = async (
+	address: string
+): Promise<{ lat: number; lng: number } | null> => {
+	const res = await api.get<{ lat: number; lng: number } | null>(
+		'/analytics/geocode',
+		{ params: { address } }
+	);
+	if (!res.data || !Number.isFinite(res.data.lat)) return null;
 	return res.data;
 };
 

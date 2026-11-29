@@ -6,14 +6,23 @@ import AmenityIcon from "./amenity-icon";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 import { PriceTag } from "./price-tag";
+import { PriceBadgeChip } from "./price-badge-list";
 import { ROOM_CARD_MESSAGES } from "@/lib/messages/room-card";
+import type { PriceBadge } from "@/lib/api/room.api";
 
 interface Props {
   room: Room;
   layout?: "grid" | "list";
+  /**
+   * Huy hiệu giá của tin này (`FR-PRICE-004`, `ENG-026`).
+   *
+   * Truyền vào từ danh sách, KHÔNG tự gọi API trong thẻ: mỗi thẻ một request là
+   * 12 request cho một màn. Danh sách gom `roomIds` rồi gọi **một** lần.
+   */
+  priceBadge?: PriceBadge | null;
 }
 
-const RoomCard = ({ room, layout = "grid" }: Props) => {
+const RoomCard = ({ room, layout = "grid", priceBadge }: Props) => {
   const primaryImage =
     room.images?.find((img) => img.isPrimary) || room.images?.[0];
 
@@ -53,6 +62,10 @@ const RoomCard = ({ room, layout = "grid" }: Props) => {
               <div className="inline-flex items-baseline gap-1 mb-2">
                 <PriceTag size="sm" amount={room.price} />
               </div>
+
+              {/* REQ: FR-PRICE-004, ENG-026 — huy hiệu giá ngay trong danh sách;
+                  `level === null` (dưới 5 mẫu) thì KHÔNG hiện gì (BR-PRICE-010) */}
+              {priceBadge?.level && <PriceBadgeChip badge={priceBadge} />}
 
               <div className="flex items-center gap-3 text-xs sm:text-sm text-muted-foreground">
                 <div className="flex items-center gap-1">
@@ -148,6 +161,9 @@ const RoomCard = ({ room, layout = "grid" }: Props) => {
             <div className="inline-flex items-baseline gap-1 mb-2">
               <PriceTag size="md" amount={room.price} />
             </div>
+
+            {/* REQ: FR-PRICE-004, ENG-026 — huy hiệu giá trong layout lưới */}
+            {priceBadge?.level && <PriceBadgeChip badge={priceBadge} />}
 
             <div className="flex items-center gap-1.5 text-xs sm:text-sm text-muted-foreground mt-1">
               <MapPin className="w-4 h-4 text-primary/60 shrink-0" />

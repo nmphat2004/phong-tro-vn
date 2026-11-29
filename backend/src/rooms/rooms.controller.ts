@@ -21,9 +21,11 @@ import {
   ApiBody,
   ApiConsumes,
   ApiOperation,
+  ApiQuery,
   ApiTags,
 } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
+import { PriceEstimateService } from '../analytics/price-estimate.service';
 import {
   ChangeRoomStatusDto,
   CreateRoomDto,
@@ -42,6 +44,8 @@ export class RoomsController {
     private roomsService: RoomsService,
     private costService: RoomCostService,
     private draftService: RoomDraftService,
+    // `ENG-026`: huy hiệu giá cho cả trang danh sách trong một lượt
+    private priceEstimateService: PriceEstimateService,
   ) {}
 
   @Get()
@@ -129,6 +133,35 @@ export class RoomsController {
   )
   draftFromImages(@UploadedFiles() files: Express.Multer.File[]) {
     return this.draftService.draftFromImages(files);
+  }
+
+  /**
+   * Huy hiệu giá cho **nhiều tin** trong một lượt (`FR-PRICE-004`, `ENG-026`).
+   *
+   * **Phải khai trước `@Get(':id')`.** Nest khớp route theo thứ tự đăng ký; đặt
+   * sau thì `/rooms/price-badges` bị `:id` nuốt và trả 404 "Room not found" —
+   * đúng lỗi đã gặp khi đặt route này ở `analytics` (module khởi tạo sau
+   * `RoomsModule`).
+   *
+   * Vì sao cần: trang danh sách hiện 12 tin; gọi endpoint lẻ 12 lần là 12 request
+   * cho một màn, còn không gọi thì huy hiệu chỉ có ở trang chi tiết — đúng lúc
+   * người thuê cần biết nhất là khi đang lướt danh sách.
+   */
+  @Get('price-badges')
+  @ApiOperation({ summary: 'Fair-price badges for multiple rooms (batch)' })
+  @ApiQuery({
+    name: 'ids',
+    required: true,
+    description: 'Danh sách roomId ngăn bằng dấu phẩy (tối đa 50)',
+    example: 'uuid-1,uuid-2',
+  })
+  getPriceBadges(@Query('ids') ids?: string) {
+    const parsed = (ids ?? '')
+      .split(',')
+      .map((id) => id.trim())
+      .filter(Boolean);
+
+    return this.priceEstimateService.getBadges(parsed);
   }
 
   @Get(':id')

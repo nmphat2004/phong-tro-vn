@@ -78,6 +78,8 @@ export const AUTH_MESSAGES = {
 	tabSavedRooms: 'Phòng đã lưu',
 	tabSavedSearches: 'Bộ lọc đã lưu',
 	tabDisputes: 'Khiếu nại',
+	// `ENG-039` — xác minh để nâng hạn mức đăng tin
+	tabVerification: 'Xác minh',
 	// Hạn mức đăng tin (`FR-ROOM-011`) — hiện trên `/post`
 	quotaLabel: 'Hạn mức tin đang đăng',
 	quotaRemaining: 'còn',

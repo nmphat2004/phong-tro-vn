@@ -1,17 +1,17 @@
 'use client';
 
 // SCR:ROOM-02
-// REQ: FR-ROOM-003, FR-REC-008 (lưu bộ lọc), WEB-002, WEB-008
+// REQ: FR-ROOM-003, FR-REC-008 (lưu bộ lọc), FR-SEARCH-001 (thời gian đi làm),
+// FR-SEARCH-002 (gần trường), WEB-002, WEB-008
 import SeasonalWidget from '@/components/analytics/seasonal-widget';
-import RoomCard from '@/components/room/room-card';
 import { SaveSearchBlock } from '@/components/room/save-search-block';
+import { CommuteFilterBlock } from './_components/commute-filter-block';
+import { RoomsResultList } from './_components/rooms-result-list';
 import { Button } from '@/components/ui/button';
-import { Skeleton } from '@/components/ui/skeleton';
-import { getRooms } from '@/lib/api/room.api';
+import { getPriceBadges, getRooms } from '@/lib/api/room.api';
 import { priceRanges } from '@/lib/catalog';
 import { useAuthStore } from '@/stores/auth.store';
 import { useQuery } from '@tanstack/react-query';
-import { Search } from 'lucide-react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import {
   type ChangeEvent,
@@ -72,6 +72,17 @@ const RoomsContent = () => {
   const [nearSchoolId, setNearSchoolId] = useState(
     searchParams.get('nearSchoolId') || '',
   );
+  /**
+   * Lọc theo thời gian đi làm (`FR-SEARCH-001`).
+   *
+   * `null` = không lọc. Backend đã có `maxCommute`/`workplaceLat`/`workplaceLng`
+   * nhưng **web không có chỗ nào gửi** — nên tính năng chỉ tồn tại trong tài liệu.
+   */
+  const [commute, setCommute] = useState<{
+    lat: number;
+    lng: number;
+    maxMinutes: number;
+  } | null>(null);
 
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
@@ -223,6 +234,7 @@ const RoomsContent = () => {
       maxArea,
       page,
       nearSchoolId,
+      commute,
     ],
     queryFn: () =>
       getRooms({
@@ -248,7 +260,32 @@ const RoomsContent = () => {
         sortBy,
         page,
         limit: 12,
+        // REQ: FR-SEARCH-001 (lọc theo thời gian đi làm tới nơi làm)
+        ...(commute
+          ? {
+              workplaceLat: commute.lat,
+              workplaceLng: commute.lng,
+              maxCommute: commute.maxMinutes,
+            }
+          : {}),
       }),
+  });
+
+  /**
+   * Huy hiệu giá cho cả trang (`FR-PRICE-004`, `ENG-026`).
+   *
+   * **Một** request cho mọi thẻ đang hiện, không gọi trong từng `RoomCard`: mỗi
+   * thẻ một request là 12 request cho một màn.
+   */
+  const roomIdsForBadges = (data?.data ?? []).map((room) => room.id);
+  const { data: priceBadges } = useQuery({
+    queryKey: ['price-badges', roomIdsForBadges],
+    queryFn: () => getPriceBadges(roomIdsForBadges),
+    enabled: roomIdsForBadges.length > 0,
+    retry: false,
+    staleTime: 10 * 60 * 1000,
+    // `Map` để thẻ tra O(1) thay vì `find` cho mỗi thẻ
+    select: (badges) => new Map(badges.map((badge) => [badge.roomId, badge])),
   });
 
   return (
@@ -305,6 +342,17 @@ const RoomsContent = () => {
           <SaveSearchBlock filters={currentFilters} enabled={Boolean(user)} />
         </div>
 
+        {/* REQ: FR-SEARCH-001 — lọc tin trong X phút đi làm từ nơi làm */}
+        <div className="mb-4">
+          <CommuteFilterBlock
+            value={commute}
+            onChange={(next) => {
+              setCommute(next);
+              setPage(1);
+            }}
+          />
+        </div>
+
       {/* REQ: FR-SEARCH-002 — lọc theo trường, đến từ link ở khối trường gần */}
       {nearSchoolId && (
         <div className='mb-3 flex flex-wrap items-center gap-2 rounded-xl border border-primary/30 bg-primary/5 px-3 py-2'>
@@ -334,36 +382,14 @@ const RoomsContent = () => {
         )}
 
         {isLoading ? (
-          <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-            {Array.from({ length: 8 }).map((_, i) => (
-              <div key={i} className="overflow-hidden rounded-xl border">
-                <Skeleton className="h-48 w-full" />
-                <div className="space-y-2 p-4">
-                  <Skeleton className="h-4 w-3/4" />
-                  <Skeleton className="h-3 w-full" />
-                  <Skeleton className="h-5 w-1/2" />
-                </div>
-              </div>
-            ))}
-          </div>
-        ) : data?.data.length === 0 ? (
-          <div className="py-20 text-center text-gray-400">
-            <Search className="mx-auto mb-3 h-12 w-12 opacity-30" />
-            <p className="text-lg">Không tìm thấy phòng phù hợp</p>
-            <p className="mt-1 text-sm">Thử thay đổi bộ lọc tìm kiếm</p>
-          </div>
+          <RoomsResultList rooms={[]} isLoading layout={layout} />
         ) : (
-          <div
-            className={
-              layout === 'grid'
-                ? 'grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4'
-                : 'flex flex-col gap-4'
-            }
-          >
-            {data?.data.map((room) => (
-              <RoomCard room={room} key={room.id} layout={layout} />
-            ))}
-          </div>
+          <RoomsResultList
+            rooms={data?.data ?? []}
+            isLoading={false}
+            layout={layout}
+            priceBadges={priceBadges}
+          />
         )}
 
         <div className="mt-8">

@@ -7,6 +7,7 @@ import Notification from '@/components/profiles/notification';
 import SavedRooms from '@/components/profiles/saved-rooms';
 import SavedSearches from '@/components/profiles/saved-searches';
 import { MyDisputes } from '@/components/profiles/my-disputes';
+import { VerificationPanel } from '@/components/profiles/verification';
 import { useSearchParams } from 'next/navigation';
 import { useAuthStore } from '@/stores/auth.store';
 import { AUTH_MESSAGES } from '@/lib/messages/auth';
@@ -18,6 +19,7 @@ type Tab =
 	| 'notifications'
 	| 'saved'
 	| 'searches'
+	| 'verification'
 	| 'disputes';
 
 const ProfileContent = () => {
@@ -33,6 +35,8 @@ const ProfileContent = () => {
 		{ id: 'notifications' as Tab, label: AUTH_MESSAGES.tabNotifications },
 		{ id: 'saved' as Tab, label: AUTH_MESSAGES.tabSavedRooms },
 		{ id: 'searches' as Tab, label: AUTH_MESSAGES.tabSavedSearches },
+		// REQ: ENG-039 — xác minh tài khoản để nâng hạn mức đăng tin
+		{ id: 'verification' as Tab, label: AUTH_MESSAGES.tabVerification },
 		// REQ: FR-TRUST-001 (`SCR-USER-03`) — người dùng tự mở và theo dõi khiếu nại
 		{ id: 'disputes' as Tab, label: AUTH_MESSAGES.tabDisputes },
 	];
@@ -83,6 +87,9 @@ const ProfileContent = () => {
 
 						{/* REQ: FR-TRUST-001 — khiếu nại của tôi (`SCR-USER-03`) */}
 						{activeTab === 'disputes' && <MyDisputes />}
+
+						{/* REQ: ENG-039 — xác minh tài khoản để nâng hạn mức tin */}
+						{activeTab === 'verification' && <VerificationPanel />}
 					</div>
 				</div>
 			</div>

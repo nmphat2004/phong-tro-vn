@@ -8,6 +8,9 @@ import {
   type PriceBadge,
 } from './price-badge';
 
+/** Số tin tối đa một lượt lấy huy hiệu — danh sách chỉ hiện 12–24 tin. */
+export const MAX_BADGE_BATCH = 50;
+
 /**
  * Lưu và đọc kết quả ước lượng giá của tin (`FR-PRICE-004`).
  *
@@ -81,5 +84,53 @@ export class PriceEstimateService {
     });
 
     return { roomId, ...buildPriceBadge(latest) };
+  }
+
+  /**
+   * Huy hiệu giá của **nhiều tin** trong một lượt (`ENG-026`).
+   *
+   * **Vì sao cần:** trang danh sách `/rooms` hiện 12 tin. Gọi `getBadge` 12 lần
+   * là 12 request cho một màn — vừa chậm vừa tốn. Nhưng nếu không có huy hiệu
+   * trong danh sách thì `FR-PRICE-004` chỉ hiện được ở trang chi tiết: người
+   * thuê phải mở từng tin mới biết giá có hợp lý không, đúng lúc họ cần biết
+   * nhất là lúc đang lướt danh sách.
+   *
+   * Dùng một truy vấn `findMany` lấy bản mới nhất của mỗi tin (`distinct` +
+   * `orderBy` giảm dần, Prisma trả dòng đầu của mỗi nhóm), rồi dựng nhãn bằng
+   * **cùng** `buildPriceBadge()` với endpoint lẻ — một nguồn luật, không hai.
+   *
+   * `BR-PRICE-010`: tin dưới 5 mẫu **vẫn có mặt** trong kết quả nhưng với
+   * `level: null` + `hiddenReason`; web tự bỏ qua. Không lọc ở đây để chỗ gọi
+   * còn biết "tin này chưa đủ mẫu" khác với "tin này không tồn tại".
+   */
+  async getBadges(
+    roomIds: string[],
+  ): Promise<(PriceBadge & { roomId: string })[]> {
+    if (roomIds.length === 0) return [];
+
+    // Chặn trên: danh sách chỉ hiện 12–24 tin, nhưng API công khai nên không
+    // được để một tham số tuỳ ý kéo cả bảng.
+    const ids = [...new Set(roomIds)].slice(0, MAX_BADGE_BATCH);
+
+    const rooms = await this.prisma.room.findMany({
+      where: { id: { in: ids }, deletedAt: null },
+      select: { id: true },
+    });
+    const existing = new Set(rooms.map((room) => room.id));
+
+    const estimates = await this.prisma.priceEstimate.findMany({
+      where: { roomId: { in: ids } },
+      orderBy: [{ roomId: 'asc' }, { computedAt: 'desc' }],
+      distinct: ['roomId'],
+    });
+
+    const byRoom = new Map(estimates.map((row) => [row.roomId, row]));
+
+    return ids
+      .filter((id) => existing.has(id))
+      .map((roomId) => ({
+        roomId,
+        ...buildPriceBadge(byRoom.get(roomId) ?? null),
+      }));
   }
 }

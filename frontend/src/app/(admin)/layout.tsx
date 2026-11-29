@@ -34,7 +34,10 @@ export default function AdminLayout({
 			if (!user) {
 				router.push('/login');
 			} else if (!can(user, CAPABILITIES.ROOM_MODERATE)) {
-				router.push('/');
+				// `SCR-COMMON-05`: có tài khoản nhưng thiếu quyền là chuyện KHÁC
+				// với chưa đăng nhập. Đẩy về trang chủ làm người dùng tưởng đường
+				// dẫn hỏng hoặc mình gõ sai — họ không biết phải xin cấp quyền.
+				router.push('/forbidden');
 			}
 		}
 	}, [user, isLoading, router]);
