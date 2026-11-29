@@ -1,0 +1,266 @@
+import {
+  BadRequestException,
+  ForbiddenException,
+  NotFoundException,
+} from '@nestjs/common';
+import { PrismaService } from 'src/prisma/prisma.service';
+import { CAPABILITIES, can } from '../auth/capabilities';
+import type { MeterActor } from '../lease/lease.invoice';
+
+/**
+ * Hỏi đáp dưới đánh giá (`FR-REVIEW-011`).
+ *
+ * **Bài toán:** người đọc đánh giá còn thắc mắc ("cách âm thế nào?") nhưng không
+ * có chỗ hỏi; hỏi trong chat thì **chỉ một người biết**, người sau phải hỏi lại.
+ *
+ * Hai luật:
+ * - `BR-REVIEW-012`: câu trả lời **không được chứa số điện thoại hay giá mới** —
+ *   việc đó dẫn sang chat, không đưa lên công khai.
+ * - `BR-REVIEW-013`: câu hỏi/đáp cũng **qua kiểm duyệt** như đánh giá.
+ */
+
+/** Độ dài tối thiểu — câu hỏi một chữ không có giá trị cho người đọc sau. */
+export const MIN_QA_LENGTH = 5;
+
+/** Độ dài tối đa — dài hơn thì nên mở chat. */
+export const MAX_QA_LENGTH = 500;
+
+/**
+ * Số điện thoại Việt Nam và số dạng liên hệ.
+ *
+ * `BR-REVIEW-012`: để số điện thoại trong câu trả lời công khai là mở đường cho
+ * giao dịch ngoài nền tảng — nơi không có khiếu nại, không có đánh giá.
+ *
+ * Việt Nam: 10 số dạng `0xxxxxxxxx` (đầu 3/5/7/8/9), hoặc `+84` thay cho số 0
+ * đầu. Cho phép dấu cách, chấm, gạch giữa các nhóm — người dùng hay viết
+ * "090 123 4567", "090.123.4567".
+ */
+const PHONE_PATTERN = /(?:\+?84|0)(?:[\s.-]?)(?:\d[\s.-]?){8,10}\d/;
+
+/**
+ * "4 triệu", "4tr", "4.000.000" — giá mới trong câu trả lời.
+ *
+ * `BR-REVIEW-012`: giá đàm phán riêng làm người đọc sau hiểu sai giá thật của
+ * tin. Giá thuộc về tin đăng, không thuộc về ô trả lời.
+ */
+const PRICE_PATTERN =
+  /(?:\d+\s*(?:triệu|tr\b|nghìn|k\b))|(?:\d{1,3}(?:[.,]\d{3}){2,})/iu;
+
+export interface QaContentCheck {
+  ok: boolean;
+  reason: string | null;
+}
+
+/**
+ * Kiểm nội dung câu trả lời (`BR-REVIEW-012`).
+ *
+ * Tách thành hàm thuần để test được và để thông điệp chỉ nằm một chỗ. Nói rõ
+ * **vì sao** bị chặn và **làm gì thay thế** — người dùng không biết thì sẽ thử
+ * lại y hệt.
+ */
+export function containsContactInfo(content: string): QaContentCheck {
+  if (PHONE_PATTERN.test(content)) {
+    return {
+      ok: false,
+      reason:
+        'Không đưa số điện thoại vào câu trả lời công khai. Hãy dùng chat để trao đổi riêng.',
+    };
+  }
+
+  if (PRICE_PATTERN.test(content)) {
+    return {
+      ok: false,
+      reason:
+        'Không đưa giá vào câu trả lời công khai — giá thuộc về tin đăng. Hãy trao đổi trong chat.',
+    };
+  }
+
+  return { ok: true, reason: null };
+}
+
+/** Kiểm độ dài. */
+export function checkLength(content: string): void {
+  const trimmed = content.trim();
+  if (trimmed.length < MIN_QA_LENGTH) {
+    throw new BadRequestException(
+      `Nội dung phải có ít nhất ${MIN_QA_LENGTH} ký tự`,
+    );
+  }
+  if (trimmed.length > MAX_QA_LENGTH) {
+    throw new BadRequestException(`Nội dung tối đa ${MAX_QA_LENGTH} ký tự`);
+  }
+}
+
+/**
+ * Đặt câu hỏi dưới một đánh giá (`POST /reviews/:id/questions`).
+ *
+ * `BR-REVIEW-013`: tạo với `status = PENDING`, **không hiện công khai** ngay.
+ * Nếu hiện ngay thì người dùng có thể đăng nội dung bất kỳ và nó sống tới khi
+ * admin thấy.
+ */
+export async function askQuestion(
+  prisma: PrismaService,
+  reviewId: string,
+  actor: MeterActor,
+  content: string,
+) {
+  if (!actor.id) throw new ForbiddenException('Phải đăng nhập để đặt câu hỏi');
+
+  checkLength(content);
+
+  const review = await prisma.review.findUnique({
+    where: { id: reviewId },
+    select: { id: true, isVerified: true },
+  });
+  if (!review) throw new NotFoundException('Review not found');
+
+  // Câu hỏi công khai nên cũng áp luật liên hệ như câu trả lời — cùng lý do
+  const check = containsContactInfo(content);
+  if (!check.ok) throw new BadRequestException(check.reason);
+
+  return prisma.reviewQuestion.create({
+    data: {
+      reviewId,
+      authorId: actor.id,
+      content: content.trim(),
+      // REQ: BR-REVIEW-013 (qua kiểm duyệt, không hiện ngay)
+      status: 'PENDING',
+    },
+  });
+}
+
+/**
+ * Trả lời một câu hỏi (`POST /questions/:id/answers`).
+ *
+ * Chỉ **người viết đánh giá** hoặc **chủ phòng** trả lời được — người không liên
+ * quan trả lời sẽ thành nơi tán gẫu và có thể nói sai về phòng.
+ */
+export async function answerQuestion(
+  prisma: PrismaService,
+  questionId: string,
+  actor: MeterActor,
+  content: string,
+) {
+  if (!actor.id) throw new ForbiddenException('Phải đăng nhập để trả lời');
+
+  checkLength(content);
+
+  const question = await prisma.reviewQuestion.findUnique({
+    where: { id: questionId },
+    select: {
+      id: true,
+      review: {
+        select: {
+          reviewerId: true,
+          room: { select: { ownerId: true } },
+        },
+      },
+    },
+  });
+  if (!question) throw new NotFoundException('Question not found');
+
+  const isAuthor = question.review.reviewerId === actor.id;
+  const isOwner = question.review.room.ownerId === actor.id;
+  if (!isAuthor && !isOwner && !can(actor, CAPABILITIES.ROOM_MODERATE)) {
+    throw new ForbiddenException(
+      'Chỉ người viết đánh giá hoặc chủ phòng trả lời được',
+    );
+  }
+
+  // REQ: BR-REVIEW-012 (không số điện thoại, không giá)
+  const check = containsContactInfo(content);
+  if (!check.ok) throw new BadRequestException(check.reason);
+
+  return prisma.reviewAnswer.create({
+    data: {
+      questionId,
+      authorId: actor.id,
+      content: content.trim(),
+      // REQ: BR-REVIEW-013 (qua kiểm duyệt)
+      status: 'PENDING',
+    },
+  });
+}
+
+/**
+ * Danh sách câu hỏi đã duyệt dưới một đánh giá (`GET /reviews/:id/questions`).
+ *
+ * `BR-REVIEW-013`: **chỉ** trả câu hỏi và câu trả lời `APPROVED`. Trả cả
+ * `PENDING` là vô hiệu hoá việc kiểm duyệt.
+ */
+export async function listQuestions(prisma: PrismaService, reviewId: string) {
+  const questions = await prisma.reviewQuestion.findMany({
+    where: { reviewId, status: 'APPROVED' },
+    include: {
+      author: { select: { id: true, fullName: true, avatarUrl: true } },
+      answers: {
+        where: { status: 'APPROVED' },
+        include: {
+          author: { select: { id: true, fullName: true, avatarUrl: true } },
+        },
+        orderBy: { createdAt: 'asc' },
+      },
+    },
+    orderBy: { createdAt: 'desc' },
+    take: 50,
+  });
+
+  return questions.map((question) => ({
+    id: question.id,
+    content: question.content,
+    createdAt: question.createdAt,
+    author: question.author,
+    answers: question.answers.map((answer) => ({
+      id: answer.id,
+      content: answer.content,
+      createdAt: answer.createdAt,
+      author: answer.author,
+    })),
+  }));
+}
+
+/**
+ * Duyệt hoặc từ chối câu hỏi/đáp (admin — `BR-ADMIN-007`).
+ *
+ * Dùng chung hàng duyệt với đánh giá: cùng một admin, cùng một tiêu chuẩn.
+ */
+export async function moderateQuestion(
+  prisma: PrismaService,
+  questionId: string,
+  actor: MeterActor,
+  status: 'APPROVED' | 'REJECTED',
+) {
+  if (!can(actor, CAPABILITIES.ROOM_MODERATE)) {
+    throw new ForbiddenException('Chỉ admin duyệt được');
+  }
+
+  return prisma.reviewQuestion.update({
+    where: { id: questionId },
+    data: {
+      status,
+      moderatedAt: new Date(),
+      moderatedById: actor.id ?? null,
+    },
+  });
+}
+
+/** Duyệt hoặc từ chối câu trả lời (admin — `BR-ADMIN-007`). */
+export async function moderateAnswer(
+  prisma: PrismaService,
+  answerId: string,
+  actor: MeterActor,
+  status: 'APPROVED' | 'REJECTED',
+) {
+  if (!can(actor, CAPABILITIES.ROOM_MODERATE)) {
+    throw new ForbiddenException('Chỉ admin duyệt được');
+  }
+
+  return prisma.reviewAnswer.update({
+    where: { id: answerId },
+    data: {
+      status,
+      moderatedAt: new Date(),
+      moderatedById: actor.id ?? null,
+    },
+  });
+}

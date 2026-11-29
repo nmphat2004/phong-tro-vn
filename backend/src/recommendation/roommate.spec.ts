@@ -30,6 +30,7 @@ import {
  */
 describe('roommate (FR-REC-007)', () => {
   const base = {
+    gender: 'MALE' as const,
     schedule: 'EARLY_BIRD' as const,
     hasPets: false,
     smokes: false,

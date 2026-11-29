@@ -101,6 +101,8 @@ model User {
   roommateProfile  RoommateProfile?
   roommateInterestsSent     RoommateInterest[] @relation("RoommateInterestsFrom")
   roommateInterestsReceived RoommateInterest[] @relation("RoommateInterestsTo")
+  reviewQuestions ReviewQuestion[] @relation("ReviewQuestions")
+  reviewAnswers   ReviewAnswer[]   @relation("ReviewAnswers")
   trustScores      LandlordTrustScore[] @relation("LandlordTrustScores")
   verificationCodes VerificationCode[]
   notifications Notification[]
@@ -796,6 +798,61 @@ model RoommateInterest {
   @@map("roommate_interests")
 }
 
+/// Trạng thái kiểm duyệt câu hỏi/đáp (`FR-REVIEW-011`).
+enum QaStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+/// Câu hỏi dưới một đánh giá (`FR-REVIEW-011`).
+///
+/// Vì sao: người đọc đánh giá còn thắc mắc ("cách âm thế nào?") nhưng không có
+/// chỗ hỏi; hỏi trong chat thì chỉ một người biết.
+///
+/// `BR-REVIEW-013`: câu hỏi **cũng qua kiểm duyệt** như đánh giá — mặc định
+/// `PENDING`, chỉ hiện khi `APPROVED`.
+model ReviewQuestion {
+  id       String @id @default(uuid())
+  reviewId String
+  authorId String
+  content  String
+  status   QaStatus @default(PENDING)
+
+  moderatedAt     DateTime?
+  moderatedById   String?
+  createdAt       DateTime @default(now())
+
+  review  Review         @relation(fields: [reviewId], references: [id], onDelete: Cascade)
+  author  User           @relation("ReviewQuestions", fields: [authorId], references: [id], onDelete: Cascade)
+  answers ReviewAnswer[]
+
+  @@index([reviewId, status])
+  @@map("review_questions")
+}
+
+/// Câu trả lời cho một câu hỏi (`FR-REVIEW-011`).
+///
+/// `BR-REVIEW-012`: **không được chứa số điện thoại hay giá mới** — việc đó dẫn
+/// sang chat, không đưa lên công khai (kiểm ở `containsContactInfo`).
+model ReviewAnswer {
+  id         String @id @default(uuid())
+  questionId String
+  authorId   String
+  content    String
+  status     QaStatus @default(PENDING)
+
+  moderatedAt   DateTime?
+  moderatedById String?
+  createdAt     DateTime @default(now())
+
+  question ReviewQuestion @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  author   User           @relation("ReviewAnswers", fields: [authorId], references: [id], onDelete: Cascade)
+
+  @@index([questionId, status])
+  @@map("review_answers")
+}
+
 /// Đơn vị đo của một lần ghi chỉ số.
 enum MeterKind {
   ELECTRICITY
@@ -966,6 +1023,7 @@ model Review {
 
   room     Room @relation(fields: [roomId], references: [id], onDelete: Cascade)
   reviewer User @relation(fields: [reviewerId], references: [id])
+  questions ReviewQuestion[]
   fraudScores FraudScore[]
 
   @@unique([roomId, reviewerId])
