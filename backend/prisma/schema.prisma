@@ -63,6 +63,12 @@ enum NotificationType {
   /// bên (người mở và bên bị khiếu nại). Thiếu thông báo này thì người dùng phải
   /// tự mở lại trang để biết kết quả, có khi không bao giờ biết.
   DISPUTE_RESOLVED
+  /// `ENG-037`: câu hỏi/đáp dưới đánh giá đã được duyệt — báo người đã viết để
+  /// họ biết nội dung của mình đã hiện công khai.
+  QA_APPROVED
+  /// `ENG-037`: câu hỏi/đáp bị từ chối — báo người đã viết để họ biết lý do mà
+  /// không phải ngồi chờ vô hạn.
+  QA_REJECTED
 }
 
 /// API-002: sắc thái đánh giá do AI chấm, thay cột `Review.sentiment` tự do.

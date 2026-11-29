@@ -291,10 +291,19 @@ describe('review-qa (FR-REVIEW-011)', () => {
 
   describe('moderateQuestion', () => {
     it('admin duyệt được', async () => {
+      // `ENG-037`: duyệt xong còn gửi thông báo cho người viết; mock đủ cả hai
+      // bảng, nếu không `notification.create` là `undefined` và test đỏ.
       const prisma = {
         reviewQuestion: {
-          update: jest.fn().mockResolvedValue({ id: 'q1', status: 'APPROVED' }),
+          update: jest.fn().mockResolvedValue({
+            id: 'q1',
+            status: 'APPROVED',
+            authorId: 'u1',
+            reviewId: 'r1',
+            content: 'Cách âm thế nào ạ?',
+          }),
         },
+        notification: { create: jest.fn().mockResolvedValue({}) },
       } as unknown as PrismaService;
 
       await expect(

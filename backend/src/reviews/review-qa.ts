@@ -279,6 +279,11 @@ export async function listQuestions(prisma: PrismaService, reviewId: string) {
  * Duyệt hoặc từ chối câu hỏi/đáp (admin — `BR-ADMIN-007`).
  *
  * Dùng chung hàng duyệt với đánh giá: cùng một admin, cùng một tiêu chuẩn.
+ *
+ * `ENG-037`: báo cho **người đã viết** sau khi duyệt. Không có thông báo thì
+ * người hỏi không biết câu mình đã hiện công khai hay bị từ chối — họ tưởng bị
+ * bỏ qua, hoặc tưởng đã hiện mà thực ra không. Cùng lỗi đã sửa cho khiếu nại
+ * (`DISPUTE_RESOLVED`).
  */
 export async function moderateQuestion(
   prisma: PrismaService,
@@ -290,7 +295,7 @@ export async function moderateQuestion(
     throw new ForbiddenException('Chỉ admin duyệt được');
   }
 
-  return prisma.reviewQuestion.update({
+  const updated = await prisma.reviewQuestion.update({
     where: { id: questionId },
     data: {
       status,
@@ -298,6 +303,16 @@ export async function moderateQuestion(
       moderatedById: actor.id ?? null,
     },
   });
+
+  await notifyQaAuthor(prisma, {
+    userId: updated.authorId,
+    kind: 'QUESTION',
+    status,
+    reviewId: updated.reviewId,
+    excerpt: updated.content,
+  });
+
+  return updated;
 }
 
 /** Duyệt hoặc từ chối câu trả lời (admin — `BR-ADMIN-007`). */
@@ -311,7 +326,7 @@ export async function moderateAnswer(
     throw new ForbiddenException('Chỉ admin duyệt được');
   }
 
-  return prisma.reviewAnswer.update({
+  const updated = await prisma.reviewAnswer.update({
     where: { id: answerId },
     data: {
       status,
@@ -319,4 +334,61 @@ export async function moderateAnswer(
       moderatedById: actor.id ?? null,
     },
   });
+
+  await notifyQaAuthor(prisma, {
+    userId: updated.authorId,
+    kind: 'ANSWER',
+    status,
+    reviewId: null,
+    excerpt: updated.content,
+  });
+
+  return updated;
+}
+
+/** Độ dài đoạn trích trong thông báo — đủ để nhớ mình đã viết gì. */
+const EXCERPT_LENGTH = 60;
+
+/**
+ * Báo người viết rằng nội dung của họ đã được duyệt hoặc bị từ chối (`ENG-037`).
+ *
+ * Nuốt lỗi có chủ đích: đổi trạng thái duyệt là việc chính và đã lưu xong. Nếu
+ * chỉ vì gửi thông báo lỗi mà trả `500`, admin tưởng chưa duyệt và bấm lại —
+ * tệ hơn nhiều so với một thông báo bị mất.
+ */
+async function notifyQaAuthor(
+  prisma: PrismaService,
+  input: {
+    userId: string;
+    kind: 'QUESTION' | 'ANSWER';
+    status: 'APPROVED' | 'REJECTED';
+    reviewId: string | null;
+    excerpt: string;
+  },
+) {
+  const approved = input.status === 'APPROVED';
+  const what = input.kind === 'QUESTION' ? 'Câu hỏi' : 'Câu trả lời';
+  const short =
+    input.excerpt.length > EXCERPT_LENGTH
+      ? `${input.excerpt.slice(0, EXCERPT_LENGTH)}…`
+      : input.excerpt;
+
+  try {
+    await prisma.notification.create({
+      data: {
+        userId: input.userId,
+        type: approved ? 'QA_APPROVED' : 'QA_REJECTED',
+        title: approved
+          ? `${what} của bạn đã được đăng`
+          : `${what} của bạn chưa được đăng`,
+        content: approved
+          ? `${what} "${short}" đã hiện công khai dưới đánh giá.`
+          : `${what} "${short}" không được đăng vì vi phạm quy định nội dung.`,
+        // Về trang đánh giá của phòng để họ thấy nội dung (hoặc thấy nó không có)
+        link: input.reviewId ? `/rooms?review=${input.reviewId}` : '/profile',
+      },
+    });
+  } catch {
+    // Xem doc-comment: mất thông báo không được làm hỏng việc duyệt
+  }
 }

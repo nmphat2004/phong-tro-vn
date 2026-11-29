@@ -4,6 +4,17 @@ Mục mới nhất ở trên. Mẫu mục ở [update-rules.md](../../update-rul
 
 <!-- Thêm mục mới ngay dưới đây. -->
 
+### Xem trước ảnh hiện trạng trong phiếu sửa chữa
+
+- Việc: `ImageUploader` đã cho tải ảnh lên, nhưng **phiếu đã gửi** chỉ hiện số lượng — hai bên vẫn phải mở link ra xem. Ảnh hiện trạng là bằng chứng chính khi tranh chấp "sửa rồi hay chưa", nên nó phải nhìn thấy được ngay trong phiếu.
+  - `TicketRow` hiện ảnh thu nhỏ 64×64, bấm vào mở ảnh gốc ở tab mới (`rel="noopener noreferrer"`).
+  - Chỉ render khi có ảnh — phiếu không ảnh không bị chừa khoảng trống.
+- Mã: `BR-LEASE-009`, `FR-LEASE-004`; `SCR-LEASE-01`
+- File: `frontend/src/components/room/ticket-list.tsx`, `frontend/src/lib/messages/lease-lifecycle.ts`
+- Kiểm: `npx tsc --noEmit` đạt; `npm run lint` 0 lỗi; `npm run build` đạt; `npm run test:e2e` web **17/17** đạt
+- Commit: `feat(reviews): báo người viết khi câu hỏi/đáp được duyệt`
+- Còn lại: chưa có xem ảnh dạng lightbox (bấm là mở tab mới)
+
 ### Tải ảnh hiện trạng trong phiếu sửa chữa
 
 - Việc: `openTicket` đã nhận `imageUrls` từ trước nhưng form **không có ô nào** để nhập — API có tham số mà không ai truyền. Ảnh hiện trạng là bằng chứng mạnh nhất khi tranh chấp "sửa rồi hay chưa".

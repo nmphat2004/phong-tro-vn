@@ -4,6 +4,19 @@ Mục mới nhất ở trên. Mẫu mục ở [update-rules.md](../../update-rul
 
 <!-- Thêm mục mới ngay dưới đây. -->
 
+### Báo người viết khi câu hỏi/đáp được duyệt (`ENG-037`)
+
+- Việc: `moderateQuestion`/`moderateAnswer` chỉ đổi `status`. Người hỏi không biết câu mình đã hiện công khai hay bị từ chối — họ tưởng bị bỏ qua, hoặc tưởng đã hiện mà thực ra không. Đúng lỗi đã sửa cho khiếu nại (`DISPUTE_RESOLVED`).
+  - Thêm `NotificationType.QA_APPROVED` / `QA_REJECTED` (migration `20261129000021`). Không dùng lại loại có sẵn: người dùng cần tắt/bật riêng, và nghĩa khác hẳn.
+  - Hai câu khác nhau: duyệt → "đã hiện công khai dưới đánh giá"; từ chối → "không được đăng vì vi phạm quy định nội dung". Nói **vì sao**, không chỉ nói "không được duyệt".
+  - Kèm đoạn trích 60 ký tự để người dùng nhớ mình đã viết gì (họ có thể đã viết nhiều câu).
+  - Lỗi gửi thông báo bị nuốt **có chủ đích**: đổi trạng thái là việc chính và đã lưu xong; nếu trả `500` thì admin tưởng chưa duyệt và bấm lại — tệ hơn một thông báo bị mất.
+- Mã: `ENG-037`, `BR-ADMIN-007`, `BR-REVIEW-013`; `AC-QA-040…044`
+- File: `backend/src/reviews/{review-qa.ts,review-qa.notify.spec.ts,review-qa.spec.ts}`, `backend/prisma/schema.prisma`, `backend/prisma/migrations/20261129000021_add_qa_moderation_notifications/migration.sql`
+- Kiểm: `npx tsc --noEmit` đạt; `npx eslint src --max-warnings=0` đạt; `npm test` **710 test** đạt; `npm run test:e2e` **118/118** đạt; `npx nest build` đạt; `npx prisma migrate status` = 40 migration, up to date
+- Commit: `feat(reviews): báo người viết khi câu hỏi/đáp được duyệt`
+- Còn lại: chưa có lọc theo tin/quận trong hàng duyệt; link thông báo trỏ `/rooms?review=…` chứ chưa nhảy tới đúng đánh giá
+
 ### Hàng duyệt hỏi đáp: sửa lỗ hổng "câu hỏi nằm PENDING vĩnh viễn"
 
 - Việc: `askQuestion`/`answerQuestion` lưu `PENDING`; `GET /reviews/:id/questions` chỉ trả `APPROVED`; API duyệt (`PUT /questions/:id/moderate`) có — nhưng **không có route nào để admin tìm ra câu đang chờ**. Hệ quả: mọi câu hỏi nằm `PENDING` mãi mãi, người hỏi không bao giờ thấy câu trả lời hiện lên, người trả lời tưởng mình bị bỏ qua. Đây là **lỗ hổng chức năng làm tính năng không dùng được**, không phải thiếu màn phụ.

@@ -6,6 +6,7 @@ import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { AlertTriangle, Check, Loader2, Wrench } from 'lucide-react';
+import Image from 'next/image';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -229,6 +230,31 @@ function TicketRow({
 				</span>
 			</div>
 			<p className='text-sm text-muted-foreground'>{ticket.description}</p>
+
+			{/* REQ: BR-LEASE-009 — ảnh hiện trạng hiện ngay trong phiếu: đây là
+			    bằng chứng chính khi tranh chấp "sửa rồi hay chưa", mà trước đó chỉ
+			    hiện số lượng nên hai bên vẫn phải mở link ra xem. */}
+			{ticket.imageUrls && ticket.imageUrls.length > 0 && (
+				<ul className='flex flex-wrap gap-1.5 pt-1'>
+					{ticket.imageUrls.map((url) => (
+						<li key={url}>
+							<a
+								href={url}
+								target='_blank'
+								rel='noopener noreferrer'
+								className='block'>
+								<Image
+									src={url}
+									width={64}
+									height={64}
+									alt={M.ticketPhotoAlt}
+									className='w-16 h-16 object-cover rounded-lg border border-border'
+								/>
+							</a>
+						</li>
+					))}
+				</ul>
+			)}
 
 			<div className='flex flex-wrap items-center gap-2 text-[11px]'>
 				<span className='px-2 py-0.5 rounded-full bg-secondary'>

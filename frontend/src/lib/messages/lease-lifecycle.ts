@@ -19,6 +19,7 @@ export const LEASE_LIFECYCLE_MESSAGES = {
 	ticketError: 'Không gửi được phiếu',
 	ticketUrgentHint: 'Sự cố khẩn: chủ phòng phải phản hồi trong 24 giờ.',
 	ticketPhotos: 'Ảnh hiện trạng',
+	ticketPhotoAlt: 'Ảnh hiện trạng của phiếu sửa chữa',
 	ticketUploadImage: 'Tải ảnh hiện trạng',
 	ticketOverdue: 'Quá hạn',
 	ticketOverdueHours: 'giờ',
