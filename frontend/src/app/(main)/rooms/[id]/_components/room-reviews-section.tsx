@@ -137,9 +137,10 @@ export function RoomReviewsSection({
 									</div>
 								</div>
 								<div className='flex items-center gap-2'>
-									{/* REQ: BR-TRUST-002 — chỉ mức 2–3 mới có huy hiệu "đã thuê" */}
-									{(review.rentalVerification === 'LANDLORD_CONFIRMED' ||
-										review.rentalVerification === 'BOTH_CONFIRMED') && (
+									{/* REQ: BR-TRUST-002/003 — mức 2–3 và CHƯA bị thu hồi mới có huy hiệu */}
+									{!review.revokedAt &&
+										(review.rentalVerification === 'LANDLORD_CONFIRMED' ||
+											review.rentalVerification === 'BOTH_CONFIRMED') && (
 										<Badge
 											variant='secondary'
 											className='text-[10px] font-bold bg-emerald-100 text-emerald-700 hover:bg-emerald-100 gap-1'>

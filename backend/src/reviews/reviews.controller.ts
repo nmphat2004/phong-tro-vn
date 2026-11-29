@@ -13,6 +13,7 @@ import {
 } from '@nestjs/common';
 import { ReviewsService } from './reviews.service';
 import { CreateReviewDto, UpdateReviewDto } from './dto/review.dto';
+import { RevokeRentalDto } from './dto/revoke-rental.dto';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { JwtGuard } from 'src/auth/guards/jwt.guard';
 
@@ -71,5 +72,27 @@ export class ReviewsController {
   @UseGuards(JwtGuard)
   remove(@Param('id') id: string, @Req() req: any) {
     return this.reviewsService.remove(id, req.user.id, req.user);
+  }
+
+  // REQ: FR-TRUST-002 (một bên tự xác nhận đã thuê khi không có hợp đồng)
+  @Post(':id/confirm-rental')
+  @ApiOperation({ summary: 'One party confirms the rental happened' })
+  @ApiBearerAuth()
+  @UseGuards(JwtGuard)
+  confirmRental(@Param('id') id: string, @Req() req: any) {
+    return this.reviewsService.confirmRental(id, req.user.id);
+  }
+
+  // REQ: BR-TRUST-003 (thu hồi xác minh, lưu vết, không xoá đánh giá)
+  @Post(':id/revoke-rental')
+  @ApiOperation({ summary: 'Revoke rental verification (moderator)' })
+  @ApiBearerAuth()
+  @UseGuards(JwtGuard)
+  revokeRental(
+    @Param('id') id: string,
+    @Req() req: any,
+    @Body() dto: RevokeRentalDto,
+  ) {
+    return this.reviewsService.revokeRental(id, req.user, dto.reason);
   }
 }

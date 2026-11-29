@@ -14,6 +14,7 @@ import { NotificationsService } from '../notifications/notifications.service';
 import { recalculateRoomRating } from './room-rating';
 import {
   findLeaseForReview,
+  raiseVerification,
   verificationFromLease,
 } from './rental-verification';
 import { CAPABILITIES, can } from '../auth/capabilities';
@@ -369,6 +370,80 @@ export class ReviewsService {
     await recalculateRoomRating(this.prisma, review.roomId);
 
     return { message: 'Review deleted successfully' };
+  }
+
+  /**
+   * Một bên tự xác nhận đã thuê (`FR-TRUST-002`).
+   *
+   * Chỉ chủ phòng của phòng hoặc chính người viết đánh giá được xác nhận —
+   * người ngoài xác nhận hộ thì huy hiệu mất nghĩa.
+   *
+   * `BR-TRUST-003`: đánh giá đã bị thu hồi thì không tự nâng lại (xem
+   * `raiseVerification`).
+   */
+  async confirmRental(id: string, userId: string) {
+    const review = await this.prisma.review.findUnique({
+      where: { id },
+      include: { room: { select: { ownerId: true } } },
+    });
+    if (!review) throw new NotFoundException('Review not found');
+
+    const isLandlord = review.room.ownerId === userId;
+    const isReviewer = review.reviewerId === userId;
+    if (!isLandlord && !isReviewer) {
+      throw new ForbiddenException(
+        'Chỉ chủ phòng hoặc người viết đánh giá được xác nhận đã thuê',
+      );
+    }
+
+    const next = raiseVerification({
+      current: review.rentalVerification,
+      byLandlord: isLandlord,
+      landlordConfirmedAt: review.landlordConfirmedAt,
+      renterConfirmedAt: review.renterConfirmedAt,
+      revokedAt: review.revokedAt,
+      now: new Date(),
+    });
+
+    return this.prisma.review.update({
+      where: { id },
+      data: {
+        rentalVerification: next.level,
+        landlordConfirmedAt: next.landlordConfirmedAt,
+        renterConfirmedAt: next.renterConfirmedAt,
+      },
+    });
+  }
+
+  /**
+   * Thu hồi trạng thái xác minh đã thuê (`BR-TRUST-003`).
+   *
+   * Không xoá đánh giá và không xoá dòng — chỉ ghi mốc `revokedAt` + lý do, để
+   * còn vết đối chiếu. Cần năng lực kiểm duyệt: đây là kết luận về hành vi của
+   * người khác, không phải thao tác tự phục vụ.
+   */
+  async revokeRental(
+    id: string,
+    user: { role?: string | null; capabilities?: string[] | null },
+    reason: string,
+  ) {
+    const review = await this.prisma.review.findUnique({ where: { id } });
+    if (!review) throw new NotFoundException('Review not found');
+
+    if (!can(user, CAPABILITIES.REVIEW_MODERATE)) {
+      throw new ForbiddenException(
+        'Chỉ người có quyền kiểm duyệt được thu hồi xác minh',
+      );
+    }
+
+    if (review.revokedAt !== null) {
+      throw new BadRequestException('Xác minh của đánh giá này đã bị thu hồi');
+    }
+
+    return this.prisma.review.update({
+      where: { id },
+      data: { revokedAt: new Date(), revokedReason: reason.trim() },
+    });
   }
 
   private async analyzeSentiment(reviewId: string, comment: string) {

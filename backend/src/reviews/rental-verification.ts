@@ -71,3 +71,68 @@ export async function findLeaseForReview(
 export function isVerifiedRental(level: RentalVerification): boolean {
   return level === 'LANDLORD_CONFIRMED' || level === 'BOTH_CONFIRMED';
 }
+
+/**
+ * Huy hiệu "đã thuê" có đang hiện không — mức 2–3 **và chưa bị thu hồi**.
+ *
+ * `BR-TRUST-003`: trạng thái xác minh thu hồi được nhưng **không xoá dòng**;
+ * nên mọi chỗ hiển thị phải hỏi hàm này, không chỉ so `rentalVerification`.
+ */
+export function showsRentalBadge(review: {
+  rentalVerification: RentalVerification;
+  revokedAt: Date | null;
+}): boolean {
+  return (
+    review.revokedAt === null && isVerifiedRental(review.rentalVerification)
+  );
+}
+
+/**
+ * Một bên tự xác nhận đã thuê, đẩy mức xác minh lên (`FR-TRUST-002`).
+ *
+ * Dùng khi **không có hợp đồng** trên hệ thống — hai bên vẫn xác nhận được với
+ * nhau. Có hợp đồng thì mức đã tự suy từ chữ ký (`verificationFromLease`) và
+ * đường đó chính xác hơn, nên hàm này chỉ nâng, **không hạ** mức đang có.
+ *
+ * `BR-TRUST-003`: đánh giá đã bị thu hồi thì không tự nâng lại được — phải để
+ * người xử lý khiếu nại quyết định, nếu không thì hai bên "báo sai" xong lại tự
+ * xác nhận lại, vô hiệu hoá việc thu hồi.
+ */
+export function raiseVerification(input: {
+  current: RentalVerification;
+  byLandlord: boolean;
+  landlordConfirmedAt: Date | null;
+  renterConfirmedAt: Date | null;
+  revokedAt: Date | null;
+  now: Date;
+}): {
+  level: RentalVerification;
+  landlordConfirmedAt: Date | null;
+  renterConfirmedAt: Date | null;
+} {
+  if (input.revokedAt !== null) {
+    return {
+      level: input.current,
+      landlordConfirmedAt: input.landlordConfirmedAt,
+      renterConfirmedAt: input.renterConfirmedAt,
+    };
+  }
+
+  const landlordAt =
+    (input.byLandlord ? input.now : null) ?? input.landlordConfirmedAt;
+  const renterAt =
+    (input.byLandlord ? null : input.now) ?? input.renterConfirmedAt;
+
+  // Cả hai bên đã xác nhận → mức 3; một bên → mức 2; chưa ai → giữ nguyên
+  let level: RentalVerification = input.current;
+  if (landlordAt !== null && renterAt !== null) level = 'BOTH_CONFIRMED';
+  else if (landlordAt !== null || renterAt !== null) {
+    if (!isVerifiedRental(input.current)) level = 'LANDLORD_CONFIRMED';
+  }
+
+  return {
+    level,
+    landlordConfirmedAt: landlordAt,
+    renterConfirmedAt: renterAt,
+  };
+}

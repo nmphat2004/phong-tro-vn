@@ -376,6 +376,10 @@ model Review {
   /// Mốc chủ phòng và người thuê xác nhận đã thuê; dùng cho `BR-TRUST-003` (thu hồi).
   landlordConfirmedAt DateTime?
   renterConfirmedAt   DateTime?
+  /// `BR-TRUST-003`: mốc thu hồi trạng thái xác minh. Có giá trị = đã thu hồi
+  /// (huy hiệu biến mất nhưng **không xoá dòng** — phải lưu vết để đối chiếu).
+  revokedAt     DateTime?
+  revokedReason String?
   ipAddress      String?
   createdAt      DateTime @default(now())
 

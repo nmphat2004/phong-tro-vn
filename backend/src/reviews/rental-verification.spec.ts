@@ -2,6 +2,8 @@ import { PrismaService } from 'src/prisma/prisma.service';
 import {
   findLeaseForReview,
   isVerifiedRental,
+  raiseVerification,
+  showsRentalBadge,
   verificationFromLease,
 } from './rental-verification';
 
@@ -67,6 +69,111 @@ describe('rental-verification (FR-TRUST-002)', () => {
       expect(isVerifiedRental('CONTACTED')).toBe(false);
       expect(isVerifiedRental('LANDLORD_CONFIRMED')).toBe(true);
       expect(isVerifiedRental('BOTH_CONFIRMED')).toBe(true);
+    });
+  });
+
+  // REQ: BR-TRUST-003 (thu hồi được, lưu vết, huy hiệu biến mất)
+  describe('showsRentalBadge', () => {
+    it('AC-TRUST-005: mức 3 chưa thu hồi thì hiện huy hiệu', () => {
+      expect(
+        showsRentalBadge({
+          rentalVerification: 'BOTH_CONFIRMED',
+          revokedAt: null,
+        }),
+      ).toBe(true);
+    });
+
+    it('AC-TRUST-006: đã thu hồi thì KHÔNG hiện huy hiệu dù mức 3', () => {
+      expect(
+        showsRentalBadge({
+          rentalVerification: 'BOTH_CONFIRMED',
+          revokedAt: new Date('2026-12-01'),
+        }),
+      ).toBe(false);
+    });
+
+    it('mức 1 không bao giờ hiện huy hiệu', () => {
+      expect(
+        showsRentalBadge({
+          rentalVerification: 'CONTACTED',
+          revokedAt: null,
+        }),
+      ).toBe(false);
+    });
+  });
+
+  describe('raiseVerification', () => {
+    const now = new Date('2026-12-01T00:00:00.000Z');
+
+    // REQ: FR-TRUST-002 (hai bên tự xác nhận khi không có hợp đồng)
+    it('AC-TRUST-007: chủ phòng xác nhận trước → mức 2', () => {
+      const result = raiseVerification({
+        current: 'CONTACTED',
+        byLandlord: true,
+        landlordConfirmedAt: null,
+        renterConfirmedAt: null,
+        revokedAt: null,
+        now,
+      });
+
+      expect(result.level).toBe('LANDLORD_CONFIRMED');
+      expect(result.landlordConfirmedAt).toEqual(now);
+    });
+
+    it('AC-TRUST-008: người thuê xác nhận sau khi chủ phòng đã xác nhận → mức 3', () => {
+      const result = raiseVerification({
+        current: 'LANDLORD_CONFIRMED',
+        byLandlord: false,
+        landlordConfirmedAt: new Date('2026-11-30'),
+        renterConfirmedAt: null,
+        revokedAt: null,
+        now,
+      });
+
+      expect(result.level).toBe('BOTH_CONFIRMED');
+      expect(result.renterConfirmedAt).toEqual(now);
+    });
+
+    it('chỉ một bên xác nhận (người thuê trước) → vẫn lên mức 2', () => {
+      const result = raiseVerification({
+        current: 'CONTACTED',
+        byLandlord: false,
+        landlordConfirmedAt: null,
+        renterConfirmedAt: null,
+        revokedAt: null,
+        now,
+      });
+
+      expect(result.level).toBe('LANDLORD_CONFIRMED');
+      expect(result.renterConfirmedAt).toEqual(now);
+    });
+
+    it('không hạ mức đang có', () => {
+      const result = raiseVerification({
+        current: 'BOTH_CONFIRMED',
+        byLandlord: true,
+        landlordConfirmedAt: new Date('2026-11-01'),
+        renterConfirmedAt: new Date('2026-11-02'),
+        revokedAt: null,
+        now,
+      });
+
+      expect(result.level).toBe('BOTH_CONFIRMED');
+    });
+
+    it('AC-TRUST-009: đã thu hồi thì không tự nâng lại được', () => {
+      const result = raiseVerification({
+        current: 'CONTACTED',
+        byLandlord: true,
+        landlordConfirmedAt: null,
+        renterConfirmedAt: null,
+        revokedAt: new Date('2026-11-20'),
+        now,
+      });
+
+      // Giữ nguyên, không cho hai bên tự xác nhận lại sau khi đã bị thu hồi
+      expect(result.level).toBe('CONTACTED');
+      expect(result.landlordConfirmedAt).toBeNull();
     });
   });
 

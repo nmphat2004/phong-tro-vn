@@ -89,6 +89,9 @@ export interface Review {
 	 * (không có huy hiệu), `LANDLORD_CONFIRMED` / `BOTH_CONFIRMED` = có huy hiệu.
 	 */
 	rentalVerification?: 'CONTACTED' | 'LANDLORD_CONFIRMED' | 'BOTH_CONFIRMED';
+	/** `BR-TRUST-003`: có giá trị = xác minh đã bị thu hồi, không hiện huy hiệu. */
+	revokedAt?: string | null;
+	revokedReason?: string | null;
 	createdAt: string;
 	reviewer: {
 		id: string;

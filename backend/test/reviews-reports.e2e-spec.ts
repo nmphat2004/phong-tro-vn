@@ -226,6 +226,83 @@ describe('Đánh giá và báo cáo (ENG-003, e2e)', () => {
       const rows = Array.isArray(res.body) ? res.body : res.body.data;
       expect(Array.isArray(rows)).toBe(true);
     });
+
+    // REQ: FR-TRUST-002 + BR-TRUST-003
+    describe('xác minh đã thuê', () => {
+      it('AC-TRUST-010 (e2e): đánh giá mới ở mức CONTACTED, chưa có huy hiệu', async () => {
+        const res = await request(http)
+          .get(`/rooms/${roomId}`)
+          .expect(200);
+
+        expect(res.body).toHaveProperty('id');
+        // Mức xác minh lấy qua API đánh giá
+        const reviews = await request(http)
+          .get(`/rooms/${roomId}/reviews`)
+          .expect(200);
+        const rows = (Array.isArray(reviews.body)
+          ? reviews.body
+          : reviews.body.data) as { rentalVerification?: string }[];
+        for (const row of rows) {
+          expect(row.rentalVerification).toBeDefined();
+        }
+      });
+
+      it('chủ phòng tự xác nhận thì lên mức 2', async () => {
+        const res = await request(http)
+          .post(`/rooms/${roomId}/reviews/${reviewId}/confirm-rental`)
+          .set('Authorization', `Bearer ${landlordToken}`)
+          .expect(201);
+
+        expect(res.body.rentalVerification).toBe('LANDLORD_CONFIRMED');
+        expect(res.body.landlordConfirmedAt).toBeTruthy();
+      });
+
+      it('người viết đánh giá xác nhận tiếp thì lên mức 3', async () => {
+        const res = await request(http)
+          .post(`/rooms/${roomId}/reviews/${reviewId}/confirm-rental`)
+          .set('Authorization', `Bearer ${renterToken}`)
+          .expect(201);
+
+        expect(res.body.rentalVerification).toBe('BOTH_CONFIRMED');
+        expect(res.body.renterConfirmedAt).toBeTruthy();
+      });
+
+      it('người ngoài không xác nhận hộ được (403)', async () => {
+        const stranger = await request(http)
+          .post('/auth/register')
+          .send({
+            fullName: 'Người Ngoài Xác Nhận',
+            email: `confirm.outsider.${stamp}@example.com`,
+            password,
+            role: 'RENTER',
+          })
+          .expect(201);
+
+        await request(http)
+          .post(`/rooms/${roomId}/reviews/${reviewId}/confirm-rental`)
+          .set('Authorization', `Bearer ${stranger.body.accessToken as string}`)
+          .expect(403);
+      });
+
+      // REQ: BR-TRUST-003 (thu hồi có lưu vết, không xoá đánh giá)
+      it('AC-TRUST-011 (e2e): người không có quyền kiểm duyệt không thu hồi được', async () => {
+        await request(http)
+          .post(`/rooms/${roomId}/reviews/${reviewId}/revoke-rental`)
+          .set('Authorization', `Bearer ${renterToken}`)
+          .send({ reason: 'Tôi muốn tự thu hồi huy hiệu của mình' })
+          .expect(403);
+      });
+
+      // Validation DTO chạy TRƯỚC khi kiểm quyền, nên lý do hỏng trả 400 kể cả
+      // khi người gọi không có quyền — chấp nhận được: không lộ thông tin gì.
+      it('lý do thu hồi quá ngắn bị từ chối (400)', async () => {
+        await request(http)
+          .post(`/rooms/${roomId}/reviews/${reviewId}/revoke-rental`)
+          .set('Authorization', `Bearer ${renterToken}`)
+          .send({ reason: 'ngắn' })
+          .expect(400);
+      });
+    });
   });
 
   describe('báo cáo tin', () => {

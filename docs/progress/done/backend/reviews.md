@@ -4,6 +4,17 @@ Mục mới nhất ở trên. Mẫu mục ở [update-rules.md](../../update-rul
 
 <!-- Thêm mục mới ngay dưới dòng này. -->
 
+### Thu hồi xác minh, hai bên tự xác nhận, xoá cột cũ (DeepSeek Harness)
+
+- Việc: đóng nốt ba phần còn lại của `FR-TRUST-002`. (1) **Thu hồi** (`BR-TRUST-003`): thêm `revokedAt` + `revokedReason`, `POST /rooms/:roomId/reviews/:id/revoke-rental` (cần năng lực `REVIEW_MODERATE`), **không xoá đánh giá** — chỉ ghi vết; `showsRentalBadge()` để mọi chỗ hiển thị hỏi đúng "còn huy hiệu không". (2) **Hai bên tự xác nhận**: `POST /rooms/:roomId/reviews/:id/confirm-rental`, `raiseVerification()` nâng mức khi chưa có hợp đồng (chủ phòng hoặc người viết xác nhận; một bên → mức 2, hai bên → mức 3), và **không tự nâng lại được nếu đã bị thu hồi** — nếu không thì hai bên "báo sai" xong tự xác nhận lại, vô hiệu hoá việc thu hồi. (3) **Xoá cột `rentalVerified`** cũ (migration `20261129000002`), đã grep xác nhận không còn code nào đọc.
+- Mã: `FR-TRUST-002`; `BR-TRUST-002`, `BR-TRUST-003`, `AC-TRUST-005…011`
+- File: `backend/prisma/schema.prisma`, migration `20261129000002_add_revoked_at_drop_rental_verified`, `backend/src/reviews/{rental-verification.ts,rental-verification.spec.ts,reviews.service.ts,reviews.controller.ts,dto/revoke-rental.dto.ts}`, `backend/test/reviews-reports.e2e-spec.ts`, `frontend/src/types/index.ts`, `frontend/src/app/(main)/rooms/[id]/_components/room-reviews-section.tsx`
+- Kiểm: migrate 22/22 áp; `npx jest src/reviews` **23/23**; `npm test` 30 suite / **251 test**; `npx jest --config ./test/jest-e2e.json test/reviews-reports` **16/16** trên Supabase thật (gồm: mức 2 sau chủ phòng xác nhận, mức 3 sau hai bên, người ngoài 403, không có quyền kiểm duyệt thì không thu hồi được); `npm run test:e2e` **56/56**; frontend tsc + build đạt; eslint sạch
+- Commit: chưa commit
+- **Phát hiện**: validation DTO chạy **trước** guard, nên lý do thu hồi sai định dạng trả `400` kể cả khi người gọi không có quyền — tôi giữ nguyên, không lộ thông tin gì và không có hại.
+- Còn lại: web chưa có nút **thu hồi** (chỉ có ở API, dành cho admin); chưa có màn hiển thị lý do thu hồi cho người dùng.
+
+
 ### Xác minh "đã thuê" theo 3 mức thay vì luôn `true` (DeepSeek Harness)
 
 - Việc: `FR-TRUST-002` / `ENG-020`. **Lỗi thật đã sửa**: `reviews.service.ts` luôn gán `rentalVerified: true` khi có hội thoại, nên người **chưa thuê** vẫn được gắn huy hiệu "đã thuê" — làm sai cả cột đó lẫn uy tín chủ phòng. Thay boolean bằng enum `RentalVerification` (`CONTACTED` \| `LANDLORD_CONFIRMED` \| `BOTH_CONFIRMED`) theo `LC-007`, cộng hai mốc `landlordConfirmedAt`/`renterConfirmedAt` cho `BR-TRUST-003` (thu hồi). Mức suy từ **hợp đồng thuê** (`FR-LEASE-001` vừa làm): không có hợp đồng → mức 1 (chỉ "đã liên hệ", **không** huy hiệu); có hợp đồng chủ phòng đã ký → mức 2; cả hai bên ký → mức 3. Chỉ mức 2–3 gắn huy hiệu (`BR-TRUST-002`).
