@@ -49,4 +49,8 @@ export const ROOMMATE_MESSAGES = {
 	unblocked: 'Đã bỏ chặn',
 	blocksTitle: 'Người đã chặn',
 	blocksEmpty: 'Bạn chưa chặn ai.',
+	// Lọc giới tính: lựa chọn an toàn của người dùng, không phải mặc định
+	sameGenderOnly: 'Chỉ gợi ý người cùng giới với tôi',
+	sameGenderHint:
+		'Bật nếu bạn chỉ muốn ở ghép với người cùng giới. Mặc định hiện mọi giới.',
 } as const;

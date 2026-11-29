@@ -4,6 +4,18 @@ Mục mới nhất ở trên. Mẫu mục ở [update-rules.md](../../update-rul
 
 <!-- Thêm mục mới ngay dưới đây. -->
 
+### Lọc gợi ý theo giới tính (`FR-REC-007`)
+
+- Việc: comment trong `matchScore()` ghi rõ "giới tính chỉ dùng để **lọc** khi người dùng chọn (chưa làm)" — và nó **chưa được làm**, nên nhiều bạn nữ không muốn ở ghép với nam chỉ còn cách tự dò từng hồ sơ.
+  - `GET /roommates/suggestions?sameGenderOnly=true` lọc `gender = giới của tôi` **ở tầng CSDL**. Quan trọng: lọc trong bộ nhớ sau `take: 100` sẽ ăn vào suất và đẩy người hợp lệ ra ngoài — cùng lý do đã áp cho bộ lọc chặn.
+  - **Mặc định TẮT**: áp đặt "phải cùng giới" là quyết định thay người dùng. Vẫn **không** cho điểm giới tính trong `matchScore()` — đây là lựa chọn an toàn, không phải thẩm mỹ của máy.
+  - Web: checkbox "Chỉ gợi ý người cùng giới với tôi" cạnh tiêu đề danh sách, mặc định không tick; đổi thì `queryKey` đổi nên danh sách tải lại.
+- Mã: `FR-REC-007`; `BR-REC-001`, `BR-DATA-010`; `AC-ROOMMATE-031/032`; `SCR-REC-03`
+- File: `backend/src/recommendation/{roommate.ts,roommate.controller.ts,roommate.spec.ts}`, `frontend/src/lib/api/room.api.ts`, `frontend/src/lib/messages/roommate.ts`, `frontend/src/components/room/roommate-finder.tsx`
+- Kiểm: `npx tsc --noEmit` đạt (hai app); `npx eslint src --max-warnings=0` đạt; `npm run lint` 0 lỗi; `npm test` **694 test** đạt; `npm run test:e2e` backend **113/113**, web **17/17** đạt; build hai app đạt. Đã mở `/roommates` trên `npm run dev` bằng tài khoản có hồ sơ: checkbox hiện, mặc định **không** tick, tick được.
+- Commit: `feat(recommendation): lọc gợi ý ở ghép theo giới tính`
+- Còn lại: `OTHER` khớp với `OTHER` — chưa có lựa chọn "không quan tâm giới" cho người chọn `OTHER` mà vẫn muốn lọc; chưa nối chat sau khi cả hai quan tâm.
+
 ### Chặn người dùng, tách cờ khoá tài khoản (`BR-REC-002`)
 
 - Việc: `BR-REC-002` ("không gợi ý người đã bị chặn hoặc bị khoá") trước đây chỉ là ghi chú trong code vì schema chưa có chỗ lưu. Nay đã có đủ.

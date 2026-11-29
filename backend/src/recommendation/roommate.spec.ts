@@ -300,6 +300,46 @@ describe('roommate (FR-REC-007)', () => {
       expect(call.where.user).toEqual({ isDeleted: false, bannedAt: null });
     });
 
+    // Mặc định KHÔNG lọc giới tính — áp đặt "phải cùng giới" là quyết định thay
+    // người dùng.
+    it('AC-ROOMMATE-031: mặc định không lọc giới tính', async () => {
+      const prisma = {
+        roommateProfile: {
+          findUnique: jest.fn().mockResolvedValue({ ...base, userId: 'u1' }),
+          findMany: jest.fn().mockResolvedValue([]),
+        },
+        roommateInterest: { findMany: jest.fn().mockResolvedValue([]) },
+        userBlock: { findMany: jest.fn().mockResolvedValue([]) },
+      } as unknown as PrismaService;
+
+      await listSuggestions(prisma, 'u1');
+
+      const call = (prisma.roommateProfile.findMany as jest.Mock).mock
+        .calls[0][0] as { where: Record<string, unknown> };
+      expect(call.where.gender).toBeUndefined();
+    });
+
+    // Người dùng chủ động chọn "chỉ cùng giới" thì lọc thật, ở tầng CSDL để
+    // không ăn vào `take` và đẩy người hợp lệ ra ngoài.
+    it('AC-ROOMMATE-032: chọn cùng giới thì lọc theo giới của tôi', async () => {
+      const prisma = {
+        roommateProfile: {
+          findUnique: jest
+            .fn()
+            .mockResolvedValue({ ...base, userId: 'u1', gender: 'FEMALE' }),
+          findMany: jest.fn().mockResolvedValue([]),
+        },
+        roommateInterest: { findMany: jest.fn().mockResolvedValue([]) },
+        userBlock: { findMany: jest.fn().mockResolvedValue([]) },
+      } as unknown as PrismaService;
+
+      await listSuggestions(prisma, 'u1', { sameGenderOnly: true });
+
+      const call = (prisma.roommateProfile.findMany as jest.Mock).mock
+        .calls[0][0] as { where: Record<string, unknown> };
+      expect(call.where.gender).toBe('FEMALE');
+    });
+
     it('lọc theo điểm tối thiểu', () => {
       expect(MIN_MATCH_SCORE).toBe(40);
       expect(MAX_SUGGESTIONS).toBe(10);

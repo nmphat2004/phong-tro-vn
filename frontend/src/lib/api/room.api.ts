@@ -417,8 +417,13 @@ export const upsertRoommateProfile = async (input: {
 	return res.data;
 };
 
-export const getRoommateSuggestions = async (): Promise<RoommateSuggestion[]> => {
-	const res = await api.get<RoommateSuggestion[]>('/roommates/suggestions');
+export const getRoommateSuggestions = async (options?: {
+	/** Chỉ gợi ý người cùng giới — lựa chọn an toàn của người dùng. */
+	sameGenderOnly?: boolean;
+}): Promise<RoommateSuggestion[]> => {
+	const res = await api.get<RoommateSuggestion[]>('/roommates/suggestions', {
+		params: options?.sameGenderOnly ? { sameGenderOnly: true } : {},
+	});
 	return res.data;
 };
 

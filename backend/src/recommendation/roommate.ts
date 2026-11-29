@@ -73,7 +73,9 @@ export interface RoommateSuggestion {
  * Hàm thuần để test được và để công thức nằm một chỗ. Cố ý **không** cho điểm
  * cho giới tính: gợi ý người khác giới vì "cùng giới" là áp đặt gu ở ghép, trong
  * khi người dùng có nhu cầu khác nhau. Giới tính chỉ dùng để **lọc** khi người
- * dùng chọn (chưa làm), không dùng để cho điểm.
+ * dùng chọn (`sameGenderOnly`), không dùng để cho điểm — cùng một lý do khiến ta
+ * không cho điểm: đây là lựa chọn an toàn của người dùng, không phải thẩm mỹ của
+ * máy.
  */
 export function matchScore(
   mine: {
@@ -288,6 +290,7 @@ export async function getMyProfile(prisma: PrismaService, userId: string) {
 export async function listSuggestions(
   prisma: PrismaService,
   userId: string,
+  options: { sameGenderOnly?: boolean } = {},
 ): Promise<RoommateSuggestion[]> {
   const mine = await prisma.roommateProfile.findUnique({ where: { userId } });
   if (!mine) {
@@ -314,6 +317,10 @@ export async function listSuggestions(
       // REQ: BR-REC-001 — chỉ người đang bật hiển thị
       visible: true,
       user: { isDeleted: false, bannedAt: null },
+      // Lọc giới tính ở tầng CSDL vì cùng lý do: lọc sau sẽ ăn vào `take`.
+      // Chỉ lọc khi người dùng **chủ động** chọn — mặc định vẫn hiện mọi giới,
+      // vì áp đặt "phải cùng giới" là quyết định thay người dùng.
+      ...(options.sameGenderOnly ? { gender: mine.gender } : {}),
     },
     include: {
       user: { select: { id: true, fullName: true, avatarUrl: true } },

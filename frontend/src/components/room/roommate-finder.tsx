@@ -44,6 +44,9 @@ const GENDER_LABELS = {
 export function RoommateFinder() {
 	const queryClient = useQueryClient();
 	const [editing, setEditing] = useState(false);
+	// Lọc giới tính (`FR-REC-007`) — mặc định TẮT: áp đặt "phải cùng giới" là
+	// quyết định thay người dùng, nên chỉ lọc khi họ chủ động chọn.
+	const [sameGenderOnly, setSameGenderOnly] = useState(false);
 
 	const { data: profile, isLoading } = useQuery({
 		queryKey: ['roommate-profile'],
@@ -51,8 +54,8 @@ export function RoommateFinder() {
 	});
 
 	const { data: suggestions = [], isLoading: loadingSuggestions } = useQuery({
-		queryKey: ['roommate-suggestions'],
-		queryFn: getRoommateSuggestions,
+		queryKey: ['roommate-suggestions', sameGenderOnly],
+		queryFn: () => getRoommateSuggestions({ sameGenderOnly }),
 		// Chưa có hồ sơ thì backend từ chối — không gọi
 		enabled: Boolean(profile),
 		retry: false,
@@ -107,7 +110,20 @@ export function RoommateFinder() {
 
 			{profile && (
 				<section>
-					<h2 className='font-bold mb-2'>{M.suggestionsTitle}</h2>
+					<div className='flex flex-wrap items-start justify-between gap-2 mb-2'>
+						<h2 className='font-bold'>{M.suggestionsTitle}</h2>
+						{/* REQ: FR-REC-007 — lọc giới tính là lựa chọn an toàn của
+						    người dùng, không phải mặc định */}
+						<label className='flex items-center gap-2 text-xs text-muted-foreground'>
+							<input
+								type='checkbox'
+								checked={sameGenderOnly}
+								onChange={(event) => setSameGenderOnly(event.target.checked)}
+								className='w-3.5 h-3.5'
+							/>
+							{M.sameGenderOnly}
+						</label>
+					</div>
 					{loadingSuggestions ? (
 						<Skeleton className='h-24 w-full' />
 					) : suggestions.length === 0 ? (

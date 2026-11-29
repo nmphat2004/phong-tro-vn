@@ -6,6 +6,7 @@ import {
   Param,
   Post,
   Put,
+  Query,
   Req,
   UseGuards,
 } from '@nestjs/common';
@@ -16,6 +17,7 @@ import {
   ApiTags,
 } from '@nestjs/swagger';
 import { RoommateGender, RoommateSchedule } from '@prisma/client';
+import { Transform } from 'class-transformer';
 import {
   ArrayMaxSize,
   IsArray,
@@ -95,6 +97,26 @@ export class BlockUserDto {
 }
 
 /**
+ * Bộ lọc gợi ý (`FR-REC-007`).
+ *
+ * `sameGenderOnly` là **lựa chọn an toàn của người dùng**, không phải mặc định:
+ * nhiều bạn nữ không muốn ở ghép với nam, và bắt họ tự dò từng hồ sơ là bỏ mặc
+ * họ. Nhưng mặc định vẫn hiện mọi giới — áp đặt "phải cùng giới" là quyết định
+ * thay người dùng.
+ */
+export class SuggestQueryDto {
+  @ApiProperty({
+    required: false,
+    example: true,
+    description: 'Chỉ gợi ý người cùng giới với tôi',
+  })
+  @IsOptional()
+  @Transform(({ value }) => value === true || value === 'true')
+  @IsBoolean()
+  sameGenderOnly?: boolean;
+}
+
+/**
  * Ghép người ở ghép (`FR-REC-007`).
  *
  * `BR-REC-001`: **toàn bộ** sau `JwtGuard` — không hiện hồ sơ cho người chưa
@@ -124,8 +146,10 @@ export class RoommateController {
   // REQ: BR-DATA-010 (gợi ý không lộ dữ liệu nhạy cảm của người khác)
   @Get('suggestions')
   @ApiOperation({ summary: 'Suggest similar roommates (no sensitive fields)' })
-  suggestions(@Req() req: any) {
-    return listSuggestions(this.prisma, req.user.id);
+  suggestions(@Req() req: any, @Query() query: SuggestQueryDto) {
+    return listSuggestions(this.prisma, req.user.id, {
+      sameGenderOnly: query.sameGenderOnly,
+    });
   }
 
   // REQ: BR-REC-001 (chỉ mở khi cả hai bày tỏ)
