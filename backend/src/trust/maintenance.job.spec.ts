@@ -1,5 +1,6 @@
 import { PrismaService } from 'src/prisma/prisma.service';
 import { PriceEstimateService } from '../analytics/price-estimate.service';
+import { SavedSearchService } from '../recommendation/saved-search.service';
 import { TrustService } from './trust.service';
 import { MaintenanceJob } from './maintenance.job';
 
@@ -10,6 +11,13 @@ import { MaintenanceJob } from './maintenance.job';
  * lên, Nest dừng job và từ đó không ai được tính lại nữa — hỏng im lặng, tệ hơn
  * hỏng ồn ào.
  */
+/** Mock SavedSearchService cho job dem. */
+function makeSavedSearch(): SavedSearchService {
+  return {
+    runAlerts: jest.fn().mockResolvedValue({ notified: 0, skipped: 0 }),
+  } as unknown as SavedSearchService;
+}
+
 describe('MaintenanceJob', () => {
   function makePrisma(overrides: Record<string, unknown> = {}) {
     return {
@@ -36,7 +44,11 @@ describe('MaintenanceJob', () => {
       ...priceOverrides,
     } as unknown as PriceEstimateService;
 
-    return { job: new MaintenanceJob(prisma, trust, price), trust, price };
+    return {
+      job: new MaintenanceJob(prisma, trust, price, makeSavedSearch()),
+      trust,
+      price,
+    };
   }
 
   describe('recomputeAllTrustScores', () => {

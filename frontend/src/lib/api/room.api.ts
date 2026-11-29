@@ -267,3 +267,41 @@ export const getComparison = async (
 	});
 	return res.data;
 };
+
+/** Bộ lọc tìm kiếm đã lưu (`FR-REC-008`). */
+export interface SavedSearch {
+	id: string;
+	userId: string;
+	name: string;
+	filters: Record<string, unknown>;
+	notifyEnabled: boolean;
+	lastNotifiedAt: string | null;
+	createdAt: string;
+}
+
+export const getSavedSearches = async (): Promise<SavedSearch[]> => {
+	const res = await api.get<SavedSearch[]>('/saved-searches');
+	return res.data;
+};
+
+export const createSavedSearch = async (input: {
+	name: string;
+	filters: Record<string, unknown>;
+}): Promise<SavedSearch> => {
+	const res = await api.post<SavedSearch>('/saved-searches', input);
+	return res.data;
+};
+
+export const deleteSavedSearch = async (id: string): Promise<void> => {
+	await api.delete(`/saved-searches/${id}`);
+};
+
+export const toggleSavedSearch = async (
+	id: string,
+	enabled: boolean
+): Promise<SavedSearch> => {
+	const res = await api.put<SavedSearch>(`/saved-searches/${id}/toggle`, {
+		enabled,
+	});
+	return res.data;
+};

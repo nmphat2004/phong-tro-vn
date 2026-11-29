@@ -91,7 +91,11 @@ describe('rooms.compare (FR-REC-009)', () => {
       const row = toCompareRow(
         roomFixture({
           costItems: [
-            { kind: 'RENT', amount: new Prisma.Decimal('3500000'), unit: 'PER_MONTH' },
+            {
+              kind: 'RENT',
+              amount: new Prisma.Decimal('3500000'),
+              unit: 'PER_MONTH',
+            },
           ],
         }),
         workplace,
@@ -158,13 +162,7 @@ describe('rooms.compare (FR-REC-009)', () => {
         roomFixture({ id: 'r4' }),
       ]);
 
-      const result = await compareRooms(prisma, [
-        'r1',
-        'r2',
-        'r3',
-        'r4',
-        'r5',
-      ]);
+      const result = await compareRooms(prisma, ['r1', 'r2', 'r3', 'r4', 'r5']);
 
       expect(result.rooms).toHaveLength(MAX_COMPARE);
       expect(result.overflowIds).toEqual(['r5']);

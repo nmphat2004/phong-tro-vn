@@ -5,11 +5,12 @@ import Personal from '@/components/profiles/personal';
 import Security from '@/components/profiles/security';
 import Notification from '@/components/profiles/notification';
 import SavedRooms from '@/components/profiles/saved-rooms';
+import SavedSearches from '@/components/profiles/saved-searches';
 import { useSearchParams } from 'next/navigation';
 import { useAuthStore } from '@/stores/auth.store';
 import { useRouter } from 'next/navigation';
 
-type Tab = 'personal' | 'security' | 'notifications' | 'saved';
+type Tab = 'personal' | 'security' | 'notifications' | 'saved' | 'searches';
 
 const ProfileContent = () => {
 	const router = useRouter();
@@ -23,6 +24,7 @@ const ProfileContent = () => {
 		{ id: 'security' as Tab, label: 'Bảo mật' },
 		{ id: 'notifications' as Tab, label: 'Thông báo' },
 		{ id: 'saved' as Tab, label: 'Phòng đã lưu' },
+		{ id: 'searches' as Tab, label: 'Bộ lọc đã lưu' },
 	];
 
 	useEffect(() => {
@@ -65,6 +67,9 @@ const ProfileContent = () => {
 
 						{/* Saved Rooms Tab */}
 						{activeTab === 'saved' && <SavedRooms />}
+
+						{/* REQ: FR-REC-008 — bộ lọc tìm kiếm đã lưu */}
+						{activeTab === 'searches' && <SavedSearches />}
 					</div>
 				</div>
 			</div>

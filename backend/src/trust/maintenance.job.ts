@@ -3,6 +3,7 @@ import { Cron, CronExpression } from '@nestjs/schedule';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { TrustService } from './trust.service';
 import { PriceEstimateService } from '../analytics/price-estimate.service';
+import { SavedSearchService } from '../recommendation/saved-search.service';
 
 /**
  * Job đêm tính lại điểm uy tín và ước lượng giá (`FR-TRUST-003`, `FR-PRICE-004`).
@@ -25,6 +26,7 @@ export class MaintenanceJob {
     private prisma: PrismaService,
     private trustService: TrustService,
     private priceEstimateService: PriceEstimateService,
+    private savedSearchService: SavedSearchService,
   ) {}
 
   /**
@@ -43,7 +45,29 @@ export class MaintenanceJob {
     this.logger.log('Bắt đầu job đêm: điểm uy tín + ước lượng giá');
     await this.recomputeAllTrustScores();
     await this.recomputeStalePriceEstimates();
+    await this.runSavedSearchAlerts();
     this.logger.log('Xong job đêm');
+  }
+
+  /**
+   * Cảnh báo bộ lọc tìm kiếm đã lưu (FR-REC-008).
+   *
+   * BR-REC-003: tối đa một thông báo/ngày/bộ lọc — service tự kiểm mốc
+   * lastNotifiedAt.
+   */
+  async runSavedSearchAlerts(): Promise<{ notified: number; skipped: number }> {
+    try {
+      const result = await this.savedSearchService.runAlerts();
+      this.logger.log(
+        `Cảnh báo bộ lọc: ${result.notified} báo, ${result.skipped} bỏ qua`,
+      );
+      return result;
+    } catch (error) {
+      // Một bộ lọc hỏng không được làm hỏng cả job đêm
+      const reason = error instanceof Error ? error.message : String(error);
+      this.logger.warn(`Cảnh báo bộ lọc lỗi: ${reason}`);
+      return { notified: 0, skipped: 0 };
+    }
   }
 
   /** Tính lại điểm uy tín cho mọi chủ phòng đã đăng tin. */
