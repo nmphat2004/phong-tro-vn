@@ -4,6 +4,19 @@ Mục mới nhất ở trên. Mẫu mục ở [update-rules.md](../../update-rul
 
 <!-- Thêm mục mới ngay dưới đây. -->
 
+### Hàng duyệt hỏi đáp: sửa lỗ hổng "câu hỏi nằm PENDING vĩnh viễn"
+
+- Việc: `askQuestion`/`answerQuestion` lưu `PENDING`; `GET /reviews/:id/questions` chỉ trả `APPROVED`; API duyệt (`PUT /questions/:id/moderate`) có — nhưng **không có route nào để admin tìm ra câu đang chờ**. Hệ quả: mọi câu hỏi nằm `PENDING` mãi mãi, người hỏi không bao giờ thấy câu trả lời hiện lên, người trả lời tưởng mình bị bỏ qua. Đây là **lỗ hổng chức năng làm tính năng không dùng được**, không phải thiếu màn phụ.
+  - `reviews/review-qa.admin.ts` `listQaForAdmin()`: gộp câu hỏi + câu trả lời thành một hàng duyệt, sắp theo thời gian (admin duyệt theo thứ tự nội dung đến, không theo bảng nào nó nằm trong — `BR-ADMIN-007`: duyệt chung hàng với đánh giá).
+  - Mỗi dòng kèm **ngữ cảnh** để admin quyết mà không phải mở thêm trang: đánh giá gốc, tên tin, và câu hỏi mà câu trả lời đang trả lời.
+  - Phân trang sau khi gộp: hai bảng không `skip` chung một truy vấn được, nên lấy `page × size` dòng mỗi bảng rồi cắt. Đúng và đơn giản hơn một câu SQL UNION ở cỡ dữ liệu này.
+  - Route đặt trong controller có prefix `reviews` → `/reviews/queue`. Bản đầu tôi đặt ở controller không prefix nên thành `/queue` trần — sai nhóm tài nguyên và khó đoán; log khởi động cho thấy ngay (`Mapped {/queue, GET}`) và E2E bắt được `404`.
+- Mã: `BR-ADMIN-007`, `BR-REVIEW-013`; `AC-QA-020…025`, `AC-QA-030…034`; `SCR-ADMIN-07`
+- File: `backend/src/reviews/{review-qa.admin.ts,review-qa.admin.spec.ts,review-qa.controller.ts}`, `backend/test/review-qa-moderation.e2e-spec.ts`, `frontend/src/app/(admin)/admin/qa/page.tsx`, `frontend/src/lib/api/review.api.ts`, `frontend/src/lib/messages/qa-moderation.ts`, `frontend/src/app/(admin)/layout.tsx`
+- Kiểm: `npx tsc --noEmit` đạt (hai app); `npx eslint src --max-warnings=0` đạt; `npm run lint` 0 lỗi; `npm test` **700 test** đạt; `npm run test:e2e` backend **118/118**, web **17/17** đạt; build hai app đạt. E2E đi trọn luồng thật: hỏi → không hiện công khai → admin thấy trong hàng duyệt → duyệt → hiện; và câu trả lời cũng phải duyệt mới hiện. Đã mở `/admin/qa` trên `npm run dev` bằng tài khoản admin: trang hiện tiêu đề, bộ lọc "Chờ duyệt", không lỗi tải.
+- Commit: `feat(reviews): hàng duyệt hỏi đáp cho admin`
+- Còn lại: chưa có thông báo cho người hỏi khi câu hỏi được duyệt; chưa có lọc theo tin/quận.
+
 ### Hỏi đáp cũng qua máy chấm gian lận (`BR-REVIEW-013`)
 
 - Việc: `BR-REVIEW-013` mới làm phần **kiểm duyệt** (lưu `PENDING`, chờ admin duyệt). Thiếu phần **qua `fraud`** — nội dung rác vẫn vào hàng duyệt như nội dung thật, và admin phải bấm từ chối từng cái.

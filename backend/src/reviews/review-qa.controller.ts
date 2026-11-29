@@ -5,6 +5,7 @@ import {
   Param,
   Post,
   Put,
+  Query,
   Req,
   UseGuards,
 } from '@nestjs/common';
@@ -12,6 +13,7 @@ import {
   ApiBearerAuth,
   ApiOperation,
   ApiProperty,
+  ApiQuery,
   ApiTags,
 } from '@nestjs/swagger';
 import {
@@ -32,6 +34,7 @@ import {
   moderateAnswer,
   moderateQuestion,
 } from './review-qa';
+import { listQaForAdmin } from './review-qa.admin';
 
 export class QaContentDto {
   // REQ: BR-REVIEW-013 (câu hỏi/đáp qua kiểm duyệt)
@@ -74,6 +77,35 @@ export class ReviewQaController {
   @ApiOperation({ summary: 'Ask a question under a review' })
   ask(@Param('id') id: string, @Req() req: any, @Body() dto: QaContentDto) {
     return askQuestion(this.prisma, id, req.user, dto.content);
+  }
+
+  /**
+   * Hàng duyệt Q&A (`BR-ADMIN-007`).
+   *
+   * Đặt trong controller có prefix `reviews` để thành `/reviews/queue` — đúng
+   * nhóm tài nguyên. Đặt ở controller không prefix thì thành `/queue` trần, dễ
+   * lẫn với route khác và khó đoán.
+   */
+  @Get('queue')
+  @ApiBearerAuth()
+  @UseGuards(JwtGuard)
+  @ApiOperation({ summary: 'Q&A waiting for moderation (admin)' })
+  @ApiQuery({
+    name: 'status',
+    required: false,
+    enum: ['PENDING', 'APPROVED', 'REJECTED'],
+  })
+  @ApiQuery({ name: 'page', required: false, example: 1 })
+  queue(
+    @Req() req: any,
+    @Query('status') status?: 'PENDING' | 'APPROVED' | 'REJECTED',
+    @Query('page') page?: string,
+  ) {
+    const parsed = Number(page);
+    return listQaForAdmin(this.prisma, req.user, {
+      status,
+      page: Number.isFinite(parsed) && parsed > 0 ? parsed : 1,
+    });
   }
 }
 
