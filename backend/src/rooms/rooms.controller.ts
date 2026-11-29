@@ -11,6 +11,7 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { RoomsService } from './rooms.service';
+import { RoomCostService, type CostItemDto } from './rooms.cost.service';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import {
   ChangeRoomStatusDto,
@@ -25,7 +26,10 @@ import { LandlordGuard } from 'src/auth/guards/landlord.guard';
 @ApiTags('Rooms')
 @Controller('rooms')
 export class RoomsController {
-  constructor(private roomsService: RoomsService) {}
+  constructor(
+    private roomsService: RoomsService,
+    private costService: RoomCostService,
+  ) {}
 
   @Get()
   @ApiOperation({ summary: 'Search and filter rooms' })
@@ -120,6 +124,38 @@ export class RoomsController {
   @ApiOperation({ summary: 'List meter readings with consumption and charge' })
   getMeterReadings(@Param('id') id: string, @Req() req: any) {
     return this.roomsService.listMeterReadings(id, req.user);
+  }
+
+  // REQ: FR-MONEY-001, BR-MONEY-007 (tổng là KHOẢNG, kèm giả định)
+  @Get(':id/cost-breakdown')
+  @ApiOperation({ summary: 'Estimated monthly cost breakdown (range)' })
+  getCostBreakdown(
+    @Param('id') id: string,
+    @Query('occupants') occupants?: string,
+  ) {
+    const parsed = Number(occupants);
+    return this.costService.getBreakdown(
+      id,
+      Number.isFinite(parsed) && parsed > 0 ? parsed : 1,
+    );
+  }
+
+  // REQ: FR-MONEY-001 (chủ phòng khai các khoản chi phí của tin)
+  @Put(':id/costs')
+  @ApiOperation({ summary: 'Replace the cost items of my room (owner)' })
+  @ApiBearerAuth()
+  @UseGuards(JwtGuard, LandlordGuard)
+  replaceCosts(
+    @Param('id') id: string,
+    @Req() req: any,
+    @Body() body: { items: CostItemDto[] },
+  ) {
+    return this.costService.replaceCostItems(
+      id,
+      req.user.id,
+      req.user,
+      body.items ?? [],
+    );
   }
 
   @Post(':id/report')

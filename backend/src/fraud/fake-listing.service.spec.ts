@@ -35,7 +35,11 @@ describe('FakeListingService (ENG-003)', () => {
       status: 'AVAILABLE',
       createdAt: roomDate,
       owner: { id: 'owner1', createdAt: oldDate },
-      images: [{ contentHash: 'h1' }, { contentHash: 'h2' }, { contentHash: 'h3' }],
+      images: [
+        { contentHash: 'h1' },
+        { contentHash: 'h2' },
+        { contentHash: 'h3' },
+      ],
       amenities: [],
       reviews: [],
       ...overrides,

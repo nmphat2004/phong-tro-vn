@@ -379,6 +379,57 @@ model VerificationCode {
   @@map("verification_codes")
 }
 
+/// Loại khoản chi phí của một tin (`FR-MONEY-001`). Đóng dải để cộng nhóm được.
+enum CostKind {
+  RENT
+  ELECTRICITY
+  WATER
+  INTERNET
+  PARKING
+  MANAGEMENT
+  GARBAGE
+  OTHER
+}
+
+/// Đơn vị của khoản chi phí — **quyết định cốt lõi** của bảng `RoomCostItem`.
+///
+/// Nhờ cột này hệ thống biết khoản nào cộng thẳng vào tổng tháng
+/// (`PER_MONTH`, `PER_PERSON`) và khoản nào **phải nhân với mức sử dụng trước**
+/// (`PER_KWH`, `PER_M3`). Không có nó thì lại quay về lỗi cũ: cộng đồng với
+/// đồng/kWh (`BR-MONEY-004`, `BR-MONEY-005`).
+enum CostUnit {
+  PER_MONTH
+  PER_KWH
+  PER_M3
+  PER_PERSON
+  ONE_TIME
+}
+
+/// Một khoản chi phí của tin đăng (`FR-MONEY-001`).
+///
+/// Trước đây tin chỉ ghi giá thuê, điện, nước; người thuê không biết internet,
+/// gửi xe, phí quản lý, rác tốn bao nhiêu nên vào ở mới bị sốc.
+///
+/// `BR-MONEY-008`: khoản `ONE_TIME` (phí một lần) **không** cộng vào tổng tháng.
+model RoomCostItem {
+  id     String   @id @default(uuid())
+  roomId String
+  kind   CostKind
+  /// Số tiền, dùng `Decimal` như mọi số tiền khác (`BR-MONEY-002`).
+  amount Decimal  @db.Decimal(18, 2)
+  /// Đơn vị — quyết định cách cộng vào tổng.
+  unit   CostUnit
+  note   String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  room Room @relation(fields: [roomId], references: [id], onDelete: Cascade)
+
+  @@index([roomId])
+  @@map("room_cost_items")
+}
+
 /// Đơn vị đo của một lần ghi chỉ số.
 enum MeterKind {
   ELECTRICITY
@@ -459,6 +510,7 @@ model Room {
   fraudScores   FraudScore[]
   leases        LeaseContract[]
   disputes      Dispute[]
+  costItems     RoomCostItem[]
 
   @@map("rooms")
 }
