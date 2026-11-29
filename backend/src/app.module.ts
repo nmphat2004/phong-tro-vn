@@ -16,6 +16,7 @@ import { AnalyticsModule } from './analytics/analytics.module';
 import { AdminModule } from './admin/admin.module';
 import { LeaseModule } from './lease/lease.module';
 import { DisputesModule } from './disputes/disputes.module';
+import { TrustModule } from './trust/trust.module';
 
 @Module({
   imports: [
@@ -44,6 +45,7 @@ import { DisputesModule } from './disputes/disputes.module';
     AdminModule,
     LeaseModule,
     DisputesModule,
+    TrustModule,
   ],
   providers: [
     // REQ: API-008 (giới hạn tần suất toàn cục)

@@ -94,6 +94,7 @@ model User {
   disputesOpened   Dispute[] @relation("DisputesOpened")
   disputesAgainst  Dispute[] @relation("DisputesAgainst")
   disputesResolved Dispute[] @relation("DisputesResolved")
+  trustScores      LandlordTrustScore[] @relation("LandlordTrustScores")
   notifications Notification[]
   notificationPreference NotificationPreference?
   conversationReads ConversationRead[]
@@ -312,6 +313,45 @@ model DisputeEvent {
 
   @@index([disputeId, createdAt])
   @@map("dispute_events")
+}
+
+/// Điểm uy tín của chủ phòng tại một thời điểm (`FR-TRUST-003`).
+///
+/// `Room.avgRating` chỉ nói về **một phòng**; bảng này nói về **con người**:
+/// đánh giá đã xác thực, điểm trung bình, thời gian trả lời chat, tin bị ẩn vì
+/// gian lận, khiếu nại đã có kết luận là chủ phòng có lỗi.
+///
+/// `BR-TRUST-004`: trọng số công khai ở `src/trust/trust.config.ts`; đổi trọng
+/// số thì tăng `modelVersion` để điểm cũ còn đối chiếu.
+/// `BR-TRUST-005`: chỉ tính khiếu nại **đã kết luận là chủ phòng có lỗi** —
+/// khiếu nại đang mở không được hạ điểm ai.
+/// `BR-TRUST-006`: luôn kèm `sampleSize` + `computedAt`; dưới ngưỡng mẫu thì
+/// **không hiện điểm**.
+model LandlordTrustScore {
+  id         String @id @default(uuid())
+  landlordId String
+  score      Int
+  /// Lý do từng thành phần — không chỉ một con số.
+  components Json
+  /// Tổng số mẫu đã dùng để tính điểm.
+  sampleSize Int
+
+  // Các số đếm thô, để người xem tự đánh giá độ tin của điểm
+  reviewCount         Int @default(0)
+  verifiedReviewCount Int @default(0)
+  avgRating           Decimal @default(0) @db.Decimal(3, 2)
+  /// Trung vị số giờ từ lúc người thuê nhắn tới lúc chủ phòng trả lời.
+  medianResponseHours Decimal? @db.Decimal(8, 2)
+  hiddenRoomCount     Int @default(0)
+  upheldDisputeCount  Int @default(0)
+
+  modelVersion String
+  computedAt   DateTime @default(now())
+
+  landlord User @relation("LandlordTrustScores", fields: [landlordId], references: [id], onDelete: Cascade)
+
+  @@index([landlordId, computedAt])
+  @@map("landlord_trust_scores")
 }
 
 /// Đơn vị đo của một lần ghi chỉ số.
