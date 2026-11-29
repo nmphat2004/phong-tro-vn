@@ -676,6 +676,29 @@ model UtilityBenchmark {
   @@map("utility_benchmarks")
 }
 
+/// Cache trường học từ OpenStreetMap (`FR-SEARCH-002`).
+///
+/// Vì sao cache: Overpass là dịch vụ công cộng miễn phí có giới hạn tần suất —
+/// gọi lại cho mỗi lần tìm kiếm sẽ bị chặn, và chặn cả người dùng khác.
+///
+/// `BR-SEARCH-003`: danh sách lấy từ OpenStreetMap, ghi nguồn; **không** tự thêm
+/// trường do người dùng đề xuất.
+model PoiSchool {
+  id      String @id @default(uuid())
+  /// Khoá OpenStreetMap, ví dụ `node/123456` — để không cache trùng.
+  osmId   String @unique
+  name    String
+  lat     Float
+  lng     Float
+  address String?
+  /// Ô lưới quanh toạ độ tìm kiếm (~1 km), để nhiều lần tìm gần nhau dùng chung.
+  gridKey String
+  fetchedAt DateTime @default(now())
+
+  @@index([gridKey])
+  @@map("poi_schools")
+}
+
 /// Đơn vị đo của một lần ghi chỉ số.
 enum MeterKind {
   ELECTRICITY

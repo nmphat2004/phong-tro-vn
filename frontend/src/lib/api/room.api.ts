@@ -212,3 +212,25 @@ export const getCommute = async (
 	});
 	return res.data;
 };
+
+/** Trường học gần đây (`FR-SEARCH-002`). */
+export interface NearbySchool {
+	osmId: string;
+	name: string;
+	lat: number;
+	lng: number;
+	address: string | null;
+	distanceKm: number;
+	walkMinutes: number;
+}
+
+export const getNearbySchools = async (
+	lat: number,
+	lng: number,
+	limit = 5
+): Promise<{ schools: NearbySchool[]; source: string; fromCache: boolean }> => {
+	const res = await api.get('/analytics/schools', {
+		params: { lat, lng, limit },
+	});
+	return res.data;
+};

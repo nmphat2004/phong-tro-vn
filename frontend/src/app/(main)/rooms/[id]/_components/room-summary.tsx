@@ -8,6 +8,7 @@ import type { Room } from '@/types';
 import { RoomCostBreakdown } from './room-cost-breakdown';
 import { PriceBadgeBlock } from './price-badge-block';
 import { CommuteBlock } from '@/components/room/commute-block';
+import { NearbySchoolsBlock } from '@/components/room/nearby-schools-block';
 
 /** Loại phòng hiển thị khi phòng không khai `type` hoặc khai giá trị lạ. */
 const ROOM_TYPE_LABELS: Record<string, string> = {
@@ -150,6 +151,9 @@ export function RoomSummary({ room }: RoomSummaryProps) {
 
 			{/* SCR-ROOM-03 — thời gian đi làm (FR-SEARCH-001) */}
 			<CommuteBlock roomLat={room.lat ?? null} roomLng={room.lng ?? null} />
+
+			{/* SCR-ROOM-10 — trường học gần đây (FR-SEARCH-002) */}
+			<NearbySchoolsBlock roomLat={room.lat ?? null} roomLng={room.lng ?? null} />
 
 			{/* SCR-ROOM-03 — huy hiệu giá hợp lý (FR-PRICE-004) */}
 			<PriceBadgeBlock roomId={room.id} />
