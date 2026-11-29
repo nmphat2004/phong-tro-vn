@@ -4,6 +4,18 @@ Mục mới nhất ở trên. Mẫu mục ở [update-rules.md](../../update-rul
 
 <!-- Thêm mục mới ngay dưới đây. -->
 
+### Tải ảnh trực tiếp trong biên bản nhận phòng (`ImageUploader`)
+
+- Việc: form biên bản nhận phòng nhận **link** ảnh. Người dùng thật không có link — ảnh nằm trong điện thoại. Nghĩa là phần "đính kèm bằng chứng" (`BR-LEASE-009`) trên giấy thì có, trên thực tế không ai dùng được.
+  - `components/common/image-uploader.tsx`: chọn ảnh từ máy → `uploadImage()` (Cloudinary) → trả link; hiện ảnh thu nhỏ kèm nút xoá; đếm `n/max`; chặn khi đủ số.
+  - Lỗi upload hiện **nguyên văn** thông điệp backend để người dùng biết phải chụp lại (ảnh quá nhỏ bị `BR-UPLOAD-002` từ chối).
+  - Reset `input.value` sau mỗi lần chọn — không reset thì chọn lại đúng file vừa xoá sẽ không kích hoạt `onChange`.
+- Mã: `BR-LEASE-009`, `BR-UPLOAD-002`, `FR-UPLOAD-007`; `SCR-MONEY-03`
+- File: `frontend/src/components/common/image-uploader.tsx`, `frontend/src/components/room/move-in-create-form.tsx`, `frontend/src/lib/messages/{upload,lease-lifecycle}.ts`
+- Kiểm: `npx tsc --noEmit` đạt; `npm run lint` 0 lỗi; `npm run build` đạt; `npm run test:e2e` 17/17 đạt. Đã mở `/lease/[contractId]` trên `npm run dev`: chọn tình trạng "Hư hỏng" thì hiện nút "Tải ảnh hư hỏng" + "0/4 ảnh", **không còn** ô dán link.
+- Commit: `feat(web): tải ảnh trực tiếp trong biên bản nhận phòng`
+- Còn lại: phiếu sửa chữa chưa có ô tải ảnh (API `imageUrls` đã nhận) — cùng `ImageUploader` nhưng chưa nối.
+
 ### Gắn các khối đã viết nhưng chưa nối, thêm form còn thiếu (lead)
 
 - Việc: nối khối đã viết xong nhưng chưa có chỗ gắn, và bù các form còn thiếu.

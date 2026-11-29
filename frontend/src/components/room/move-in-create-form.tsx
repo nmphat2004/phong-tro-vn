@@ -10,25 +10,26 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
+import { ImageUploader } from '@/components/common/image-uploader';
 import {
 	createMoveIn,
 	type MoveInItem,
 } from '@/lib/api/lease-lifecycle.api';
 import { LEASE_LIFECYCLE_MESSAGES as M } from '@/lib/messages/lease-lifecycle';
 
-/** Một dòng khu vực đang nhập; ảnh nhập bằng link, mỗi dòng một link. */
+/** Một dòng khu vực đang nhập; ảnh tải trực tiếp qua `ImageUploader`. */
 interface DraftItem {
 	area: string;
 	condition: MoveInItem['condition'];
 	note: string;
-	imageText: string;
+	imageUrls: string[];
 }
 
 const EMPTY_ITEM: DraftItem = {
 	area: '',
 	condition: 'GOOD',
 	note: '',
-	imageText: '',
+	imageUrls: [],
 };
 
 interface MoveInCreateFormProps {
@@ -63,10 +64,7 @@ export function MoveInCreateForm({ leaseId, isLandlord }: MoveInCreateFormProps)
 						area: item.area.trim(),
 						condition: item.condition,
 						note: item.note.trim() || undefined,
-						imageUrls: item.imageText
-							.split('\n')
-							.map((line) => line.trim())
-							.filter(Boolean),
+						imageUrls: item.imageUrls,
 					})),
 			}),
 		onSuccess: () => {
@@ -177,16 +175,16 @@ export function MoveInCreateForm({ leaseId, isLandlord }: MoveInCreateFormProps)
 							placeholder={M.moveInNote}
 						/>
 
-						{/* REQ: BR-LEASE-009 — hư hỏng cần ảnh; nhập link ảnh đã tải lên */}
+						{/* REQ: BR-LEASE-009 — hư hỏng cần ảnh làm bằng chứng. Tải trực
+						    tiếp thay vì dán link: người dùng thật giữ ảnh trong điện
+						    thoại, không có link để dán. */}
 						{item.condition !== 'GOOD' && (
 							<div>
-								<Textarea
-									value={item.imageText}
-									onChange={(event) =>
-										update(index, { imageText: event.target.value })
-									}
-									placeholder={M.moveInImageUrls}
-									className='min-h-[60px] text-xs'
+								<ImageUploader
+									value={item.imageUrls}
+									onChange={(urls) => update(index, { imageUrls: urls })}
+									max={4}
+									label={M.moveInUploadImage}
 								/>
 								<p className='text-[11px] text-muted-foreground mt-1'>
 									{M.moveInNeedImage}

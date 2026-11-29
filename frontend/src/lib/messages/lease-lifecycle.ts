@@ -60,6 +60,7 @@ export const LEASE_LIFECYCLE_MESSAGES = {
 	moveInElectricity: 'Chỉ số điện đầu kỳ (kWh)',
 	moveInWater: 'Chỉ số nước đầu kỳ (m³)',
 	moveInImageUrls: 'Link ảnh (mỗi dòng một link)',
+	moveInUploadImage: 'Tải ảnh hư hỏng',
 	moveInNeedArea: 'Mỗi khu vực cần có tên.',
 	moveInCreateLandlordOnly:
 		'Chỉ chủ phòng lập biên bản. Người thuê xác nhận sau khi xem.',
