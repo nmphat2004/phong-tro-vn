@@ -25,4 +25,11 @@ export const COMPARE_MESSAGES = {
 	notDeclared: 'Tin chưa khai',
 	reviewSuffix: 'đánh giá',
 	floorSuffix: 'tầng',
+	// Chọn phòng để so sánh, ngay trên danh sách (`ENG-034`)
+	selectForCompare: 'So sánh',
+	selectedForCompare: 'Đang so sánh',
+	openCompare: 'Xem bảng so sánh',
+	clearCompare: 'Bỏ hết',
+	/** Nói rõ trần 4 — nếu không người dùng bấm phòng thứ 5 và không hiểu vì sao. */
+	selectHint: 'Chọn tối đa 4 phòng để so sánh cạnh nhau.',
 } as const;

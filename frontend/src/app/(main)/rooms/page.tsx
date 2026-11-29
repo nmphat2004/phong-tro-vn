@@ -7,6 +7,7 @@ import SeasonalWidget from '@/components/analytics/seasonal-widget';
 import { SaveSearchBlock } from '@/components/room/save-search-block';
 import { CommuteFilterBlock } from './_components/commute-filter-block';
 import { RoomsResultList } from './_components/rooms-result-list';
+import { useCompareSelection } from '@/hooks/use-compare-selection';
 import { Button } from '@/components/ui/button';
 import { getPriceBadges, getRooms } from '@/lib/api/room.api';
 import { priceRanges } from '@/lib/catalog';
@@ -288,6 +289,15 @@ const RoomsContent = () => {
     select: (badges) => new Map(badges.map((badge) => [badge.roomId, badge])),
   });
 
+  /**
+   * Chọn phòng để so sánh (`FR-REC-009`, `ENG-034`).
+   *
+   * Trước đây `/compare` đã có nhưng **không có đường nào để chọn phòng** — người
+   * dùng phải tự gõ `?ids=` trên địa chỉ. Lựa chọn giữ ở `localStorage` để đi xem
+   * chi tiết rồi quay lại vẫn còn.
+   */
+  const compareSelection = useCompareSelection();
+
   return (
     <div className="min-h-screen bg-background">
       <div className="mx-auto max-w-7xl px-4 py-6">
@@ -389,6 +399,7 @@ const RoomsContent = () => {
             isLoading={false}
             layout={layout}
             priceBadges={priceBadges}
+            compare={compareSelection}
           />
         )}
 
