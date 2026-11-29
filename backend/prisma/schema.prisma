@@ -185,6 +185,7 @@ model LeaseContract {
   meterReadings MeterReading[]
   invoices UtilityInvoice[]
   moveInReport MoveInReport?
+  settlement LeaseSettlement?
 
   @@unique([roomId, renterId, startDate])
   @@index([roomId, status])
@@ -516,6 +517,52 @@ model MoveInItem {
 
   @@index([reportId])
   @@map("move_in_items")
+}
+
+/// Trạng thái bản tất toán trả phòng (`FR-LEASE-005`).
+enum SettlementStatus {
+  DRAFT
+  CONFIRMED
+  DISPUTED
+}
+
+/// Bản tất toán trả phòng (`FR-LEASE-005`).
+///
+/// Vì sao: lúc trả phòng hai bên cãi nhau về cọc; không có bản tính nào cả hai
+/// đồng ý. Đây là bản tính đó, có xác nhận của hai bên.
+///
+/// `BR-LEASE-003`: số trả lại = cọc − điện/nước còn nợ − hư hỏng **đã có biên
+/// bản**. Số còn nợ không vượt quá cọc; vượt thì phải có biên bản hai bên.
+/// `BR-LEASE-005`: chỉ trừ hư hỏng khi có biên bản nhận phòng đủ hai bên.
+/// `BR-LEASE-013`: không đóng hợp đồng khi còn khiếu nại đang mở.
+model LeaseSettlement {
+  id      String @id @default(uuid())
+  leaseId String @unique
+
+  /// Cọc đang giữ, chép tại thời điểm tất toán.
+  depositHeld      Decimal @db.Decimal(18, 2)
+  /// Tiền điện/nước còn nợ.
+  unpaidUtilities  Decimal @default(0) @db.Decimal(18, 2)
+  /// Danh sách hư hỏng: `[{ area, amount, note }]` — mỗi mục phải có trong biên bản.
+  damages          Json
+  damageTotal      Decimal @default(0) @db.Decimal(18, 2)
+  /// Số trả lại cho người thuê (không âm).
+  refundAmount     Decimal @db.Decimal(18, 2)
+
+  status SettlementStatus @default(DRAFT)
+  note   String?
+
+  landlordConfirmedAt DateTime?
+  renterConfirmedAt   DateTime?
+  /// Có giá trị = cả hai bên đã chốt.
+  completedAt         DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  lease LeaseContract @relation(fields: [leaseId], references: [id], onDelete: Cascade)
+
+  @@map("lease_settlements")
 }
 
 /// Đơn vị đo của một lần ghi chỉ số.

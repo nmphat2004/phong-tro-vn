@@ -16,6 +16,7 @@ import {
   AddAmendmentDto,
   CreateLeaseDto,
   CreateMoveInReportDto,
+  CreateSettlementDto,
   GenerateInvoiceDto,
 } from './dto/lease.dto';
 import { LeaseService } from './lease.service';
@@ -135,5 +136,32 @@ export class LeaseController {
   @ApiOperation({ summary: 'One party confirms the move-in report' })
   confirmMoveIn(@Param('reportId') reportId: string, @Req() req: any) {
     return this.leaseService.confirmMoveIn(reportId, req.user);
+  }
+
+  // REQ: FR-LEASE-005 (tất toán trả phòng)
+  @Get(':id/settlement')
+  @ApiOperation({ summary: 'Get the settlement of a lease' })
+  getSettlement(@Param('id') id: string, @Req() req: any) {
+    return this.leaseService.getSettlement(id, req.user);
+  }
+
+  @Post(':id/settlement')
+  @ApiOperation({ summary: 'Create the settlement (owner)' })
+  createSettlement(
+    @Param('id') id: string,
+    @Req() req: any,
+    @Body() dto: CreateSettlementDto,
+  ) {
+    return this.leaseService.createSettlement(id, req.user, dto);
+  }
+
+  // REQ: BR-LEASE-013 (còn khiếu nại mở thì chưa chốt được)
+  @Put('settlements/:settlementId/confirm')
+  @ApiOperation({ summary: 'One party confirms the settlement' })
+  confirmSettlement(
+    @Param('settlementId') settlementId: string,
+    @Req() req: any,
+  ) {
+    return this.leaseService.confirmSettlement(settlementId, req.user);
   }
 }

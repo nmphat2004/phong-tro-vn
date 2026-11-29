@@ -147,3 +147,50 @@ export class CreateMoveInReportDto {
   @Type(() => MoveInItemDto)
   items: MoveInItemDto[];
 }
+
+/** Một mục hư hỏng trong bản tất toán (`FR-LEASE-005`). */
+export class DamageItemDto {
+  // REQ: BR-LEASE-005 (mục này PHẢI có trong biên bản nhận phòng)
+  @ApiProperty({ example: 'Điều hoà phòng ngủ' })
+  @IsString()
+  @IsNotEmpty()
+  area: string;
+
+  @ApiProperty({ example: '500000.00' })
+  @Matches(/^\d{1,16}(\.\d{1,2})?$/, {
+    message: 'Số tiền phải là chuỗi thập phân',
+  })
+  amount: string;
+
+  @ApiProperty({ required: false })
+  @IsOptional()
+  @IsString()
+  note?: string;
+}
+
+export class CreateSettlementDto {
+  @ApiProperty({
+    required: false,
+    description: 'Cọc đang giữ; bỏ trống thì lấy từ hợp đồng',
+  })
+  @IsOptional()
+  @Matches(/^\d{1,16}(\.\d{1,2})?$/)
+  depositHeld?: string;
+
+  @ApiProperty({ required: false, example: '250000.00' })
+  @IsOptional()
+  @Matches(/^\d{1,16}(\.\d{1,2})?$/)
+  unpaidUtilities?: string;
+
+  @ApiProperty({ required: false, type: [DamageItemDto] })
+  @IsOptional()
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => DamageItemDto)
+  damages?: DamageItemDto[];
+
+  @ApiProperty({ required: false })
+  @IsOptional()
+  @IsString()
+  note?: string;
+}

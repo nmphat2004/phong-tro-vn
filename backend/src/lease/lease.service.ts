@@ -16,6 +16,12 @@ import {
   getMoveInReport,
   type CreateMoveInReportInput,
 } from './lease.move-in';
+import {
+  confirmSettlement,
+  createSettlement,
+  getSettlement,
+  type CreateSettlementInput,
+} from './lease.settlement';
 
 /** Service mỏng: nghiệp vụ ở `lease.rules.ts`, PDF ở `lease.pdf.ts`. */
 @Injectable()
@@ -136,5 +142,22 @@ export class LeaseService {
 
   async confirmMoveIn(reportId: string, actor: LeaseActor) {
     return confirmMoveInReport(this.prisma, reportId, actor);
+  }
+
+  // REQ: FR-LEASE-005 (tất toán trả phòng, chặn trừ vô căn cứ)
+  async createSettlement(
+    leaseId: string,
+    actor: LeaseActor,
+    input: CreateSettlementInput,
+  ) {
+    return createSettlement(this.prisma, leaseId, actor, input);
+  }
+
+  async getSettlement(leaseId: string, actor: LeaseActor) {
+    return getSettlement(this.prisma, leaseId, actor);
+  }
+
+  async confirmSettlement(settlementId: string, actor: LeaseActor) {
+    return confirmSettlement(this.prisma, settlementId, actor);
   }
 }
