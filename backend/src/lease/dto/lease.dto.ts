@@ -76,3 +76,21 @@ export class AddAmendmentDto {
   @IsObject()
   changes: Record<string, unknown>;
 }
+
+export class GenerateInvoiceDto {
+  // REQ: FR-LEASE-003 (hoá đơn theo tháng của hợp đồng)
+  @ApiProperty({
+    example: '2026-12',
+    description: 'Tháng của hoá đơn (YYYY-MM)',
+  })
+  @Matches(/^\d{4}-(0[1-9]|1[0-2])$/, {
+    message: 'Tháng phải có dạng YYYY-MM',
+  })
+  period: string;
+
+  @ApiProperty({ required: false, example: 'Điện tăng vì dùng máy lạnh' })
+  @IsOptional()
+  @IsString()
+  @IsNotEmpty()
+  note?: string;
+}

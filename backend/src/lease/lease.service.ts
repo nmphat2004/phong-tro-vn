@@ -9,6 +9,7 @@ import {
   type LeaseActor,
 } from './lease.rules';
 import { buildLeasePdf, type LeasePdfData } from './lease.pdf';
+import { confirmInvoice, generateInvoice, listInvoices } from './lease.invoice';
 
 /** Service mỏng: nghiệp vụ ở `lease.rules.ts`, PDF ở `lease.pdf.ts`. */
 @Injectable()
@@ -95,5 +96,22 @@ export class LeaseService {
     };
 
     return buildLeasePdf(data);
+  }
+
+  // REQ: FR-LEASE-003 (hoá đơn điện nước theo tháng)
+  async listInvoices(leaseId: string, actor: LeaseActor) {
+    return listInvoices(this.prisma, leaseId, actor);
+  }
+
+  async generateInvoice(
+    leaseId: string,
+    actor: LeaseActor,
+    input: { period: string; note?: string },
+  ) {
+    return generateInvoice(this.prisma, leaseId, actor, input);
+  }
+
+  async confirmInvoice(invoiceId: string, actor: LeaseActor) {
+    return confirmInvoice(this.prisma, invoiceId, actor);
   }
 }

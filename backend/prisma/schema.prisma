@@ -178,11 +178,42 @@ model LeaseContract {
   renter   User   @relation("RenterLeases", fields: [renterId], references: [id])
   amendments LeaseAmendment[]
   meterReadings MeterReading[]
+  invoices UtilityInvoice[]
 
   @@unique([roomId, renterId, startDate])
   @@index([roomId, status])
   @@index([renterId])
   @@map("lease_contracts")
+}
+
+/// Hoá đơn điện nước một tháng của một hợp đồng thuê (`FR-LEASE-003`).
+///
+/// `ADR-019`: hệ thống **không** chuyển và **không** giữ tiền — hai mốc
+/// `renterConfirmedAt`/`landlordConfirmedAt` chỉ ghi nhận hai bên đã đối chiếu
+/// số tiền, không phải bằng chứng thanh toán.
+model UtilityInvoice {
+  id           String   @id @default(uuid())
+  leaseId      String
+  /// Tháng của hoá đơn: ngày 1 của tháng theo UTC.
+  period       DateTime
+  /// Tiền điện của tháng, tính từ chỉ số × đơn giá đã chép.
+  electricityAmount Decimal @default(0)
+  waterAmount       Decimal @default(0)
+  totalAmount       Decimal @default(0)
+
+  renterConfirmedAt   DateTime?
+  landlordConfirmedAt DateTime?
+  note                String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  lease LeaseContract @relation(fields: [leaseId], references: [id], onDelete: Cascade)
+
+  // Mỗi hợp đồng một hoá đơn mỗi tháng
+  @@unique([leaseId, period])
+  @@index([leaseId, period])
+  @@map("utility_invoices")
 }
 
 /// Phụ lục hợp đồng (`BR-LEASE-004`): hợp đồng đã ký không sửa, mọi thay đổi

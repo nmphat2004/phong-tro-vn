@@ -11,7 +11,11 @@ import {
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import type { Response } from 'express';
 import { JwtGuard } from '../auth/guards/jwt.guard';
-import { AddAmendmentDto, CreateLeaseDto } from './dto/lease.dto';
+import {
+  AddAmendmentDto,
+  CreateLeaseDto,
+  GenerateInvoiceDto,
+} from './dto/lease.dto';
 import { LeaseService } from './lease.service';
 
 /**
@@ -80,5 +84,31 @@ export class LeaseController {
       'Content-Length': String(pdf.length),
     });
     res.end(pdf);
+  }
+
+  // REQ: FR-LEASE-003 (hoá đơn điện nước theo tháng của hợp đồng)
+  @Get(':id/invoices')
+  @ApiOperation({ summary: 'List utility invoices of a lease' })
+  listInvoices(@Param('id') id: string, @Req() req: any) {
+    return this.leaseService.listInvoices(id, req.user);
+  }
+
+  @Post(':id/invoices')
+  @ApiOperation({
+    summary: 'Generate utility invoice from meter readings (owner)',
+  })
+  generateInvoice(
+    @Param('id') id: string,
+    @Req() req: any,
+    @Body() dto: GenerateInvoiceDto,
+  ) {
+    return this.leaseService.generateInvoice(id, req.user, dto);
+  }
+
+  // REQ: ADR-019 (chỉ ghi nhận hai bên đã đối chiếu, không phải đã trả tiền)
+  @Post('invoices/:invoiceId/confirm')
+  @ApiOperation({ summary: 'One party confirms the invoice figures' })
+  confirmInvoice(@Param('invoiceId') invoiceId: string, @Req() req: any) {
+    return this.leaseService.confirmInvoice(invoiceId, req.user);
   }
 }

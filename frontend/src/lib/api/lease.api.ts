@@ -87,3 +87,53 @@ export const downloadLeasePdf = async (id: string): Promise<Blob> => {
 	});
 	return res.data;
 };
+
+/** Một dòng chi tiết trong hoá đơn (điện hoặc nước). */
+export interface InvoiceLine {
+	kind: 'ELECTRICITY' | 'WATER';
+	consumption: string;
+	unitPrice: string;
+	amount: string;
+}
+
+/** Hoá đơn điện nước một tháng của hợp đồng (`FR-LEASE-003`). */
+export interface UtilityInvoice {
+	id: string;
+	leaseId: string;
+	period: string;
+	electricityAmount: string;
+	waterAmount: string;
+	totalAmount: string;
+	renterConfirmedAt?: string | null;
+	landlordConfirmedAt?: string | null;
+	note?: string | null;
+	createdAt: string;
+	lines?: InvoiceLine[];
+}
+
+export const getInvoices = async (
+	leaseId: string
+): Promise<UtilityInvoice[]> => {
+	const res = await api.get<UtilityInvoice[]>(`/lease/${leaseId}/invoices`);
+	return res.data;
+};
+
+export const generateInvoice = async (
+	leaseId: string,
+	input: { period: string; note?: string }
+): Promise<UtilityInvoice> => {
+	const res = await api.post<UtilityInvoice>(
+		`/lease/${leaseId}/invoices`,
+		input
+	);
+	return res.data;
+};
+
+export const confirmInvoice = async (
+	invoiceId: string
+): Promise<UtilityInvoice> => {
+	const res = await api.post<UtilityInvoice>(
+		`/lease/invoices/${invoiceId}/confirm`
+	);
+	return res.data;
+};

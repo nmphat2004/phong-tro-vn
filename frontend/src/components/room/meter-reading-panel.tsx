@@ -13,6 +13,7 @@ import {
 	getMeterReadings,
 	type MeterReadingInput,
 } from '@/lib/api/room.api';
+import { getMyLeases } from '@/lib/api/lease.api';
 import { Gauge } from 'lucide-react';
 
 /** Tháng hiện tại dạng `YYYY-MM` theo `Asia/Ho_Chi_Minh`. */
@@ -52,7 +53,18 @@ export function MeterReadingPanel({
 	const [previous, setPrevious] = useState('');
 	const [current, setCurrent] = useState('');
 	const [unitPrice, setUnitPrice] = useState(defaultElectricityPrice);
+	// FR-LEASE-003 đầy đủ: gắn chỉ số vào hợp đồng thì người thuê mới xem được
+	const [leaseId, setLeaseId] = useState('');
 	const queryClient = useQueryClient();
+
+	// Hợp đồng của chính chủ phòng với tin này (để chọn khi ghi chỉ số)
+	const { data: myLeases = [] } = useQuery({
+		queryKey: ['my-leases'],
+		queryFn: getMyLeases,
+	});
+	const roomLeases = myLeases.filter(
+		(lease) => lease.roomId === roomId && lease.status !== 'ENDED'
+	);
 
 	const { data: readings = [] } = useQuery({
 		queryKey: ['meter-readings', roomId],
@@ -155,11 +167,40 @@ export function MeterReadingPanel({
 				</div>
 			</div>
 
+			{/* REQ: FR-LEASE-003 — gắn hợp đồng để người thuê xem được chỉ số */}
+			{roomLeases.length > 0 && (
+				<div>
+					<Label className='block mb-1 text-xs'>Gắn vào hợp đồng</Label>
+					<select
+						value={leaseId}
+						onChange={(event) => setLeaseId(event.target.value)}
+						className='w-full h-9 rounded-lg border border-border bg-input-background px-2 text-sm'>
+						<option value=''>Không gắn (chỉ chủ phòng thấy)</option>
+						{roomLeases.map((lease) => (
+							<option key={lease.id} value={lease.id}>
+								{lease.renter?.fullName ?? lease.renterId.slice(0, 8)} ·{' '}
+								{lease.startDate.slice(0, 10)} · {lease.months} tháng
+							</option>
+						))}
+					</select>
+					<p className='text-[11px] text-muted-foreground mt-1'>
+						Gắn hợp đồng thì người thuê đó xem được chỉ số này.
+					</p>
+				</div>
+			)}
+
 			<Button
 				size='sm'
 				disabled={!canSubmit}
 				onClick={() =>
-					mutation.mutate({ kind, period, previous, current, unitPrice })
+					mutation.mutate({
+						kind,
+						period,
+						previous,
+						current,
+						unitPrice,
+						...(leaseId ? { leaseId } : {}),
+					})
 				}>
 				{mutation.isPending ? 'Đang lưu…' : 'Lưu chỉ số'}
 			</Button>

@@ -4,6 +4,16 @@ Mục mới nhất ở trên. Mẫu mục ở [update-rules.md](../../update-rul
 
 <!-- Thêm mục mới ngay dưới đây. -->
 
+### Hoá đơn điện nước và hai bên đối chiếu (DeepSeek Harness)
+
+- Việc: hoàn `FR-LEASE-003` phần tiền. Bảng `utility_invoices` (`leaseId`, `period`, `electricityAmount`, `waterAmount`, `totalAmount`, `renterConfirmedAt`, `landlordConfirmedAt`, `note`), unique `(leaseId, period)`, `CHECK` tiền ≥ 0. Tiền tính từ `meter_readings` của đúng hợp đồng và đúng tháng, dùng `unitPrice` đã chép lúc ghi chỉ số (`BR-MONEY-004`) và `Decimal` (`BR-MONEY-006`). Trả kèm **dòng chi tiết** (tiêu thụ, đơn giá, thành tiền từng loại) để người thuê đối chiếu được với công tơ, không chỉ thấy tổng. API: `GET /lease/:id/invoices`, `POST /lease/:id/invoices` (chủ phòng), `POST /lease/invoices/:invoiceId/confirm` (mỗi bên tự xác nhận). Hoá đơn **đã đủ hai bên xác nhận thì không tính lại** — số đã chốt với người thuê.
+- Mã: `FR-LEASE-003`; `AC-INVOICE-001…006`, `ADR-019`, `BR-MONEY-004`, `BR-MONEY-006`
+- File: `backend/prisma/schema.prisma`, migration `20261128000013_add_utility_invoices`, `backend/src/lease/{lease.invoice.ts,lease.invoice.spec.ts,lease.service.ts,lease.controller.ts,dto/lease.dto.ts}`, `backend/test/lease.e2e-spec.ts`
+- Kiểm: migrate 20/20 áp; `npx jest src/lease` **45/45** (16 ca hoá đơn); `npm test` 29 suite / **236 test**; `npm run test:e2e` **51/51** (thêm 7 ca hoá đơn: lập từ chỉ số, người thuê xem được, người ngoài 403, người thuê không tự lập, tháng chưa có chỉ số 400, hai bên xác nhận rồi không tính lại, người ngoài không xác nhận)
+- Commit: chưa commit
+- Còn lại: (1) hoá đơn **chưa gồm tiền thuê** — hiện chỉ điện + nước, nên "tổng" chưa phải tổng phải trả tháng đó; (2) chưa có job tự sinh hoá đơn hàng tháng; (3) chưa xuất hoá đơn ra PDF (hợp đồng thì đã có).
+
+
 ### Chỉ số điện nước gắn hợp đồng, người thuê xem được (DeepSeek Harness)
 
 - Việc: hoàn `FR-LEASE-003` đầy đủ phần đọc. Trước đây chỉ số gắn **phòng** nên không biết ai là người thuê để cho họ xem. Nay `meter_readings` có thêm `leaseId`: chủ phòng ghi chỉ số gắn vào một hợp đồng; **người thuê của hợp đồng đó xem được** chỉ số của mình; người ngoài và người thuê cũ (hợp đồng khác) nhận `403`. Chủ phòng vẫn thấy tất cả chỉ số của phòng. Ràng buộc: hợp đồng phải **thuộc đúng phòng và đúng chủ phòng** đang ghi, sai thì `400` — tránh gắn chỉ số sang kỳ thuê của người khác.

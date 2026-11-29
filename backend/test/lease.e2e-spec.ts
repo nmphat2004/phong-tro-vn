@@ -231,4 +231,98 @@ describe('Hợp đồng thuê (FR-LEASE-001, e2e)', () => {
       })
       .expect(400);
   });
+
+  // REQ: FR-LEASE-003 (hoá đơn điện nước + hai bên đối chiếu)
+  describe('hoá đơn điện nước', () => {
+    let invoiceId: string;
+
+    it('AC-INVOICE-005 (e2e): ghi chỉ số gắn hợp đồng rồi lập hoá đơn', async () => {
+      await request(http)
+        .post(`/rooms/${roomId}/meter-readings`)
+        .set('Authorization', `Bearer ${landlordToken}`)
+        .send({
+          kind: 'ELECTRICITY',
+          period: '2027-01',
+          previous: '1000.00',
+          current: '1055.00',
+          unitPrice: '3500.00',
+          leaseId: contractId,
+        })
+        .expect(201);
+
+      const invoice = await request(http)
+        .post(`/lease/${contractId}/invoices`)
+        .set('Authorization', `Bearer ${landlordToken}`)
+        .send({ period: '2027-01' })
+        .expect(201);
+
+      invoiceId = invoice.body.id as string;
+      // 55 kWh × 3.500 = 192.500
+      expect(invoice.body.electricityAmount).toBe('192500.00');
+      expect(invoice.body.totalAmount).toBe('192500.00');
+      expect((invoice.body.lines as unknown[]).length).toBe(1);
+    });
+
+    it('người thuê xem được hoá đơn của hợp đồng mình', async () => {
+      const res = await request(http)
+        .get(`/lease/${contractId}/invoices`)
+        .set('Authorization', `Bearer ${renterToken}`)
+        .expect(200);
+
+      const rows = res.body as { id: string; totalAmount: string }[];
+      expect(rows.some((row) => row.id === invoiceId)).toBe(true);
+    });
+
+    it('người ngoài không xem được (403)', async () => {
+      await request(http)
+        .get(`/lease/${contractId}/invoices`)
+        .set('Authorization', `Bearer ${outsiderToken}`)
+        .expect(403);
+    });
+
+    it('người thuê không tự lập được hoá đơn (403)', async () => {
+      await request(http)
+        .post(`/lease/${contractId}/invoices`)
+        .set('Authorization', `Bearer ${renterToken}`)
+        .send({ period: '2027-01' })
+        .expect(403);
+    });
+
+    it('tháng chưa ghi chỉ số thì không lập được hoá đơn (400)', async () => {
+      await request(http)
+        .post(`/lease/${contractId}/invoices`)
+        .set('Authorization', `Bearer ${landlordToken}`)
+        .send({ period: '2027-06' })
+        .expect(400);
+    });
+
+    // REQ: ADR-019 (hai bên đối chiếu, hệ thống không chuyển tiền)
+    it('AC-INVOICE-006 (e2e): hai bên xác nhận hoá đơn, sau đó không tính lại', async () => {
+      const first = await request(http)
+        .post(`/lease/invoices/${invoiceId}/confirm`)
+        .set('Authorization', `Bearer ${landlordToken}`)
+        .expect(201);
+      expect(first.body.landlordConfirmedAt).toBeTruthy();
+
+      const second = await request(http)
+        .post(`/lease/invoices/${invoiceId}/confirm`)
+        .set('Authorization', `Bearer ${renterToken}`)
+        .expect(201);
+      expect(second.body.renterConfirmedAt).toBeTruthy();
+
+      // Đã chốt hai bên thì không tính lại được
+      await request(http)
+        .post(`/lease/${contractId}/invoices`)
+        .set('Authorization', `Bearer ${landlordToken}`)
+        .send({ period: '2027-01' })
+        .expect(400);
+    });
+
+    it('người ngoài không xác nhận được hoá đơn (403)', async () => {
+      await request(http)
+        .post(`/lease/invoices/${invoiceId}/confirm`)
+        .set('Authorization', `Bearer ${outsiderToken}`)
+        .expect(403);
+    });
+  });
 });

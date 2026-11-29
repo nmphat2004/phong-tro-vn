@@ -37,4 +37,18 @@ export const LEASE_MESSAGES = {
 	signSuccess: 'Đã ghi nhận xác nhận ký',
 	signError: 'Không ghi nhận được, vui lòng thử lại',
 	downloadError: 'Không tạo được PDF',
+	// Hoá đơn điện nước (FR-LEASE-003)
+	invoices: 'Hoá đơn điện nước',
+	noInvoices: 'Chưa có hoá đơn nào.',
+	invoiceElectricity: 'Tiền điện',
+	invoiceWater: 'Tiền nước',
+	invoiceTotal: 'Tổng cộng',
+	invoiceConfirmedBoth: 'Cả hai bên đã đối chiếu',
+	invoiceYourTurn: 'Bạn cần đối chiếu',
+	invoiceWaitingOther: 'Chờ bên kia đối chiếu',
+	confirmInvoice: 'Đã đối chiếu',
+	confirmInvoiceSuccess: 'Đã ghi nhận đối chiếu hoá đơn',
+	confirmInvoiceError: 'Không ghi nhận được, vui lòng thử lại',
+	invoiceHint:
+		'Đối chiếu nghĩa là hai bên đã thống nhất con số. Hệ thống không chuyển tiền.',
 } as const;

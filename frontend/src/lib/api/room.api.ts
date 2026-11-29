@@ -75,6 +75,8 @@ export interface MeterReading {
 	unitPrice: string;
 	consumption: string;
 	charge: string;
+	/** Hợp đồng mà chỉ số này gắn vào, `null` nếu ghi rời. */
+	leaseId?: string | null;
 	note?: string | null;
 	createdAt: string;
 }
@@ -86,6 +88,8 @@ export interface MeterReadingInput {
 	current: string;
 	unitPrice: string;
 	note?: string;
+	/** Gắn chỉ số vào hợp đồng thuê (FR-LEASE-003) để người thuê xem được. */
+	leaseId?: string;
 }
 
 export const getMeterReadings = async (
