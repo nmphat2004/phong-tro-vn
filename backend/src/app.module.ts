@@ -17,9 +17,12 @@ import { AdminModule } from './admin/admin.module';
 import { LeaseModule } from './lease/lease.module';
 import { DisputesModule } from './disputes/disputes.module';
 import { TrustModule } from './trust/trust.module';
+import { ScheduleModule } from '@nestjs/schedule';
 
 @Module({
   imports: [
+    // FR-TRUST-003 + FR-PRICE-004: job đêm tính lại điểm uy tín và ước lượng giá
+    ScheduleModule.forRoot(),
     ConfigModule.forRoot({ isGlobal: true }),
     // API-008: chặn dò mật khẩu/OTP. Mặc định 100 request/phút mỗi IP cho mọi
     // route; route nhạy cảm (`login`, `forgot-password`) siết riêng bằng

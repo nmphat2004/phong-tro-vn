@@ -31,6 +31,7 @@ import { GeocodingService } from './geocoding.service';
     PriceEstimatorService,
     GeocodingService,
     AiService,
+    PriceEstimateService,
   ],
 })
 export class AnalyticsModule {}

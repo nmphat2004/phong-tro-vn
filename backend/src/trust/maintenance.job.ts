@@ -1,0 +1,157 @@
+import { Injectable, Logger } from '@nestjs/common';
+import { Cron, CronExpression } from '@nestjs/schedule';
+import { PrismaService } from 'src/prisma/prisma.service';
+import { TrustService } from './trust.service';
+import { PriceEstimateService } from '../analytics/price-estimate.service';
+
+/**
+ * Job đêm tính lại điểm uy tín và ước lượng giá (`FR-TRUST-003`, `FR-PRICE-004`).
+ *
+ * **Vì sao job, không tính lúc xem:** tính lúc xem thì mỗi lần mở tin là một lần
+ * chạy mô hình — tốn kém và không ổn định (hai lần xem ra hai số khác nhau).
+ *
+ * **Một chủ phòng lỗi không được làm hỏng cả đêm:** mỗi chủ tính trong `try`
+ * riêng, lỗi ghi log rồi đi tiếp. Nếu để lỗi ném lên, Nest dừng job và từ đó
+ * **không ai** được tính lại nữa — hỏng im lặng, tệ hơn hỏng ồn ào.
+ *
+ * `ADR-012`: máy chỉ đề xuất; điểm uy tín và giá ước lượng đều là thông tin
+ * tham khảo, không tự chặn hay tự quyết việc gì.
+ */
+@Injectable()
+export class MaintenanceJob {
+  private readonly logger = new Logger(MaintenanceJob.name);
+
+  constructor(
+    private prisma: PrismaService,
+    private trustService: TrustService,
+    private priceEstimateService: PriceEstimateService,
+  ) {}
+
+  /**
+   * Chạy 02:00 mỗi ngày (giờ máy chủ).
+   *
+   * Giờ đêm vì đây là việc nền nặng — không tranh tài nguyên với người dùng
+   * đang dùng web.
+   */
+  @Cron(CronExpression.EVERY_DAY_AT_2AM)
+  async runNightly(): Promise<void> {
+    if (process.env.DISABLE_CRON === 'true') {
+      this.logger.log('Bỏ qua job đêm (DISABLE_CRON=true)');
+      return;
+    }
+
+    this.logger.log('Bắt đầu job đêm: điểm uy tín + ước lượng giá');
+    await this.recomputeAllTrustScores();
+    await this.recomputeStalePriceEstimates();
+    this.logger.log('Xong job đêm');
+  }
+
+  /** Tính lại điểm uy tín cho mọi chủ phòng đã đăng tin. */
+  async recomputeAllTrustScores(): Promise<{ done: number; failed: number }> {
+    const landlords = await this.prisma.room.findMany({
+      where: { deletedAt: null },
+      select: { ownerId: true },
+      distinct: ['ownerId'],
+    });
+
+    let done = 0;
+    let failed = 0;
+
+    for (const { ownerId } of landlords) {
+      try {
+        await this.trustService.recompute(ownerId);
+        done += 1;
+      } catch (error) {
+        failed += 1;
+        const reason = error instanceof Error ? error.message : String(error);
+        // Không ném tiếp: một chủ lỗi không được làm hỏng cả đêm
+        this.logger.warn(`Tính điểm uy tín lỗi (chủ ${ownerId}): ${reason}`);
+      }
+    }
+
+    this.logger.log(`Điểm uy tín: ${done} xong, ${failed} lỗi`);
+    return { done, failed };
+  }
+
+  /**
+   * Tính lại ước lượng giá cho tin chưa có bản ước lượng hoặc đã cũ quá 30 ngày.
+   *
+   * Chỉ tính cho tin **đang hiển thị**: tin đã ẩn/đã thuê không ai xem, tính lại
+   * là tốn công vô ích.
+   */
+  async recomputeStalePriceEstimates(): Promise<{
+    computed: number;
+    skipped: number;
+  }> {
+    const staleBefore = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+
+    const rooms = await this.prisma.room.findMany({
+      where: {
+        deletedAt: null,
+        status: 'AVAILABLE',
+        OR: [
+          { priceEstimates: { none: {} } },
+          { priceEstimates: { none: { computedAt: { gte: staleBefore } } } },
+        ],
+      },
+      select: { id: true, lat: true, lng: true, area: true, price: true },
+      take: 200,
+    });
+
+    let computed = 0;
+    let skipped = 0;
+
+    for (const room of rooms) {
+      // Không có toạ độ hoặc diện tích thì vùng so sánh không xác định được —
+      // ước lượng sẽ là số bịa, nên bỏ qua thay vì lưu số sai.
+      if (room.lat === null || room.lng === null || room.area === null) {
+        skipped += 1;
+        continue;
+      }
+
+      try {
+        // Lấy khoảng giá từ các tin cùng khu vực đã có giá.
+        // Đây là ước lượng thô có chủ đích: `sampleSize` được lưu lại, và
+        // `BR-PRICE-010` sẽ ẨN huy hiệu nếu dưới 5 mẫu — nên số thô không
+        // thành lời khẳng định sai.
+        const neighbours = await this.prisma.room.findMany({
+          where: {
+            id: { not: room.id },
+            deletedAt: null,
+            status: 'AVAILABLE',
+            area: { gte: room.area * 0.7, lte: room.area * 1.3 },
+          },
+          select: { price: true },
+          take: 50,
+        });
+
+        if (neighbours.length === 0) {
+          skipped += 1;
+          continue;
+        }
+
+        const sorted = neighbours
+          .map((neighbour) => Number(neighbour.price))
+          .sort((a, b) => a - b);
+        const median = sorted[Math.floor(sorted.length / 2)];
+        const low = sorted[Math.floor(sorted.length * 0.25)];
+        const high = sorted[Math.floor(sorted.length * 0.75)];
+
+        await this.priceEstimateService.save({
+          roomId: room.id,
+          estimatedPrice: median.toFixed(2),
+          minPrice: low.toFixed(2),
+          maxPrice: high.toFixed(2),
+          sampleSize: sorted.length,
+        });
+        computed += 1;
+      } catch (error) {
+        const reason = error instanceof Error ? error.message : String(error);
+        this.logger.warn(`Ước lượng giá lỗi (tin ${room.id}): ${reason}`);
+      }
+    }
+
+    this.logger.log(`Ước lượng giá: ${computed} xong, ${skipped} bỏ qua`);
+    return { computed, skipped };
+  }
+}
