@@ -4,6 +4,18 @@ Mục mới nhất ở trên. Mẫu mục ở [update-rules.md](../../update-rul
 
 <!-- Thêm mục mới ngay dưới đây. -->
 
+### Gắn các khối đã viết nhưng chưa nối, thêm form còn thiếu (lead)
+
+- Việc: nối khối đã viết xong nhưng chưa có chỗ gắn, và bù các form còn thiếu.
+  - **Form TẠO biên bản nhận phòng** — `move-in-create-form.tsx` (`FR-LEASE-002`). Trước đây chỉ có khối **xem** nên chủ phòng phải gọi API bằng tay mới lập được, tính năng coi như không dùng được. Nhập từng khu vực + tình trạng + số điện/nước đầu kỳ; tình trạng khác "Tốt" thì hiện ô nhập link ảnh, vì `BR-LEASE-009` đòi ảnh làm bằng chứng khi trừ cọc.
+  - **Form LẬP tất toán** — `settlement-create-form.tsx` (`FR-LEASE-005`). **Chặn ngay trên web khi chưa có biên bản nhận phòng đã hai bên xác nhận** (`BR-LEASE-005`), kèm lý do, thay vì để người dùng bấm rồi nhận `400`. Tiền do server tính; web chỉ gửi số nợ và các khoản hư hỏng dạng chuỗi thập phân.
+  - **`SCR-DASH-02`** — `ticket-queue-block.tsx` trên `/dashboard`: gom phiếu còn cần chủ xử lý (`OPEN`/`ACKED`/`IN_PROGRESS`/`DISPUTED`) về một chỗ, cờ quá hạn **do backend tính** kèm số giờ (`BR-LEASE-012`). Trước đây chủ phải mở từng hợp đồng mới biết có phiếu khẩn 24 giờ đã quá hạn.
+- Mã: `FR-LEASE-002`, `FR-LEASE-005`, `FR-LEASE-004`; `BR-LEASE-003`, `BR-LEASE-005`, `BR-LEASE-009`, `BR-LEASE-012`; `SCR-MONEY-03`, `SCR-MONEY-05`, `SCR-DASH-02`
+- File: `frontend/src/components/room/{move-in-create-form,settlement-create-form,ticket-queue-block}.tsx`, `frontend/src/lib/messages/lease-lifecycle.ts`, `frontend/src/app/(main)/lease/[contractId]/page.tsx`, `frontend/src/app/(main)/dashboard/page.tsx`
+- Kiểm: `npx tsc --noEmit` đạt; `npm run lint` 0 lỗi; `npm run build` đạt. Đã mở trên `npm run dev` bằng tài khoản chủ trọ thật: `/lease/[contractId]` thấy form "Lập biên bản nhận phòng" và lời nhắc chặn lập tất toán khi biên bản chưa xong; `/dashboard` thấy khối "Phiếu sửa chữa đang chờ bạn".
+- Commit: `feat(web): nối khối lưu bộ lọc, lập biên bản/tất toán, khai chi phí, hàng chờ phiếu và khiếu nại`
+- Còn lại: (1) form biên bản nhận ảnh bằng **link** chứ chưa tải ảnh trực tiếp; (2) chưa có form **tạo hợp đồng** trên web (hiện tạo qua API); (3) hoá đơn chưa có màn lập.
+
 ### Khối hoá đơn điện nước trên trang hợp đồng (DeepSeek Harness)
 
 - Việc: thêm `InvoiceList` vào `/lease/[contractId]`: mỗi hoá đơn hiện tháng, tiền điện, tiền nước, tổng, và nút **"Đã đối chiếu"**. Nhãn trạng thái nói theo **góc nhìn người đang xem** ("Bạn cần đối chiếu" / "Chờ bên kia đối chiếu" / "Cả hai bên đã đối chiếu") — trước đó tôi viết "Chờ người thuê đối chiếu" hiện ngay với chính người thuê, vô nghĩa. Panel ghi chỉ số trên `/dashboard` cũng thêm ô **chọn hợp đồng** để gắn chỉ số, nhờ đó người thuê mới xem được.

@@ -28,6 +28,7 @@ import { getConversations } from '@/lib/api/chat.api';
 import { PriceTag } from '@/components/room/price-tag';
 import { MeterReadingPanel } from '@/components/room/meter-reading-panel';
 import { LeaseCreatePanel } from '@/components/room/lease-create-panel';
+import { TicketQueueBlock } from '@/components/room/ticket-queue-block';
 import { LEASE_CREATE_MESSAGES } from '@/lib/messages/lease-create';
 import {
 	DropdownMenu,
@@ -174,6 +175,10 @@ const DashboardPage = () => {
 		<div className='bg-background min-h-screen'>
 			<div className='max-w-7xl mx-auto px-4 py-6'>
 				<div className='space-y-6'>
+					{/* REQ: FR-LEASE-004, SCR-DASH-02 — phiếu sửa chữa đang chờ
+					    chủ phòng, gom về một chỗ thay vì phải mở từng hợp đồng */}
+					<TicketQueueBlock />
+
 					<div className='grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4'>
 						{stats.map((stat) => (
 							<div

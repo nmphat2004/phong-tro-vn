@@ -1,13 +1,15 @@
 'use client';
 
 // SCR:ROOM-02
-// REQ: FR-ROOM-003, WEB-002, WEB-008
+// REQ: FR-ROOM-003, FR-REC-008 (lưu bộ lọc), WEB-002, WEB-008
 import SeasonalWidget from '@/components/analytics/seasonal-widget';
 import RoomCard from '@/components/room/room-card';
+import { SaveSearchBlock } from '@/components/room/save-search-block';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { getRooms } from '@/lib/api/room.api';
 import { priceRanges } from '@/lib/catalog';
+import { useAuthStore } from '@/stores/auth.store';
 import { useQuery } from '@tanstack/react-query';
 import { Search } from 'lucide-react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
@@ -32,6 +34,7 @@ const RoomsContent = () => {
   const router = useRouter();
   const pathname = usePathname();
   const filterRef = useRef<HTMLDivElement>(null);
+  const { user } = useAuthStore();
 
   const [keyword, setKeyword] = useState(searchParams.get('keyword') || '');
   const [minPrice, setMinPrice] = useState(searchParams.get('minPrice') || '');
@@ -183,6 +186,22 @@ const RoomsContent = () => {
     router.push(pathname, { scroll: false });
   };
 
+  // Bộ lọc đang áp dụng, gửi nguyên trạng khi lưu tìm kiếm (`FR-REC-008`).
+  // Chỉ chứa bộ lọc — không chứa `page`/`layout` vì đó không phải tiêu chí tìm.
+  const currentFilters = {
+    keyword: keyword || undefined,
+    minPrice: minPrice || undefined,
+    maxPrice: maxPrice || undefined,
+    minArea: minArea || undefined,
+    maxArea: maxArea === 1000 ? undefined : maxArea,
+    minRating: minRating || undefined,
+    district: selectedDistrict !== 'all' ? selectedDistrict : undefined,
+    ward: selectedWard || undefined,
+    amenities: selectedAmenities.length > 0 ? selectedAmenities : undefined,
+    roomType: selectedRoomType || undefined,
+    sortBy,
+  };
+
   const { data, isLoading } = useQuery({
     queryKey: [
       'rooms',
@@ -271,6 +290,12 @@ const RoomsContent = () => {
           }}
           onToggleAmenity={toggleAmenity}
         />
+
+        {/* REQ: FR-REC-008 — lưu bộ lọc hiện tại, job đêm báo phòng mới MỘT
+            lần/ngày (BR-REC-003). Chỉ hiện với người đã đăng nhập. */}
+        <div className="mb-4">
+          <SaveSearchBlock filters={currentFilters} enabled={Boolean(user)} />
+        </div>
 
         {!isLoading && data && (
           <p className="mb-4 text-sm text-muted-foreground">

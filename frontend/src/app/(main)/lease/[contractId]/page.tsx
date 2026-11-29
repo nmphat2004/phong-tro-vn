@@ -26,7 +26,10 @@ import { LEASE_MESSAGES as M } from '@/lib/messages/lease';
 import { InvoiceList } from '@/components/room/invoice-list';
 import { TicketList } from '@/components/room/ticket-list';
 import { MoveInReportBlock } from '@/components/room/move-in-report-block';
+import { MoveInCreateForm } from '@/components/room/move-in-create-form';
 import { SettlementBlock } from '@/components/room/settlement-block';
+import { SettlementCreateForm } from '@/components/room/settlement-create-form';
+import { getMoveIn } from '@/lib/api/lease-lifecycle.api';
 import { useAuthStore } from '@/stores/auth.store';
 
 /** Nhãn + màu badge theo trạng thái hợp đồng. */
@@ -61,6 +64,14 @@ export default function LeaseDetailPage() {
 	const { data: contract, isLoading, isError, error } = useQuery({
 		queryKey: ['lease', contractId],
 		queryFn: () => getLease(contractId),
+		enabled: Boolean(contractId),
+	});
+
+	// `BR-LEASE-005`: chưa có biên bản nhận phòng đã hai bên xác nhận thì không
+	// được lập tất toán. Dùng chung khoá cache với `MoveInReportBlock`.
+	const { data: moveIn } = useQuery({
+		queryKey: ['move-in', contractId],
+		queryFn: () => getMoveIn(contractId),
 		enabled: Boolean(contractId),
 	});
 
@@ -230,9 +241,18 @@ export default function LeaseDetailPage() {
 
 			{/* REQ: FR-LEASE-002 — biên bản nhận phòng (chứng từ khi tất toán) */}
 			<MoveInReportBlock leaseId={contract.id} isLandlord={isLandlord} />
+			{/* REQ: FR-LEASE-002 — form LẬP biên bản, chỉ chủ phòng */}
+			<MoveInCreateForm leaseId={contract.id} isLandlord={isLandlord} />
 
 			{/* REQ: FR-LEASE-005 — bản tất toán trả phòng */}
 			<SettlementBlock leaseId={contract.id} isLandlord={isLandlord} />
+			{/* REQ: FR-LEASE-005, BR-LEASE-005 — form LẬP tất toán; chặn khi chưa
+			    có biên bản nhận phòng đã hai bên xác nhận */}
+			<SettlementCreateForm
+				leaseId={contract.id}
+				isLandlord={isLandlord}
+				moveInComplete={Boolean(moveIn?.complete)}
+			/>
 
 			{/* Ký */}
 			<section className='p-5 rounded-2xl border border-border bg-card space-y-3'>

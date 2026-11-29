@@ -11,6 +11,7 @@ import { RoomDetails } from "./_components/room-details";
 import { RoomReviewsSection } from "./_components/room-reviews-section";
 import { RoomOwnerCard } from "./_components/room-owner-card";
 import { RoomMobileActionBar } from "./_components/room-mobile-action-bar";
+import { RoomCostForm } from "@/components/room/room-cost-form";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Separator } from "@/components/ui/separator";
 import {
@@ -239,6 +240,9 @@ const RoomDetailPage = () => {
             />
 
             <RoomSummary room={room} />
+
+            {/* REQ: FR-MONEY-001 — chủ phòng khai đủ khoản chi phí của tin */}
+            <RoomCostForm roomId={room.id} isOwner={isOwner} />
 
             <Separator />
 

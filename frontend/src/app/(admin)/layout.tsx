@@ -9,6 +9,7 @@ import {
 	Home,
 	Star,
 	AlertTriangle,
+	Scale,
 	LogOut,
 	Menu,
 	X,
@@ -57,6 +58,8 @@ export default function AdminLayout({
 		{ label: 'Người dùng', href: '/admin/users', icon: Users },
 		{ label: 'Đánh giá', href: '/admin/reviews', icon: Star },
 		{ label: 'Báo cáo', href: '/admin/reports', icon: AlertTriangle },
+		// REQ: FR-TRUST-001 (`SCR-ADMIN-06`) — hàng chờ khiếu nại có hạn 48 giờ
+		{ label: 'Khiếu nại', href: '/admin/complaints', icon: Scale },
 	];
 
 	return (

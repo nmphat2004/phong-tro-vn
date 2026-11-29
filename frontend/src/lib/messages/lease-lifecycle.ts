@@ -26,6 +26,13 @@ export const LEASE_LIFECYCLE_MESSAGES = {
 	ticketDispute: 'Mở tranh chấp',
 	ticketStatusUpdated: 'Đã cập nhật trạng thái',
 	ticketStatusError: 'Không cập nhật được',
+	// Hàng chờ phiếu sửa chữa của chủ phòng (`SCR-DASH-02`)
+	queueTitle: 'Phiếu sửa chữa đang chờ bạn',
+	queueEmpty: 'Không có phiếu nào cần xử lý.',
+	queueOverdue: 'Quá hạn',
+	queueOpen: 'Mở phiếu',
+	queueView: 'Xem hợp đồng',
+	queueCount: 'phiếu',
 	// Biên bản nhận phòng
 	moveInTitle: 'Biên bản nhận phòng',
 	moveInEmpty: 'Chưa có biên bản nhận phòng.',
@@ -39,6 +46,23 @@ export const LEASE_LIFECYCLE_MESSAGES = {
 	conditionMinorWear: 'Hao mòn',
 	conditionDamaged: 'Hư hỏng',
 	moveInNeedImage: 'Hư hỏng hoặc hao mòn cần ảnh làm bằng chứng.',
+	// Biên bản nhận phòng — form TẠO (chủ phòng lập lúc giao phòng)
+	moveInCreateTitle: 'Lập biên bản nhận phòng',
+	moveInCreateHint:
+		'Ghi tình trạng từng khu vực ngay khi giao phòng. Ảnh hư hỏng là bằng chứng duy nhất khi trừ cọc.',
+	moveInCreate: 'Lập biên bản',
+	moveInCreating: 'Đang lập…',
+	moveInCreated: 'Đã lập biên bản, chờ người thuê xác nhận',
+	moveInCreateError: 'Không lập được biên bản',
+	moveInAddItem: 'Thêm khu vực',
+	moveInRemoveItem: 'Bỏ',
+	moveInNote: 'Ghi chú chung',
+	moveInElectricity: 'Chỉ số điện đầu kỳ (kWh)',
+	moveInWater: 'Chỉ số nước đầu kỳ (m³)',
+	moveInImageUrls: 'Link ảnh (mỗi dòng một link)',
+	moveInNeedArea: 'Mỗi khu vực cần có tên.',
+	moveInCreateLandlordOnly:
+		'Chỉ chủ phòng lập biên bản. Người thuê xác nhận sau khi xem.',
 	// Tất toán
 	settleTitle: 'Tất toán trả phòng',
 	settleEmpty: 'Chưa có bản tất toán.',
@@ -53,4 +77,21 @@ export const LEASE_LIFECYCLE_MESSAGES = {
 	settleWaiting: 'Đang chờ bên còn lại xác nhận.',
 	settleHint:
 		'Hai bên xác nhận thì hợp đồng đóng lại. Hệ thống không chuyển tiền.',
+	// Tất toán — form LẬP (chủ phòng)
+	settleCreateTitle: 'Lập bảng tất toán',
+	settleCreateHint:
+		'Hệ thống tính số trả lại từ cọc, nợ điện nước và hư hỏng. Bạn không tự tính.',
+	settleCreate: 'Lập tất toán',
+	settleCreating: 'Đang lập…',
+	settleCreated: 'Đã lập tất toán, chờ người thuê xác nhận',
+	settleCreateError: 'Không lập được tất toán',
+	settleDamageArea: 'Khu vực hư hỏng',
+	settleDamageAmount: 'Số tiền trừ (đ)',
+	settleAddDamage: 'Thêm hư hỏng',
+	settleRemoveDamage: 'Bỏ',
+	settleNote: 'Ghi chú',
+	settleNeedBasis:
+		'Chỉ trừ hư hỏng có trong biên bản nhận phòng. Không có biên bản thì không lập được.',
+	settleNeedDamage: 'Mỗi dòng hư hỏng cần có khu vực và số tiền.',
+	settleAmountFormat: 'Số tiền là chuỗi số, tối đa 2 chữ số thập phân.',
 } as const;

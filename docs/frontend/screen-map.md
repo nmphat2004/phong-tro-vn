@@ -28,6 +28,7 @@ Cột "Trạng thái" chú thích file đã có nhãn `// SCR:` đầu chưa; đ
 | SCR-ADMIN-03 | Quản lý tin đăng | `/admin/rooms` | `(admin)` | `admin` (`GET /admin/rooms`, `PUT /admin/rooms/:id/status`, `GET /admin/rooms/:id/fraud`, `DELETE /admin/rooms/:id`) | 366 dòng, lớn nhất trong `(admin)` |
 | SCR-ADMIN-04 | Kiểm duyệt đánh giá | `/admin/reviews` | `(admin)` | `admin` (`GET /admin/reviews`, `GET /admin/reviews/:id/fraud`, `PUT /admin/reviews/:id/status`, `DELETE`) | |
 | SCR-ADMIN-05 | Xử lý báo cáo | `/admin/reports` | `(admin)` | `admin` (`GET /admin/reports`, `PUT /admin/reports/:id/status`, `PUT /admin/rooms/:id/status`) | |
+| SCR-ADMIN-06 | Hàng chờ khiếu nại + SLA | `/admin/complaints` | `(admin)` | `disputes` (`GET /admin/disputes`, `PUT /admin/disputes/:id/review`, `PUT /admin/disputes/:id/resolve`) | **đã có** (`FR-TRUST-001`): lọc theo trạng thái + "chỉ việc quá hạn", cờ quá hạn **do backend tính** kèm số giờ (`BR-TRUST-007`), nhật ký `dispute_events`, form kết luận bắt buộc lý do ≥ 20 ký tự + căn cứ (`BR-TRUST-008`), không có nút xoá (`BR-TRUST-009`). Có mục menu "Khiếu nại". |
 
 ## 2. Layout, màn thiếu và màn đề xuất
 
@@ -40,19 +41,18 @@ Cột "Trạng thái" chú thích file đã có nhãn `// SCR:` đầu chưa; đ
 | SCR-COMMON-05 | Trang 403 | Người dùng có tài khoản nhưng không đủ quyền | **thiếu** |
 | SCR-ROOM-07 | Cây sổ xác minh | `/rooms/[id]` khối "đã thuê" | đề xuất đợt 1 (`FR-TRUST-002`) |
 | SCR-DASH-01 | Hàng chờ xác nhận đã thuê của chủ phòng | `/dashboard` | đề xuất đợt 1 (`FR-TRUST-002`) |
-| SCR-ADMIN-06 | Hàng chờ khiếu nại + SLA | `/admin/complaints` | đề xuất đợt 1 (`FR-TRUST-001`) |
 | SCR-USER-02 | Uy tín chủ phòng | `/profile`, khối trên `/rooms/[id]` | đề xuất đợt 1 (`FR-TRUST-003`) |
 | SCR-USER-03 | Mở và theo dõi khiếu nại | `/profile` | đề xuất đợt 1 (`FR-TRUST-001`) |
-| SCR-ROOM-08 | Chi phí mỗi tháng | khối trên `/rooms/[id]` | `(main)` | `rooms` (`GET /rooms/:id/cost-breakdown`, `PUT /rooms/:id/costs`) | **đã có** (`FR-MONEY-001`): `RoomCostBreakdown` hiện **khoảng** 3 mức + giả định + đơn vị từng khoản + phí một lần tách riêng + cảnh báo khoản tin chưa khai; có nút đổi số người. Chưa có form khai khoản cho chủ phòng. |
+| SCR-ROOM-08 | Chi phí mỗi tháng | khối trên `/rooms/[id]` | `(main)` | `rooms` (`GET /rooms/:id/cost-breakdown`, `PUT /rooms/:id/costs`) | **đã có** (`FR-MONEY-001`): `RoomCostBreakdown` hiện **khoảng** 3 mức + giả định + đơn vị từng khoản + phí một lần tách riêng + cảnh báo khoản tin chưa khai; có nút đổi số người. Form khai khoản cho chủ phòng đã có (`RoomCostForm`): `ONE_TIME` chỉ mở cho khoản `OTHER` (`BR-MONEY-008`), tiền gửi dạng chuỗi thập phân. |
 | SCR-ROOM-10 | Gần trường | khối trên `/rooms`, `/rooms/[id]` | đề xuất đợt 4 (`FR-SEARCH-002`) |
 | SCR-ANALYTICS-04 | Mặt bằng giá và điện nước theo quận | `/prices/[district]` | đề xuất đợt 2 (`FR-MONEY-003`) |
 | SCR-MONEY-01 | Hợp đồng thuê | `/lease/[contractId]` | `(main)` | `lease` (`GET /lease`, `GET /lease/:id`, `POST /lease`, `POST /lease/:id/sign`, `POST /lease/:id/amendments`, `GET /lease/:id/pdf`) | **đã có** (`FR-LEASE-001`): xem các bên, phòng, thời hạn, tiền, điều khoản, phụ lục; xác nhận ký; tải PDF. Chưa có màn tạo hợp đồng (hiện tạo qua API). |
 | SCR-MONEY-02 | Ghi nhận cọc | `/lease/[contractId]` | đề xuất đợt 2 (`FR-MONEY-006`) |
-| SCR-MONEY-03 | Biên bản nhận phòng | khối trên `/lease/[contractId]` | `(main)` | `lease` (`GET/POST /lease/:id/move-in`, `PUT /lease/move-in/:id/confirm`) | **đã có** (`FR-LEASE-002`): khối `MoveInReportBlock` — từng khu vực + tình trạng + số ảnh, chỉ số đầu kỳ, nút xác nhận của mỗi bên. Chưa có form **tạo** biên bản trên web (API sẵn). |
+| SCR-MONEY-03 | Biên bản nhận phòng | khối trên `/lease/[contractId]` | `(main)` | `lease` (`GET/POST /lease/:id/move-in`, `PUT /lease/move-in/:id/confirm`) | **đã có** (`FR-LEASE-002`): khối `MoveInReportBlock` — từng khu vực + tình trạng + số ảnh, chỉ số đầu kỳ, nút xác nhận của mỗi bên; form **tạo** `MoveInCreateForm` (chỉ chủ phòng, ảnh bắt buộc khi có hư hỏng — `BR-LEASE-009`). |
 | SCR-MONEY-04 | Hoá đơn điện nước | `/lease/[contractId]` (khối trong trang) | `(main)` | `lease` (`GET/POST /lease/:id/invoices`, `POST /lease/invoices/:id/confirm`) | **đã có** (`FR-LEASE-003`): khối `InvoiceList` trong trang hợp đồng — mỗi hoá đơn có tháng, tiền điện/nước/tổng và nút "Đã đối chiếu". Chưa có màn lập hoá đơn (lập qua API). |
-| SCR-MONEY-05 | Tất toán trả phòng | khối trên `/lease/[contractId]` | `(main)` | `lease` (`GET/POST /lease/:id/settlement`, `PUT /lease/settlements/:id/confirm`) | **đã có** (`FR-LEASE-005`): khối `SettlementBlock` — cọc, nợ, hư hỏng, số trả lại (không bao giờ âm), cảnh báo phần còn nợ, nút xác nhận của mỗi bên. Chưa có form **lập** tất toán trên web. |
-| SCR-LEASE-01 | Phiếu sửa chữa | khối trên `/lease/[contractId]` | `(main)` | `lease` (`GET/POST /lease/:id/tickets`, `PUT /lease/tickets/:id/status`, `GET /tickets/mine`) | **đã có** (`FR-LEASE-004`): khối `TicketList` — mở phiếu, cảnh báo hạn 24 giờ khi chọn mức khẩn, cờ quá hạn, nút theo vai. Chưa upload ảnh; chưa có `SCR-DASH-02`. |
-| SCR-DASH-02 | Hàng chờ phiếu sửa chữa của chủ | `/dashboard` | đề xuất đợt 3 (`FR-LEASE-004`) |
+| SCR-MONEY-05 | Tất toán trả phòng | khối trên `/lease/[contractId]` | `(main)` | `lease` (`GET/POST /lease/:id/settlement`, `PUT /lease/settlements/:id/confirm`) | **đã có** (`FR-LEASE-005`): khối `SettlementBlock` — cọc, nợ, hư hỏng, số trả lại (không bao giờ âm), cảnh báo phần còn nợ, nút xác nhận của mỗi bên; form **lập** `SettlementCreateForm` (chỉ chủ phòng) **chặn khi chưa có biên bản nhận phòng đã hai bên xác nhận** (`BR-LEASE-005`). |
+| SCR-LEASE-01 | Phiếu sửa chữa | khối trên `/lease/[contractId]` | `(main)` | `lease` (`GET/POST /lease/:id/tickets`, `PUT /lease/tickets/:id/status`, `GET /tickets/mine`) | **đã có** (`FR-LEASE-004`): khối `TicketList` — mở phiếu, cảnh báo hạn 24 giờ khi chọn mức khẩn, cờ quá hạn, nút theo vai. Chưa upload ảnh. Hàng chờ của chủ nằm ở `SCR-DASH-02`. |
+| SCR-DASH-02 | Hàng chờ phiếu sửa chữa của chủ | `/dashboard` | `(main)` | `lease` (`GET /tickets/mine`) | **đã có** (`FR-LEASE-004`): khối `TicketQueueBlock` — gom phiếu còn cần chủ xử lý (`OPEN`/`ACKED`/`IN_PROGRESS`/`DISPUTED`) về một chỗ, cờ quá hạn **do backend tính** kèm số giờ, nút sang trang hợp đồng. Trước đây chủ phải mở từng hợp đồng mới biết có phiếu khẩn quá hạn. |
 | SCR-REC-03 | Ghép người ở ghép | `/roommates` | `(main)` | `recommendation` (`GET/PUT /roommates/profile`, `GET /roommates/suggestions`, `POST /roommates/interest`) | **đã có** (`FR-REC-007`): form hồ sơ, danh sách gợi ý kèm `%` phù hợp và lý do **chung** (không lộ dữ liệu nhạy cảm — `BR-DATA-010`), nút "Quan tâm". Chưa có lọc giới tính, chưa nối chat sau khi ghép. |
 | SCR-ROOM-09 | So sánh phòng | `/compare?ids=` | `(main)` | `rooms` (`GET /rooms/compare`) | **đã có** (`FR-REC-009`): bảng so giá/cọc/tổng tháng/diện tích/tầng/đánh giá/đi làm/tiện nghi; báo rõ phòng không còn (`BR-REC-005`). Chưa có nút chọn trên `/rooms`, chưa đánh dấu ô tốt nhất. |
 
@@ -66,7 +66,9 @@ Mã `SCR-…` của màn đề xuất chỉ có hiệu lực khi tính năng và
 | `/rooms/[id]` (khối đánh giá) | `GET /rooms/:roomId/reviews`, `POST /rooms/:roomId/reviews`, `GET/POST /reviews/:id/questions`, `POST /questions/:id/answers` | `reviews`, `review_questions`, `review_answers`, `rooms` (cập nhật `avgRating`) |
 | `/post`, `/post/[id]` | `POST/PUT /rooms`, `POST /rooms/draft-from-images`, `POST /upload/images` | `rooms`, `room_images`, `room_amenities` (soạn nháp **không** ghi bảng nào) |
 | `/chat` | `/chat/conversations*` + Socket.io | `conversations`, `messages`, `conversation_reads` |
-| `/dashboard` | `GET /rooms/my-rooms` | `rooms`, `reviews` |
+| `/lease/[contractId]` | `GET /lease/:id`, `/invoices`, `/move-in`, `/settlement`, `/tickets` | `leases`, `lease_amendments`, `utility_invoices`, `move_in_reports`, `move_in_items`, `lease_settlements`, `maintenance_tickets`, `ticket_events` |
+| `/dashboard` | `GET /rooms/my-rooms`, `/tickets/mine` | `rooms`, `reviews`, `maintenance_tickets` |
+| `/admin/complaints` | `/admin/disputes*` | `disputes`, `dispute_events` |
 | `/profile` | `/users/me`, `saved-rooms`, `/notifications` | `users`, `saved_rooms`, `notifications`, `notification_preferences` |
 | `/login`, `/register`, `/forgot-password` | `/auth/*` | `users`, `password_reset_codes` |
 | `/admin/*` | `/admin/*` | tất cả + `reports` |
