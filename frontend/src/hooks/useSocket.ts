@@ -7,6 +7,8 @@ import { useNotificationStore } from '@/stores/notification.store';
 import { useCallback, useEffect } from 'react';
 import { io, Socket } from 'socket.io-client';
 import { getUnreadSummary, sendMessageViaApi } from '@/lib/api/chat.api';
+import { CHAT_MESSAGES } from '@/lib/messages/chat';
+import { toast } from 'sonner';
 
 let socketInstance: Socket | null = null;
 
@@ -29,8 +31,6 @@ const useSocket = () => {
 			auth: { token: accessToken },
 			transports: ['websocket'],
 		});
-
-		socketInstance.on('connect', () => console.log('Socket Connected!'));
 
 		socketInstance.on('online_users', (users: string[]) => {
 			setOnlineUsers(users);
@@ -69,8 +69,6 @@ const useSocket = () => {
 			setTimeout(() => setTyping(conversationId, false), 2000);
 		});
 
-		socketInstance.on('disconnect', () => console.log('Socket disconnected!'));
-
 		return () => {
 			// Chỉ ngắt kết nối thực sự khi người dùng logout (token bị xóa khỏi store)
 			const currentToken = useAuthStore.getState().accessToken;
@@ -103,8 +101,11 @@ const useSocket = () => {
 				try {
 					const msg = await sendMessageViaApi(conversationId, content);
 					addMessage(msg);
-				} catch (error) {
-					console.error('Failed to send message via API:', error);
+				} catch {
+					// Người dùng phải BIẾT tin không gửi được: trước đây lỗi này
+					// chỉ `console.error` nên tin biến mất im lặng, người dùng
+					// tưởng đã gửi và ngồi chờ phản hồi.
+					toast.error(CHAT_MESSAGES.sendFailed);
 				}
 			}
 		},
