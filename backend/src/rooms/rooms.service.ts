@@ -12,6 +12,7 @@ import {
 } from './rooms.write';
 import { reportRoom } from './rooms.report';
 import { getQuota } from './rooms.quota';
+import { compareRooms } from './rooms.compare';
 import { NotificationsService } from '../notifications/notifications.service';
 import {
   CreateMeterReadingInput,
@@ -142,6 +143,14 @@ export class RoomsService {
   // REQ: FR-ROOM-011 (hạn mức tin theo mức xác minh, hiện trong /post)
   async getQuota(ownerId: string) {
     return getQuota(this.prisma, ownerId);
+  }
+
+  // REQ: FR-REC-009 (so sánh tối đa 4 phòng; BR-REC-005 báo rõ phòng nào mất)
+  async compare(
+    ids: string[],
+    workplace: { lat: number | null; lng: number | null },
+  ) {
+    return compareRooms(this.prisma, ids, workplace);
   }
 
   async findAllAmenities() {

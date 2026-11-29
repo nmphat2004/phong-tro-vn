@@ -234,3 +234,36 @@ export const getNearbySchools = async (
 	});
 	return res.data;
 };
+
+/** Một dòng trong bảng so sánh (`FR-REC-009`). */
+export interface CompareRow {
+	roomId: string;
+	title: string;
+	price: string;
+	deposit: string;
+	area: number | null;
+	floor: number | null;
+	avgRating: number;
+	reviewCount: number;
+	monthlyCostMedium: string | null;
+	commuteMinutes: number | null;
+	amenities: string[];
+	district: string | null;
+}
+
+export interface CompareResult {
+	rooms: CompareRow[];
+	/** Phòng không còn hiển thị — phải báo cho người dùng (BR-REC-005). */
+	missingIds: string[];
+	/** Phòng vượt quá 4 — cũng phải báo, không lặng lẽ cắt. */
+	overflowIds: string[];
+}
+
+export const getComparison = async (
+	ids: string[]
+): Promise<CompareResult> => {
+	const res = await api.get<CompareResult>('/rooms/compare', {
+		params: { ids: ids.join(',') },
+	});
+	return res.data;
+};

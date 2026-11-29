@@ -20,6 +20,7 @@ import {
   UpdateRoomDto,
 } from './dto/room.dto';
 import { CreateMeterReadingDto } from './dto/meter-reading.dto';
+import { parseCompareIds } from './rooms.compare';
 import { JwtGuard } from 'src/auth/guards/jwt.guard';
 import { LandlordGuard } from 'src/auth/guards/landlord.guard';
 
@@ -52,6 +53,26 @@ export class RoomsController {
   @UseGuards(JwtGuard, LandlordGuard)
   getQuota(@Req() req: any) {
     return this.roomsService.getQuota(req.user.id);
+  }
+
+  // REQ: FR-REC-009, BR-REC-005 (không so tin đã ẩn/xoá; báo rõ phòng nào mất)
+  @Get('compare')
+  @ApiOperation({ summary: 'Compare up to 4 rooms' })
+  compare(
+    @Query('ids') ids: string,
+    @Query('workplaceLat') workplaceLat?: string,
+    @Query('workplaceLng') workplaceLng?: string,
+  ) {
+    const parsed = parseCompareIds(ids ?? '');
+    const lat = Number(workplaceLat);
+    const lng = Number(workplaceLng);
+
+    return this.roomsService.compare(
+      parsed,
+      Number.isFinite(lat) && Number.isFinite(lng)
+        ? { lat, lng }
+        : { lat: null, lng: null },
+    );
   }
 
   @Get('amenities')
