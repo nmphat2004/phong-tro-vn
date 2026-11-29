@@ -1,6 +1,7 @@
 import { PrismaService } from 'src/prisma/prisma.service';
 import { PriceEstimateService } from '../analytics/price-estimate.service';
 import { SavedSearchService } from '../recommendation/saved-search.service';
+import { NotificationsService } from '../notifications/notifications.service';
 import { TrustService } from './trust.service';
 import { MaintenanceJob } from './maintenance.job';
 
@@ -16,6 +17,13 @@ function makeSavedSearch(): SavedSearchService {
   return {
     runAlerts: jest.fn().mockResolvedValue({ notified: 0, skipped: 0 }),
   } as unknown as SavedSearchService;
+}
+
+/** Mock NotificationsService — job đêm báo admin khi khiếu nại quá hạn. */
+function makeNotifications(): NotificationsService {
+  return {
+    create: jest.fn().mockResolvedValue({}),
+  } as unknown as NotificationsService;
 }
 
 describe('MaintenanceJob', () => {
@@ -45,7 +53,13 @@ describe('MaintenanceJob', () => {
     } as unknown as PriceEstimateService;
 
     return {
-      job: new MaintenanceJob(prisma, trust, price, makeSavedSearch()),
+      job: new MaintenanceJob(
+        prisma,
+        trust,
+        price,
+        makeSavedSearch(),
+        makeNotifications(),
+      ),
       trust,
       price,
     };

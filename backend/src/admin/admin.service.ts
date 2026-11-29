@@ -10,6 +10,7 @@ import { FakeReviewService } from '../fraud/fake-review.service';
 import { FraudScoreService } from '../fraud/fraud-score.service';
 import { recalculateRoomRating } from '../reviews/room-rating';
 import { CAPABILITIES, can } from '../auth/capabilities';
+import { JwtStrategy } from '../auth/strategies/jwt.strategy';
 
 @Injectable()
 export class AdminService {
@@ -18,6 +19,8 @@ export class AdminService {
     private fakeListingService: FakeListingService,
     private fakeReviewService: FakeReviewService,
     private fraudScoreService: FraudScoreService,
+    // `ENG-040`: cần xoá cache trạng thái tài khoản khi khoá/mở khoá
+    private jwtStrategy: JwtStrategy,
   ) {}
 
   async getStats() {
@@ -96,12 +99,19 @@ export class AdminService {
 
     const isBanned = target.bannedAt !== null;
 
-    return this.prisma.user.update({
+    const updated = await this.prisma.user.update({
       where: { id },
       data: isBanned
         ? { bannedAt: null, banReason: null }
         : { bannedAt: new Date(), banReason: 'Tạm khoá bởi quản trị viên' },
     });
+
+    // `ENG-040`: xoá cache trạng thái để khoá/mở khoá có hiệu lực NGAY, không
+    // chờ TTL 60 giây. Không có bước này thì người vừa bị khoá vẫn đăng tin
+    // được thêm 1 phút — test E2E `AC-AUTH-047` phát hiện đúng lỗ đó.
+    this.jwtStrategy.invalidate(id);
+
+    return updated;
   }
 
   async toggleUserVerification(id: string) {

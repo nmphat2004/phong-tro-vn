@@ -4,6 +4,19 @@ Mục mới nhất ở trên. Mẫu mục ở [update-rules.md](../../update-rul
 
 <!-- Thêm mục mới ngay dưới đây. -->
 
+### Báo động nội bộ khi khiếu nại quá hạn 48 giờ (`BR-TRUST-007`)
+
+- Việc: quá hạn trước đây chỉ là cờ `overdue` trong hàng chờ `/admin/complaints` — admin phải **tự mở trang** mới thấy. Cam kết 48 giờ với người dùng mà việc trễ chỉ hiện khi có người tình cờ vào xem thì cam kết đó vô nghĩa.
+  - `disputes.overdue.ts` `alertOverdueDisputes()`: tìm khiếu nại `OPEN`/`IN_REVIEW` có `dueAt < now`, gửi thông báo cho **mọi người có năng lực `REVIEW_MODERATE`** (không hardcode vai trò — `ADR-011`).
+  - **Chỉ báo một lần cho mỗi khiếu nại.** Một khiếu nại quá hạn 5 ngày sẽ tạo 5 thông báo mỗi đêm, và admin sẽ học cách bỏ qua chúng — đúng thứ cần tránh. Đánh dấu bằng tiền tố `[quá hạn khiếu nại] <id>` trong nội dung.
+  - Chạy trong **job đêm đã có** (`MaintenanceJob.runOverdueDisputeAlerts`), không thêm lịch cron mới: thông báo cho admin không cần đúng phút, và thêm lịch là thêm chỗ để quên.
+  - Lỗi gửi bị nuốt: job đêm không được sập vì việc phụ.
+- Mã: `BR-TRUST-007`, `BR-TRUST-009`; `AC-TRUST-040…045`
+- File: `backend/src/disputes/{disputes.overdue.ts,disputes.overdue.spec.ts}`, `backend/src/trust/{maintenance.job.ts,maintenance.job.spec.ts,trust.module.ts}`
+- Kiểm: `npx tsc --noEmit` đạt; `npx eslint src --max-warnings=0` đạt; `npm test` **59 suite / 692 test** đạt; `npm run test:e2e` **111/111** đạt
+- Commit: `fix(auth): token của tài khoản bị khoá bị từ chối ngay`
+- Còn lại: chưa có kênh ngoài app (email/SMS) cho cảnh báo này — hiện chỉ vào hộp thông báo trong web.
+
 ### Báo cả hai bên khi khiếu nại có kết luận (lead)
 
 - Việc: `resolveDispute` chỉ đổi trạng thái và ghi nhật ký — người mở khiếu nại lẫn bên bị khiếu nại **không nhận được gì**, phải tự mở lại trang để kiểm, có khi không bao giờ biết kết quả. Cam kết 48 giờ chỉ có nghĩa nếu hai bên được báo lúc nó kết thúc.

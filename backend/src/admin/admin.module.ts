@@ -4,9 +4,11 @@ import { AdminService } from './admin.service';
 import { PrismaModule } from '../prisma/prisma.module';
 import { UserModule } from '../users/users.module';
 import { FraudModule } from '../fraud/fraud.module';
+import { AuthModule } from '../auth/auth.module';
 
 @Module({
-  imports: [PrismaModule, UserModule, FraudModule],
+  // `AuthModule` để lấy `JwtStrategy` và xoá cache khi khoá tài khoản (`ENG-040`)
+  imports: [PrismaModule, UserModule, FraudModule, AuthModule],
   controllers: [AdminController],
   providers: [AdminService],
 })

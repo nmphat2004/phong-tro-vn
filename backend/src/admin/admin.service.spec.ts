@@ -2,6 +2,7 @@ import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { FakeListingService } from '../fraud/fake-listing.service';
 import { FakeReviewService } from '../fraud/fake-review.service';
 import { FraudScoreService } from '../fraud/fraud-score.service';
+import { JwtStrategy } from '../auth/strategies/jwt.strategy';
 import { PrismaService } from '../prisma/prisma.service';
 import { AdminService } from './admin.service';
 
@@ -89,6 +90,8 @@ describe('AdminService (ENG-003)', () => {
       fakeListing as unknown as FakeListingService,
       fakeReview as unknown as FakeReviewService,
       fraudScore as unknown as FraudScoreService,
+      // `ENG-040`: AdminService gọi `invalidate()` khi khoá/mở khoá tài khoản
+      { invalidate: jest.fn() } as unknown as JwtStrategy,
     );
   });
 
@@ -130,6 +133,23 @@ describe('AdminService (ENG-003)', () => {
       };
       expect(call.data.bannedAt).toBeInstanceOf(Date);
       expect(call.data).not.toHaveProperty('isDeleted');
+    });
+
+    // REQ: ENG-040 (khoá phải có hiệu lực NGAY, không chờ cache 60 giây)
+    it('AC-ADMIN-012: khoá tài khoản thì xoá cache trạng thái của người đó', async () => {
+      prisma.user.findUnique.mockResolvedValue({
+        id: 'user1',
+        role: 'RENTER',
+        bannedAt: null,
+      });
+
+      const strategy = (
+        service as unknown as { jwtStrategy: { invalidate: jest.Mock } }
+      ).jwtStrategy;
+
+      await service.toggleUserBan('user1');
+
+      expect(strategy.invalidate).toHaveBeenCalledWith('user1');
     });
 
     it('AC-ADMIN-011: mở khoá thì xoá bannedAt và lý do', async () => {

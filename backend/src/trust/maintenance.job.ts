@@ -4,6 +4,8 @@ import { PrismaService } from 'src/prisma/prisma.service';
 import { TrustService } from './trust.service';
 import { PriceEstimateService } from '../analytics/price-estimate.service';
 import { SavedSearchService } from '../recommendation/saved-search.service';
+import { NotificationsService } from '../notifications/notifications.service';
+import { alertOverdueDisputes } from '../disputes/disputes.overdue';
 
 /**
  * Job đêm tính lại điểm uy tín và ước lượng giá (`FR-TRUST-003`, `FR-PRICE-004`).
@@ -27,6 +29,7 @@ export class MaintenanceJob {
     private trustService: TrustService,
     private priceEstimateService: PriceEstimateService,
     private savedSearchService: SavedSearchService,
+    private notifications: NotificationsService,
   ) {}
 
   /**
@@ -46,7 +49,22 @@ export class MaintenanceJob {
     await this.recomputeAllTrustScores();
     await this.recomputeStalePriceEstimates();
     await this.runSavedSearchAlerts();
+    await this.runOverdueDisputeAlerts();
     this.logger.log('Xong job đêm');
+  }
+
+  /**
+   * Báo admin về khiếu nại quá hạn 48 giờ (`BR-TRUST-007`).
+   *
+   * Cam kết 48 giờ với người dùng chỉ có nghĩa nếu việc trễ **đến được** người
+   * xử lý. Trước đây quá hạn chỉ là cờ trong danh sách — admin phải tự mở trang
+   * mới thấy.
+   */
+  async runOverdueDisputeAlerts(): Promise<{
+    alerted: number;
+    skipped: number;
+  }> {
+    return alertOverdueDisputes(this.prisma, this.notifications);
   }
 
   /**
