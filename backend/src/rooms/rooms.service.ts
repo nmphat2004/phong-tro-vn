@@ -1,6 +1,7 @@
 import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { RoomStatus } from '@prisma/client';
 import { PrismaService } from 'src/prisma/prisma.service';
+import { PUBLIC_ROOM_IMAGES } from './rooms.image-select';
 import { CreateRoomDto, SearchRoomDto, UpdateRoomDto } from './dto/room.dto';
 import { FakeListingService } from '../fraud/fake-listing.service';
 import { searchRooms } from './rooms.search';
@@ -93,7 +94,7 @@ export class RoomsService {
     const room = await this.prisma.room.findUnique({
       where: { id },
       include: {
-        images: true,
+        images: PUBLIC_ROOM_IMAGES,
         amenities: { include: { amenity: true } },
         owner: {
           select: {
@@ -133,7 +134,7 @@ export class RoomsService {
     return this.prisma.room.findMany({
       where: { ownerId, deletedAt: null },
       include: {
-        images: true,
+        images: PUBLIC_ROOM_IMAGES,
         _count: { select: { reviews: true } },
       },
       orderBy: { createdAt: 'desc' },

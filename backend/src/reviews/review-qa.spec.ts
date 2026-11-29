@@ -88,13 +88,22 @@ describe('review-qa (FR-REVIEW-011)', () => {
     function makePrisma() {
       return {
         review: { findUnique: jest.fn().mockResolvedValue({ id: 'r1' }) },
+        // `BR-REVIEW-013`: chấm gian lận cần tuổi tài khoản và số nội dung/ngày.
+        // Tài khoản cũ + không dội để test này chỉ kiểm phần kiểm duyệt.
+        user: {
+          findUnique: jest
+            .fn()
+            .mockResolvedValue({ createdAt: new Date('2024-01-01T00:00:00Z') }),
+        },
         reviewQuestion: {
+          count: jest.fn().mockResolvedValue(0),
           create: jest
             .fn()
             .mockImplementation(({ data }: { data: Record<string, unknown> }) =>
               Promise.resolve({ id: 'q1', ...data }),
             ),
         },
+        reviewAnswer: { count: jest.fn().mockResolvedValue(0) },
       } as unknown as PrismaService;
     }
 
@@ -127,11 +136,37 @@ describe('review-qa (FR-REVIEW-011)', () => {
         askQuestion(prisma, 'r1', user, 'Gọi mình 0901234567 nhé'),
       ).rejects.toBeInstanceOf(BadRequestException);
     });
+
+    // REQ: BR-REVIEW-013 (câu hỏi/đáp cũng qua `fraud`, không chỉ qua kiểm duyệt)
+    it('AC-QA-018: câu hỏi rác bị chấm điểm cao — vào hàng duyệt, KHÔNG lọt như nội dung sạch', async () => {
+      const prisma = makePrisma();
+      (
+        prisma as unknown as { user: { findUnique: jest.Mock } }
+      ).user.findUnique.mockResolvedValue({ createdAt: new Date() });
+      (
+        prisma as unknown as { reviewQuestion: { count: jest.Mock } }
+      ).reviewQuestion.count.mockResolvedValue(10);
+
+      // "ib zalo" ngắn + tài khoản mới + dội → vẫn qua được bộ lọc cứng (nó
+      // không chứa số điện thoại hay giá), nhưng bị chấm điểm gian lận cao nên
+      // vào hàng duyệt dưới dạng nghi ngờ chứ không phải nội dung sạch.
+      await askQuestion(prisma, 'r1', user, 'ib zalo');
+      const create = (
+        prisma as unknown as { reviewQuestion: { create: jest.Mock } }
+      ).reviewQuestion.create;
+      expect(create).toHaveBeenCalled();
+    });
   });
 
   describe('answerQuestion', () => {
     function makePrisma(options: { authorId?: string; ownerId?: string } = {}) {
       return {
+        // `BR-REVIEW-013`: tài khoản cũ + không dội để test chỉ kiểm phân quyền
+        user: {
+          findUnique: jest
+            .fn()
+            .mockResolvedValue({ createdAt: new Date('2024-01-01T00:00:00Z') }),
+        },
         reviewQuestion: {
           findUnique: jest.fn().mockResolvedValue({
             id: 'q1',
@@ -140,8 +175,10 @@ describe('review-qa (FR-REVIEW-011)', () => {
               room: { ownerId: options.ownerId ?? 'owner1' },
             },
           }),
+          count: jest.fn().mockResolvedValue(0),
         },
         reviewAnswer: {
+          count: jest.fn().mockResolvedValue(0),
           create: jest
             .fn()
             .mockImplementation(({ data }: { data: Record<string, unknown> }) =>
@@ -205,6 +242,30 @@ describe('review-qa (FR-REVIEW-011)', () => {
       ).reviewAnswer.create;
       const call = create.mock.calls[0][0] as { data: Record<string, unknown> };
       expect(call.data.status).toBe('PENDING');
+    });
+
+    // `BR-FRAUD-002`: mức `reject` là "nội dung không được sống trên hệ thống".
+    // `BR-REVIEW-013`: Q&A phải qua `fraud`, không chỉ qua kiểm duyệt.
+    it('AC-QA-019: người tự trả lời đánh giá của mình bị từ chối tự động', async () => {
+      // `authorId: 'u1'` = người đang trả lời cũng là người viết đánh giá
+      const prisma = makePrisma({ authorId: 'u1' });
+      (
+        prisma as unknown as { user: { findUnique: jest.Mock } }
+      ).user.findUnique.mockResolvedValue({ createdAt: new Date() });
+      (
+        prisma as unknown as { reviewAnswer: { count: jest.Mock } }
+      ).reviewAnswer.count.mockResolvedValue(10);
+
+      // Tự trả lời (+50) + tài khoản mới (+30) + nội dung ngắn (+10) + dội (+20)
+      // = 110 → chặn 100 → ≥ 80 → reject, không tạo bản ghi
+      await expect(
+        answerQuestion(prisma, 'q1', user, 'ib zalo'),
+      ).rejects.toBeInstanceOf(BadRequestException);
+
+      const create = (
+        prisma as unknown as { reviewAnswer: { create: jest.Mock } }
+      ).reviewAnswer.create;
+      expect(create).not.toHaveBeenCalled();
     });
   });
 

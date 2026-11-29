@@ -3,8 +3,8 @@ generator client {
 }
 
 datasource db {
-  provider = "postgresql"
-  url      = env("DATABASE_URL")
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
   directUrl = env("DIRECT_URL")
 }
 
@@ -69,45 +69,56 @@ enum Sentiment {
 }
 
 model User {
-  id           String   @id @default(uuid())
+  id           String    @id @default(uuid())
   fullName     String
-  email        String   @unique
+  email        String    @unique
   passwordHash String?
-  googleId     String?  @unique
-  role         Role     @default(RENTER)
+  googleId     String?   @unique
+  role         Role      @default(RENTER)
   /// ENG-009 (`ADR-011`): năng lực cấp thêm ngoài bộ mặc định của `role`.
   /// Rỗng thì suy từ `role` (xem `backend/src/auth/capabilities.ts`).
-  capabilities String[] @default([])
+  capabilities String[]  @default([])
   phone        String?
   avatarUrl    String?
-  isVerified   Boolean  @default(false)
-  isDeleted    Boolean  @default(false)
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
+  isVerified   Boolean   @default(false)
+  isDeleted    Boolean   @default(false)
+  /// `BR-REC-002`: thời điểm admin khoá tài khoản. `null` = không bị khoá.
+  ///
+  /// Tách khỏi `isDeleted`: trước đây nút Ban của admin đặt `isDeleted`, nên một
+  /// cột mang hai nghĩa — "người dùng tự xoá tài khoản" và "admin khoá". Hệ quả:
+  /// không phân biệt được để hiện thông báo đúng, và `BR-DATA-002` (giữ 12 tháng
+  /// với tài khoản khoá/xoá) không áp riêng được cho từng loại.
+  bannedAt     DateTime?
+  /// Lý do khoá, chỉ admin thấy. Không trả ra API công khai (`BR-DATA-001`).
+  banReason    String?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
 
-  rooms         Room[]
-  reviews       Review[]
-  reports       Report[]
-  savedRooms    SavedRoom[]
-  sentMessages  Message[]
-  conversations Conversation[] @relation("RenterConversations")
-  leasesAsLandlord LeaseContract[] @relation("LandlordLeases")
-  leasesAsRenter   LeaseContract[] @relation("RenterLeases")
-  disputesOpened   Dispute[] @relation("DisputesOpened")
-  disputesAgainst  Dispute[] @relation("DisputesAgainst")
-  disputesResolved Dispute[] @relation("DisputesResolved")
-  ticketsOpened    MaintenanceTicket[] @relation("TicketsOpened")
-  savedSearches    SavedSearch[]
-  roommateProfile  RoommateProfile?
-  roommateInterestsSent     RoommateInterest[] @relation("RoommateInterestsFrom")
-  roommateInterestsReceived RoommateInterest[] @relation("RoommateInterestsTo")
-  reviewQuestions ReviewQuestion[] @relation("ReviewQuestions")
-  reviewAnswers   ReviewAnswer[]   @relation("ReviewAnswers")
-  trustScores      LandlordTrustScore[] @relation("LandlordTrustScores")
-  verificationCodes VerificationCode[]
-  notifications Notification[]
-  notificationPreference NotificationPreference?
-  conversationReads ConversationRead[]
+  rooms                     Room[]
+  reviews                   Review[]
+  reports                   Report[]
+  savedRooms                SavedRoom[]
+  sentMessages              Message[]
+  conversations             Conversation[]          @relation("RenterConversations")
+  leasesAsLandlord          LeaseContract[]         @relation("LandlordLeases")
+  leasesAsRenter            LeaseContract[]         @relation("RenterLeases")
+  disputesOpened            Dispute[]               @relation("DisputesOpened")
+  disputesAgainst           Dispute[]               @relation("DisputesAgainst")
+  disputesResolved          Dispute[]               @relation("DisputesResolved")
+  ticketsOpened             MaintenanceTicket[]     @relation("TicketsOpened")
+  savedSearches             SavedSearch[]
+  roommateProfile           RoommateProfile?
+  roommateInterestsSent     RoommateInterest[]      @relation("RoommateInterestsFrom")
+  roommateInterestsReceived RoommateInterest[]      @relation("RoommateInterestsTo")
+  reviewQuestions           ReviewQuestion[]        @relation("ReviewQuestions")
+  reviewAnswers             ReviewAnswer[]          @relation("ReviewAnswers")
+  trustScores               LandlordTrustScore[]    @relation("LandlordTrustScores")
+  verificationCodes         VerificationCode[]
+  notifications             Notification[]
+  notificationPreference    NotificationPreference?
+  conversationReads         ConversationRead[]
+  blockedUsers              UserBlock[]             @relation("UserBlocksFrom")
+  blockedByUsers            UserBlock[]             @relation("UserBlocksTo")
 
   @@map("users")
 }
@@ -160,26 +171,26 @@ model LeaseContract {
   renterId   String
   status     LeaseStatus @default(DRAFT)
 
-  startDate DateTime
-  endDate   DateTime
+  startDate       DateTime
+  endDate         DateTime
   /// Số tháng thuê, ghi rõ trên hợp đồng (`BR-LEASE-001`).
-  months    Int
+  months          Int
   /// Tiền thuê mỗi tháng, chép từ `Room.price` (`BR-LEASE-008`).
-  monthlyRent Decimal
+  monthlyRent     Decimal
   /// Tiền cọc, chép từ `Room.deposit` (`BR-LEASE-008`).
-  deposit   Decimal
+  deposit         Decimal
   /// Điều khoản riêng hai bên thêm (JSONB: mảng chuỗi).
-  terms     Json?
+  terms           Json?
   /// Đơn giá điện/nước chép tại thời điểm ký, để hoá đơn sau vẫn đúng.
   electricityCost Decimal
   waterCost       Decimal
   waterChargeType WaterChargeType @default(PER_M3)
   /// Số người ở theo hợp đồng.
-  occupants Int @default(1)
+  occupants       Int             @default(1)
 
   /// `BR-LEASE-007`: mẫu phải có câu miễn trừ trách nhiệm tư vấn pháp lý.
   /// `BR-LEASE-006`: chỉ ghi nhận xác nhận, không phải bằng chứng thanh toán.
-  signedAt     DateTime?
+  signedAt           DateTime?
   /// Ai bấm xác nhận ký (chủ phòng hoặc người thuê).
   signedByLandlordAt DateTime?
   signedByRenterAt   DateTime?
@@ -187,15 +198,15 @@ model LeaseContract {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  room     Room   @relation(fields: [roomId], references: [id], onDelete: Restrict)
-  landlord User   @relation("LandlordLeases", fields: [landlordId], references: [id])
-  renter   User   @relation("RenterLeases", fields: [renterId], references: [id])
-  amendments LeaseAmendment[]
+  room          Room                @relation(fields: [roomId], references: [id], onDelete: Restrict)
+  landlord      User                @relation("LandlordLeases", fields: [landlordId], references: [id])
+  renter        User                @relation("RenterLeases", fields: [renterId], references: [id])
+  amendments    LeaseAmendment[]
   meterReadings MeterReading[]
-  invoices UtilityInvoice[]
-  moveInReport MoveInReport?
-  settlement LeaseSettlement?
-  tickets MaintenanceTicket[]
+  invoices      UtilityInvoice[]
+  moveInReport  MoveInReport?
+  settlement    LeaseSettlement?
+  tickets       MaintenanceTicket[]
 
   @@unique([roomId, renterId, startDate])
   @@index([roomId, status])
@@ -209,14 +220,14 @@ model LeaseContract {
 /// `renterConfirmedAt`/`landlordConfirmedAt` chỉ ghi nhận hai bên đã đối chiếu
 /// số tiền, không phải bằng chứng thanh toán.
 model UtilityInvoice {
-  id           String   @id @default(uuid())
-  leaseId      String
+  id                String   @id @default(uuid())
+  leaseId           String
   /// Tháng của hoá đơn: ngày 1 của tháng theo UTC.
-  period       DateTime
+  period            DateTime
   /// Tiền điện của tháng, tính từ chỉ số × đơn giá đã chép.
-  electricityAmount Decimal @default(0)
-  waterAmount       Decimal @default(0)
-  totalAmount       Decimal @default(0)
+  electricityAmount Decimal  @default(0)
+  waterAmount       Decimal  @default(0)
+  totalAmount       Decimal  @default(0)
 
   renterConfirmedAt   DateTime?
   landlordConfirmedAt DateTime?
@@ -292,19 +303,19 @@ model Dispute {
   /// Hạn xử lý (`BR-TRUST-007`).
   dueAt         DateTime
 
-  resolvedById     String?
-  resolution       String?
-  resolutionBasis  String?
-  resolvedAt       DateTime?
+  resolvedById    String?
+  resolution      String?
+  resolutionBasis String?
+  resolvedAt      DateTime?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  room       Room?   @relation(fields: [roomId], references: [id], onDelete: SetNull)
-  openedBy   User    @relation("DisputesOpened", fields: [openedById], references: [id])
-  against    User?   @relation("DisputesAgainst", fields: [againstUserId], references: [id])
-  resolver   User?   @relation("DisputesResolved", fields: [resolvedById], references: [id])
-  events     DisputeEvent[]
+  room     Room?          @relation(fields: [roomId], references: [id], onDelete: SetNull)
+  openedBy User           @relation("DisputesOpened", fields: [openedById], references: [id])
+  against  User?          @relation("DisputesAgainst", fields: [againstUserId], references: [id])
+  resolver User?          @relation("DisputesResolved", fields: [resolvedById], references: [id])
+  events   DisputeEvent[]
 
   @@index([status, dueAt])
   @@index([openedById])
@@ -350,13 +361,13 @@ model LandlordTrustScore {
   sampleSize Int
 
   // Các số đếm thô, để người xem tự đánh giá độ tin của điểm
-  reviewCount         Int @default(0)
-  verifiedReviewCount Int @default(0)
-  avgRating           Decimal @default(0) @db.Decimal(3, 2)
+  reviewCount         Int      @default(0)
+  verifiedReviewCount Int      @default(0)
+  avgRating           Decimal  @default(0) @db.Decimal(3, 2)
   /// Trung vị số giờ từ lúc người thuê nhắn tới lúc chủ phòng trả lời.
   medianResponseHours Decimal? @db.Decimal(8, 2)
-  hiddenRoomCount     Int @default(0)
-  upheldDisputeCount  Int @default(0)
+  hiddenRoomCount     Int      @default(0)
+  upheldDisputeCount  Int      @default(0)
 
   modelVersion String
   computedAt   DateTime @default(now())
@@ -375,15 +386,15 @@ model LandlordTrustScore {
 /// Dùng email chứ không SMS: dự án đã có `MailService` và luồng OTP quen thuộc.
 /// `codeHash` băm bằng bcrypt, **không lưu mã thô** (cùng nguyên tắc `API-009`).
 model VerificationCode {
-  id        String @id @default(uuid())
+  id        String    @id @default(uuid())
   userId    String
   /// `ACCOUNT_VERIFICATION` hiện là mục đích duy nhất; để cột riêng cho sau này.
-  purpose   String @default("ACCOUNT_VERIFICATION")
+  purpose   String    @default("ACCOUNT_VERIFICATION")
   codeHash  String
-  attempts  Int    @default(0)
+  attempts  Int       @default(0)
   expiresAt DateTime
   usedAt    DateTime?
-  createdAt DateTime @default(now())
+  createdAt DateTime  @default(now())
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
@@ -452,11 +463,11 @@ model RoomCostItem {
 /// `BR-PRICE-010`: **không hiện huy hiệu khi `< 5` mẫu** — vì vậy phải lưu số
 /// mẫu, không chỉ lưu nhãn.
 model PriceEstimate {
-  id             String @id @default(uuid())
+  id             String   @id @default(uuid())
   roomId         String
-  estimatedPrice Decimal @db.Decimal(18, 2)
-  minPrice       Decimal @db.Decimal(18, 2)
-  maxPrice       Decimal @db.Decimal(18, 2)
+  estimatedPrice Decimal  @db.Decimal(18, 2)
+  minPrice       Decimal  @db.Decimal(18, 2)
+  maxPrice       Decimal  @db.Decimal(18, 2)
   /// `low` | `fair` | `high` | `very_high` — mức giá tin so với vùng.
   level          String
   /// Số tin dùng để ước lượng. Dưới 5 thì **không** hiện huy hiệu.
@@ -513,13 +524,13 @@ model MoveInReport {
 /// Ghi "cả phòng tốt" bằng một câu là thứ **không đối chiếu được** khi tranh
 /// chấp — nên mỗi khu vực là một dòng có tình trạng và ảnh riêng.
 model MoveInItem {
-  id       String             @id @default(uuid())
-  reportId String
+  id        String              @id @default(uuid())
+  reportId  String
   /// "Điều hoà", "Nhà vệ sinh", "Tường phòng ngủ"…
-  area     String
+  area      String
   condition MoveInItemCondition
   imageUrls String[]
-  note     String?
+  note      String?
 
   createdAt DateTime @default(now())
 
@@ -550,14 +561,14 @@ model LeaseSettlement {
   leaseId String @unique
 
   /// Cọc đang giữ, chép tại thời điểm tất toán.
-  depositHeld      Decimal @db.Decimal(18, 2)
+  depositHeld     Decimal @db.Decimal(18, 2)
   /// Tiền điện/nước còn nợ.
-  unpaidUtilities  Decimal @default(0) @db.Decimal(18, 2)
+  unpaidUtilities Decimal @default(0) @db.Decimal(18, 2)
   /// Danh sách hư hỏng: `[{ area, amount, note }]` — mỗi mục phải có trong biên bản.
-  damages          Json
-  damageTotal      Decimal @default(0) @db.Decimal(18, 2)
+  damages         Json
+  damageTotal     Decimal @default(0) @db.Decimal(18, 2)
   /// Số trả lại cho người thuê (không âm).
-  refundAmount     Decimal @db.Decimal(18, 2)
+  refundAmount    Decimal @db.Decimal(18, 2)
 
   status SettlementStatus @default(DRAFT)
   note   String?
@@ -619,9 +630,9 @@ model MaintenanceTicket {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  lease  LeaseContract @relation(fields: [leaseId], references: [id], onDelete: Cascade)
-  openedBy User        @relation("TicketsOpened", fields: [openedById], references: [id])
-  events TicketEvent[]
+  lease    LeaseContract @relation(fields: [leaseId], references: [id], onDelete: Cascade)
+  openedBy User          @relation("TicketsOpened", fields: [openedById], references: [id])
+  events   TicketEvent[]
 
   @@index([leaseId, createdAt])
   @@index([status, dueAt])
@@ -670,9 +681,9 @@ model UtilityBenchmark {
   period   String
 
   /// Đơn giá: đ/kWh với `ELECTRICITY`, đ/m³ với `WATER`.
-  median Decimal @db.Decimal(18, 2)
-  p25    Decimal @db.Decimal(18, 2)
-  p75    Decimal @db.Decimal(18, 2)
+  median     Decimal  @db.Decimal(18, 2)
+  p25        Decimal  @db.Decimal(18, 2)
+  p75        Decimal  @db.Decimal(18, 2)
   /// Số mẫu — dưới 30 thì không lưu (ràng buộc CSDL).
   sampleSize Int
   computedAt DateTime @default(now())
@@ -690,15 +701,15 @@ model UtilityBenchmark {
 /// `BR-SEARCH-003`: danh sách lấy từ OpenStreetMap, ghi nguồn; **không** tự thêm
 /// trường do người dùng đề xuất.
 model PoiSchool {
-  id      String @id @default(uuid())
+  id        String   @id @default(uuid())
   /// Khoá OpenStreetMap, ví dụ `node/123456` — để không cache trùng.
-  osmId   String @unique
-  name    String
-  lat     Float
-  lng     Float
-  address String?
+  osmId     String   @unique
+  name      String
+  lat       Float
+  lng       Float
+  address   String?
   /// Ô lưới quanh toạ độ tìm kiếm (~1 km), để nhiều lần tìm gần nhau dùng chung.
-  gridKey String
+  gridKey   String
   fetchedAt DateTime @default(now())
 
   @@index([gridKey])
@@ -721,7 +732,7 @@ model SavedSearch {
   filters Json
 
   /// `false` = người dùng tắt cảnh báo cho bộ lọc này.
-  notifyEnabled Boolean @default(true)
+  notifyEnabled  Boolean   @default(true)
   /// Mốc thông báo gần nhất — dùng chặn quá một lần/ngày (`BR-REC-003`).
   lastNotifiedAt DateTime?
   /// Tin mới nhất đã báo, để không báo lại cùng tin.
@@ -757,6 +768,30 @@ enum RoommateSchedule {
 /// Tách bảng thì đọc `users` không kéo theo chúng.
 ///
 /// `BR-REC-001`: `visible = false` thì không xuất hiện trong gợi ý của ai.
+/// Quan hệ **chặn** giữa hai người dùng (`BR-REC-002`).
+///
+/// Có bảng riêng thay vì một mảng id trên hồ sơ vì: (1) chặn là quan hệ **có
+/// hướng** — A chặn B không có nghĩa B chặn A, nhưng gợi ý phải ẩn **cả hai
+/// chiều** để B không bị gợi ý cho A rồi A lại nhắn tin; (2) cần biết **khi
+/// nào** chặn để hết hạn lưu trữ (`BR-DATA-002`) và để hiện lịch sử cho người
+/// dùng; (3) CSDL chặn được cặp trùng bằng unique, code thì không.
+model UserBlock {
+  id        String   @id @default(uuid())
+  blockerId String
+  blockedId String
+  /// Lý do (tự do, chỉ người chặn thấy).
+  reason    String?
+  createdAt DateTime @default(now())
+
+  blocker User @relation("UserBlocksFrom", fields: [blockerId], references: [id], onDelete: Cascade)
+  blocked User @relation("UserBlocksTo", fields: [blockedId], references: [id], onDelete: Cascade)
+
+  /// Một người chỉ chặn một người một lần — hai lần bấm không tạo hai dòng.
+  @@unique([blockerId, blockedId])
+  @@index([blockedId])
+  @@map("user_blocks")
+}
+
 model RoommateProfile {
   id     String @id @default(uuid())
   userId String @unique
@@ -766,8 +801,8 @@ model RoommateProfile {
   hasPets  Boolean          @default(false)
   smokes   Boolean          @default(false)
 
-  budgetMin Decimal @db.Decimal(18, 2)
-  budgetMax Decimal @db.Decimal(18, 2)
+  budgetMin Decimal  @db.Decimal(18, 2)
+  budgetMax Decimal  @db.Decimal(18, 2)
   /// Quận muốn ở, dạng khoá đã chuẩn hoá (`quan-1`).
   districts String[]
 
@@ -786,7 +821,7 @@ model RoommateProfile {
 /// `BR-REC-001`: chỉ khi **cả hai chiều** đều có bản ghi thì mới mở chat. Một
 /// chiều thì người được bày tỏ không biết gì — tránh quấy rối.
 model RoommateInterest {
-  id         String @id @default(uuid())
+  id         String   @id @default(uuid())
   fromUserId String
   toUserId   String
   createdAt  DateTime @default(now())
@@ -813,15 +848,15 @@ enum QaStatus {
 /// `BR-REVIEW-013`: câu hỏi **cũng qua kiểm duyệt** như đánh giá — mặc định
 /// `PENDING`, chỉ hiện khi `APPROVED`.
 model ReviewQuestion {
-  id       String @id @default(uuid())
+  id       String   @id @default(uuid())
   reviewId String
   authorId String
   content  String
   status   QaStatus @default(PENDING)
 
-  moderatedAt     DateTime?
-  moderatedById   String?
-  createdAt       DateTime @default(now())
+  moderatedAt   DateTime?
+  moderatedById String?
+  createdAt     DateTime  @default(now())
 
   review  Review         @relation(fields: [reviewId], references: [id], onDelete: Cascade)
   author  User           @relation("ReviewQuestions", fields: [authorId], references: [id], onDelete: Cascade)
@@ -836,7 +871,7 @@ model ReviewQuestion {
 /// `BR-REVIEW-012`: **không được chứa số điện thoại hay giá mới** — việc đó dẫn
 /// sang chat, không đưa lên công khai (kiểm ở `containsContactInfo`).
 model ReviewAnswer {
-  id         String @id @default(uuid())
+  id         String   @id @default(uuid())
   questionId String
   authorId   String
   content    String
@@ -844,7 +879,7 @@ model ReviewAnswer {
 
   moderatedAt   DateTime?
   moderatedById String?
-  createdAt     DateTime @default(now())
+  createdAt     DateTime  @default(now())
 
   question ReviewQuestion @relation(fields: [questionId], references: [id], onDelete: Cascade)
   author   User           @relation("ReviewAnswers", fields: [authorId], references: [id], onDelete: Cascade)
@@ -864,21 +899,21 @@ enum MeterKind {
 /// tiêu thụ × đơn giá chép tại thời điểm ghi (đơn giá đổi thì hoá đơn cũ
 /// không đổi theo).
 model MeterReading {
-  id       String    @id @default(uuid())
-  roomId   String
+  id        String    @id @default(uuid())
+  roomId    String
   /// Hợp đồng thuê của kỳ ghi chỉ số này. `null` = chỉ số ghi rời của phòng
   /// (dữ liệu cũ, chưa gắn hợp đồng).
-  leaseId  String?
-  kind     MeterKind
+  leaseId   String?
+  kind      MeterKind
   /// Tháng ghi, luôn là ngày 1 của tháng theo giờ UTC.
-  period   DateTime
-  previous Decimal
-  current  Decimal
+  period    DateTime
+  previous  Decimal
+  current   Decimal
   /// Đơn giá chép lại: đ/kWh với ELECTRICITY, đ/m³ với WATER.
   unitPrice Decimal
   /// Ghi chú của chủ phòng (chỉ số ước, đồng hồ thay…).
-  note     String?
-  createdAt DateTime @default(now())
+  note      String?
+  createdAt DateTime  @default(now())
 
   room  Room           @relation(fields: [roomId], references: [id], onDelete: Cascade)
   lease LeaseContract? @relation(fields: [leaseId], references: [id], onDelete: Cascade)
@@ -892,64 +927,64 @@ model MeterReading {
 }
 
 model Room {
-  id          String     @id @default(uuid())
-  ownerId     String
-  title       String
-  type        RoomType
-  description String?
-  price       Decimal
-  electricityCost       Decimal
+  id              String          @id @default(uuid())
+  ownerId         String
+  title           String
+  type            RoomType
+  description     String?
+  price           Decimal
+  electricityCost Decimal
   waterCost       Decimal
   /// Đơn vị của `waterCost`: `PER_M3` = đ/m³, `PER_MONTH` = đ/tháng.
   waterChargeType WaterChargeType @default(PER_M3)
-  deposit       Decimal
-  minStay     String
-  rule        String?
-  address     String
-  lat         Float?
-  lng         Float?
-  area        Int?
-  floor       Int?
-  status      RoomStatus @default(AVAILABLE)
-  avgRating   Float      @default(0)
-  reviewCount Int        @default(0)
-  viewCount   Int        @default(0)
+  deposit         Decimal
+  minStay         String
+  rule            String?
+  address         String
+  lat             Float?
+  lng             Float?
+  area            Int?
+  floor           Int?
+  status          RoomStatus      @default(AVAILABLE)
+  avgRating       Float           @default(0)
+  reviewCount     Int             @default(0)
+  viewCount       Int             @default(0)
   /// API-007: xoá mềm. `null` = còn hiệu lực; có giá trị = đã xoá (giữ chứng từ).
-  deletedAt   DateTime?
+  deletedAt       DateTime?
   /// ENG-016: thời điểm chấm gian lận thành công gần nhất. NULL = chưa chấm
   /// được lần nào, nên biết tin nào cần chấm lại.
   fraudAnalyzedAt DateTime?
-  createdAt   DateTime   @default(now())
-  updatedAt   DateTime   @updatedAt
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
 
-  owner         User           @relation(fields: [ownerId], references: [id])
-  images        RoomImage[]
-  amenities     RoomAmenity[]
-  reviews       Review[]
-  conversations Conversation[]
-  reports       Report[]
-  savedBy       SavedRoom[]
-  meterReadings MeterReading[]
-  fraudScores   FraudScore[]
-  leases        LeaseContract[]
-  disputes      Dispute[]
-  costItems     RoomCostItem[]
+  owner          User            @relation(fields: [ownerId], references: [id])
+  images         RoomImage[]
+  amenities      RoomAmenity[]
+  reviews        Review[]
+  conversations  Conversation[]
+  reports        Report[]
+  savedBy        SavedRoom[]
+  meterReadings  MeterReading[]
+  fraudScores    FraudScore[]
+  leases         LeaseContract[]
+  disputes       Dispute[]
+  costItems      RoomCostItem[]
   priceEstimates PriceEstimate[]
 
   @@map("rooms")
 }
 
 model RoomImage {
-  id        String  @id @default(uuid())
-  roomId    String
-  url       String
+  id          String  @id @default(uuid())
+  roomId      String
+  url         String
   /// ETag của Cloudinary. **Không** dùng để phát hiện trùng — ETag sinh trên
   /// bản đã nén nên ảnh cắt lại sẽ có ETag mới (`BR-FRAUD-011`).
-  hash      String?
+  hash        String?
   /// `BR-FRAUD-011`: băm sha256 **nội dung gốc** trước khi nén. Đây mới là thứ
   /// dùng để phát hiện ảnh trùng giữa các tin (`FR-UPLOAD-007`).
   contentHash String?
-  isPrimary Boolean @default(false)
+  isPrimary   Boolean @default(false)
 
   /// `BR-UPLOAD-001`: EXIF chỉ dùng **nội bộ** để đối chiếu vị trí, không hiển
   /// thị công khai; ảnh trên CDN đã bị `strip_metadata`.
@@ -966,9 +1001,9 @@ model RoomImage {
 }
 
 model Amenity {
-  id   String  @id @default(uuid())
-  name String  @unique
-  icon String
+  id    String @id @default(uuid())
+  name  String @unique
+  icon  String
   value String
 
   rooms RoomAmenity[]
@@ -998,32 +1033,32 @@ enum RentalVerification {
 }
 
 model Review {
-  id             String   @id @default(uuid())
-  roomId         String
-  reviewerId     String
-  rating         Int
-  cleanRating    Int      @default(0)
-  securityRating Int      @default(0)
-  locationRating Int      @default(0)
-  landlordRating Int      @default(0)
-  comment        String?
-  sentiment      Sentiment?
-  isVerified     Boolean  @default(false)
+  id                  String             @id @default(uuid())
+  roomId              String
+  reviewerId          String
+  rating              Int
+  cleanRating         Int                @default(0)
+  securityRating      Int                @default(0)
+  locationRating      Int                @default(0)
+  landlordRating      Int                @default(0)
+  comment             String?
+  sentiment           Sentiment?
+  isVerified          Boolean            @default(false)
   /// Mức xác minh "đã thuê" (`BR-TRUST-001…003`). `CONTACTED` = mới nhắn tin.
-  rentalVerification RentalVerification @default(CONTACTED)
+  rentalVerification  RentalVerification @default(CONTACTED)
   /// Mốc chủ phòng và người thuê xác nhận đã thuê; dùng cho `BR-TRUST-003` (thu hồi).
   landlordConfirmedAt DateTime?
   renterConfirmedAt   DateTime?
   /// `BR-TRUST-003`: mốc thu hồi trạng thái xác minh. Có giá trị = đã thu hồi
   /// (huy hiệu biến mất nhưng **không xoá dòng** — phải lưu vết để đối chiếu).
-  revokedAt     DateTime?
-  revokedReason String?
-  ipAddress      String?
-  createdAt      DateTime @default(now())
+  revokedAt           DateTime?
+  revokedReason       String?
+  ipAddress           String?
+  createdAt           DateTime           @default(now())
 
-  room     Room @relation(fields: [roomId], references: [id], onDelete: Cascade)
-  reviewer User @relation(fields: [reviewerId], references: [id])
-  questions ReviewQuestion[]
+  room        Room             @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  reviewer    User             @relation(fields: [reviewerId], references: [id])
+  questions   ReviewQuestion[]
   fraudScores FraudScore[]
 
   @@unique([roomId, reviewerId])
@@ -1040,8 +1075,8 @@ model Conversation {
   renterId  String
   createdAt DateTime @default(now())
 
-  room     Room      @relation(fields: [roomId], references: [id], onDelete: Cascade)
-  renter   User      @relation("RenterConversations", fields: [renterId], references: [id])
+  room     Room               @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  renter   User               @relation("RenterConversations", fields: [renterId], references: [id])
   messages Message[]
   reads    ConversationRead[]
 
@@ -1063,12 +1098,12 @@ model Message {
 }
 
 model Report {
-  id         String   @id @default(uuid())
+  id         String       @id @default(uuid())
   roomId     String
   reporterId String
   reason     String
   status     ReportStatus @default(pending)
-  createdAt  DateTime @default(now())
+  createdAt  DateTime     @default(now())
 
   room     Room @relation(fields: [roomId], references: [id], onDelete: Cascade)
   reporter User @relation(fields: [reporterId], references: [id])
@@ -1103,14 +1138,14 @@ model ConversationRead {
 }
 
 model Notification {
-  id        String   @id @default(uuid())
+  id        String           @id @default(uuid())
   userId    String
   type      NotificationType
   title     String
   content   String
   link      String?
-  isRead    Boolean  @default(false)
-  createdAt DateTime @default(now())
+  isRead    Boolean          @default(false)
+  createdAt DateTime         @default(now())
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
@@ -1119,11 +1154,11 @@ model Notification {
 }
 
 model NotificationPreference {
-  userId       String  @id
-  newMessage   Boolean @default(true)
-  savedListing Boolean @default(true)
-  newReview    Boolean @default(true)
-  priceAlert   Boolean @default(true)
+  userId       String   @id
+  newMessage   Boolean  @default(true)
+  savedListing Boolean  @default(true)
+  newReview    Boolean  @default(true)
+  priceAlert   Boolean  @default(true)
   updatedAt    DateTime @updatedAt
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)

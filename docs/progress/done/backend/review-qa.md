@@ -4,6 +4,19 @@ Mục mới nhất ở trên. Mẫu mục ở [update-rules.md](../../update-rul
 
 <!-- Thêm mục mới ngay dưới đây. -->
 
+### Hỏi đáp cũng qua máy chấm gian lận (`BR-REVIEW-013`)
+
+- Việc: `BR-REVIEW-013` mới làm phần **kiểm duyệt** (lưu `PENDING`, chờ admin duyệt). Thiếu phần **qua `fraud`** — nội dung rác vẫn vào hàng duyệt như nội dung thật, và admin phải bấm từ chối từng cái.
+  - `fraud/qa-fraud.ts` `scoreQaContent()`: chấm tuổi tài khoản, nội dung rỗng/ngắn, từ khoá kéo sang kênh riêng (`ib`, `zalo`, `telegram`, "liên hệ riêng"… — `BR-REVIEW-012` chỉ chặn số điện thoại và giá nên các từ này lọt), tự hỏi/đáp đánh giá của chính mình, dội nội dung trong 24 giờ. Dùng **cùng** `REVIEW_WEIGHTS` và cùng `fraudThresholds()` với đánh giá (`BR-FRAUD-009`: một bảng cấu hình, không mỗi luồng một bộ số).
+  - `assertNotFraud()` gọi trong `askQuestion`/`answerQuestion`: đủ mức `reject` thì trả `400` **trước khi ghi** — cùng nguyên tắc `BR-FRAUD-002` (mức reject = nội dung không được sống trên hệ thống). Không đẩy cho admin bấm từ chối.
+  - Vì sao không dùng lại `FakeReviewService.analyze`: hàm đó nhận `rating` và tra lịch sử đánh giá/IP của **một đánh giá**; Q&A không có số sao, dùng lại phải bịa `rating` rồi chấm sai.
+  - Điểm **không lưu** vào CSDL (`ReviewQuestion`/`ReviewAnswer` không có cột điểm, thêm cột là đổi schema ngoài phạm vi) — dùng ngay để quyết định.
+- Mã: `BR-REVIEW-013`; `BR-FRAUD-001`, `BR-FRAUD-002`, `BR-FRAUD-009`, `BR-REVIEW-012`; `AC-QA-010…019`
+- File: `backend/src/fraud/{qa-fraud.ts,qa-fraud.spec.ts}`, `backend/src/reviews/review-qa.ts`, `backend/src/reviews/review-qa.spec.ts`
+- Kiểm: `npx tsc --noEmit -p tsconfig.json` đạt; `npx eslint src --max-warnings=0` đạt; `npm test` **55 suite / 658 test** đạt; `npm run test:e2e` **103/103** đạt; `npx nest build` đạt
+- Commit: `feat(fraud): chấm gian lận cho hỏi đáp, nối tín hiệu EXIF, thêm chặn người dùng`
+- Còn lại: nội dung ở mức `flag` (60–79) vẫn vào hàng duyệt bình thường, không được đánh dấu "nghi ngờ" cho admin — cần cột điểm trên `review_questions`/`review_answers` để làm việc đó.
+
 ### Hỏi đáp dưới đánh giá, qua kiểm duyệt (DeepSeek Harness)
 
 - Việc: `FR-REVIEW-011` / `ENG-037`. **Bài toán:** người đọc đánh giá còn thắc mắc ("cách âm thế nào?") nhưng không có chỗ hỏi; hỏi trong chat thì **chỉ một người biết**, người đọc sau phải hỏi lại. Đã thêm bảng `review_questions` + `review_answers` (kèm `status`, `moderatedAt`, `moderatedById`); API `GET/POST /reviews/:id/questions`, `POST /questions/:questionId/answers`, `PUT /questions|answers/:id/moderate`.

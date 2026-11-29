@@ -7,6 +7,7 @@ import {
 import { RoomStatus, Prisma } from '@prisma/client';
 import { ROOM_STATUS_LABELS } from '@phongtro/shared-types';
 import { PrismaService } from 'src/prisma/prisma.service';
+import { PUBLIC_ROOM_IMAGES } from './rooms.image-select';
 import { CreateRoomDto, UpdateRoomDto } from './dto/room.dto';
 import { FakeListingService } from '../fraud/fake-listing.service';
 import { canOwnerChangeStatus } from './room-status';
@@ -97,6 +98,8 @@ export async function createRoom(
               hash: dto.imageHashes?.[index] || null,
               // REQ: BR-FRAUD-011 (băm nội dung gốc mới dùng để phát hiện trùng)
               contentHash: dto.imageContentHashes?.[index] || null,
+              // REQ: FR-UPLOAD-007, BR-FRAUD-010 (cờ thiếu EXIF — chỉ dùng nội bộ)
+              exifMissing: dto.imageExifMissing?.[index] ?? false,
               isPrimary: url === dto.primaryImageUrl || index === 0,
             })),
           }
@@ -108,7 +111,7 @@ export async function createRoom(
         : undefined,
     },
     include: {
-      images: true,
+      images: PUBLIC_ROOM_IMAGES,
       amenities: { include: { amenity: true } },
       owner: {
         select: {
@@ -128,7 +131,7 @@ export async function createRoom(
   const updatedRoom = await prisma.room.findUnique({
     where: { id: room.id },
     include: {
-      images: true,
+      images: PUBLIC_ROOM_IMAGES,
       amenities: { include: { amenity: true } },
       owner: {
         select: {
@@ -199,7 +202,7 @@ export async function updateRoom(
         : undefined,
     },
     include: {
-      images: true,
+      images: PUBLIC_ROOM_IMAGES,
       amenities: { include: { amenity: true } },
     },
   });
@@ -223,7 +226,7 @@ export async function updateRoom(
   const finalRoom = await prisma.room.findUnique({
     where: { id },
     include: {
-      images: true,
+      images: PUBLIC_ROOM_IMAGES,
       amenities: { include: { amenity: true } },
     },
   });
@@ -291,7 +294,7 @@ export async function changeOwnerRoomStatus(
     where: { id },
     data: { status: nextStatus },
     include: {
-      images: true,
+      images: PUBLIC_ROOM_IMAGES,
       amenities: { include: { amenity: true } },
     },
   });

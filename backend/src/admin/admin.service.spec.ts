@@ -115,18 +115,35 @@ describe('AdminService (ENG-003)', () => {
       );
     });
 
-    it('bật/tắt cờ isDeleted của người dùng thường', async () => {
+    // REQ: BR-REC-002 (khoá/mở khoá dùng `bannedAt`, KHÔNG đụng `isDeleted`)
+    it('AC-ADMIN-010: khoá người dùng thường thì ghi bannedAt, không đụng isDeleted', async () => {
       prisma.user.findUnique.mockResolvedValue({
         id: 'user1',
         role: 'RENTER',
-        isDeleted: true,
+        bannedAt: null,
+      });
+
+      await service.toggleUserBan('user1');
+
+      const call = prisma.user.update.mock.calls[0][0] as {
+        data: Record<string, unknown>;
+      };
+      expect(call.data.bannedAt).toBeInstanceOf(Date);
+      expect(call.data).not.toHaveProperty('isDeleted');
+    });
+
+    it('AC-ADMIN-011: mở khoá thì xoá bannedAt và lý do', async () => {
+      prisma.user.findUnique.mockResolvedValue({
+        id: 'user1',
+        role: 'RENTER',
+        bannedAt: new Date('2026-01-01T00:00:00Z'),
       });
 
       await service.toggleUserBan('user1');
 
       expect(prisma.user.update).toHaveBeenCalledWith({
         where: { id: 'user1' },
-        data: { isDeleted: false },
+        data: { bannedAt: null, banReason: null },
       });
     });
   });

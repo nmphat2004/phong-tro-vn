@@ -5,6 +5,7 @@ import {
 } from '@nestjs/common';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { CAPABILITIES, can } from '../auth/capabilities';
+import { scoreQaContent, shouldRejectQa } from '../fraud/qa-fraud';
 import type { MeterActor } from '../lease/lease.invoice';
 
 /**
@@ -92,6 +93,56 @@ export function checkLength(content: string): void {
 }
 
 /**
+ * Chặn nội dung Q&A là rác trước khi đưa vào hàng duyệt (`BR-REVIEW-013`).
+ *
+ * Vì sao chặn hẳn thay vì chỉ gắn cờ: nội dung rác vẫn phải qua admin duyệt, nên
+ * đẩy nó vào hàng là bắt admin bấm "từ chối" từng cái. Cùng nguyên tắc
+ * `BR-FRAUD-002` — mức `reject` nghĩa là nội dung **không được lưu**.
+ *
+ * Đếm số nội dung đã gửi trong 24 giờ để bắt dội: một người rải 30 câu hỏi trong
+ * một giờ không phải đang quan tâm phòng.
+ */
+async function assertNotFraud(
+  prisma: PrismaService,
+  authorId: string,
+  content: string,
+  isSelfInteraction: boolean,
+): Promise<void> {
+  const since = new Date(Date.now() - 86400000);
+
+  const [author, questions, answers] = await Promise.all([
+    prisma.user.findUnique({
+      where: { id: authorId },
+      select: { createdAt: true },
+    }),
+    prisma.reviewQuestion.count({
+      where: { authorId, createdAt: { gte: since } },
+    }),
+    prisma.reviewAnswer.count({
+      where: { authorId, createdAt: { gte: since } },
+    }),
+  ]);
+
+  const accountAgeDays = author
+    ? (Date.now() - new Date(author.createdAt).getTime()) / 86400000
+    : 0;
+
+  const result = scoreQaContent({
+    content,
+    accountAgeDays,
+    isSelfInteraction,
+    sentInLastDay: questions + answers,
+  });
+
+  if (shouldRejectQa(result)) {
+    throw new BadRequestException(
+      `Nội dung bị từ chối tự động: ${result.reasons.join('; ')}. ` +
+        'Hãy viết câu hỏi cụ thể về phòng, không kèm thông tin liên hệ.',
+    );
+  }
+}
+
+/**
  * Đặt câu hỏi dưới một đánh giá (`POST /reviews/:id/questions`).
  *
  * `BR-REVIEW-013`: tạo với `status = PENDING`, **không hiện công khai** ngay.
@@ -117,6 +168,8 @@ export async function askQuestion(
   // Câu hỏi công khai nên cũng áp luật liên hệ như câu trả lời — cùng lý do
   const check = containsContactInfo(content);
   if (!check.ok) throw new BadRequestException(check.reason);
+
+  await assertNotFraud(prisma, actor.id, content, false);
 
   return prisma.reviewQuestion.create({
     data: {
@@ -170,6 +223,9 @@ export async function answerQuestion(
   // REQ: BR-REVIEW-012 (không số điện thoại, không giá)
   const check = containsContactInfo(content);
   if (!check.ok) throw new BadRequestException(check.reason);
+
+  // `BR-REVIEW-013`: tự trả lời đánh giá của chính mình cũng là tín hiệu gian lận
+  await assertNotFraud(prisma, actor.id, content, isAuthor);
 
   return prisma.reviewAnswer.create({
     data: {

@@ -76,6 +76,15 @@ export class AdminService {
     };
   }
 
+  /**
+   * Khoá / mở khoá tài khoản (`BR-ADMIN-002`, `BR-REC-002`).
+   *
+   * Ghi `bannedAt` chứ **không** ghi `isDeleted` nữa: `isDeleted` giờ chỉ còn
+   * nghĩa "người dùng tự xoá tài khoản". Trước đây một cột mang hai nghĩa nên
+   * không phân biệt được, và `BR-DATA-002` (giữ 12 tháng rồi ẩn danh) không áp
+   * riêng được cho từng loại. Tài khoản bị khoá bị loại khỏi gợi ý ở ghép
+   * (`roommate.ts` lọc `bannedAt: null`).
+   */
   async toggleUserBan(id: string) {
     const target = await this.prisma.user.findUnique({ where: { id } });
     if (!target) throw new NotFoundException('User not found');
@@ -85,9 +94,13 @@ export class AdminService {
       throw new BadRequestException('Không thể khóa/mở khóa tài khoản Admin');
     }
 
+    const isBanned = target.bannedAt !== null;
+
     return this.prisma.user.update({
       where: { id },
-      data: { isDeleted: !target.isDeleted },
+      data: isBanned
+        ? { bannedAt: null, banReason: null }
+        : { bannedAt: new Date(), banReason: 'Tạm khoá bởi quản trị viên' },
     });
   }
 

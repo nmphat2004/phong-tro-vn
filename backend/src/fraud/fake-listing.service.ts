@@ -9,6 +9,7 @@ import {
   scoreToAction,
 } from './fraud.config';
 import { moneyToStatNumber } from '../common/money-stat';
+import { analyzePhotoSignals } from './photo-signals';
 
 // Interface định nghĩa cấu trúc dữ liệu kết quả phân tích tin đăng ảo
 export interface FakeListingResult {
@@ -210,6 +211,23 @@ export class FakeListingService {
     }
     details.duplicateImages = duplicateScore; // Lưu điểm phạt trùng ảnh của Rule 6
     score += duplicateScore; // Cộng điểm phạt của Rule 6 vào tổng điểm
+
+    // ── Rule 7: tín hiệu EXIF của ảnh (0–28 điểm; FR-UPLOAD-007, BR-FRAUD-010) ──
+    // `ENG-024` phần còn lại: trước đây `readExif()` đã đọc và `isPhotoFarFromRoom()`
+    // đã viết nhưng KHÔNG nối vào điểm, nên toàn bộ FR-UPLOAD-007 chỉ là code chết.
+    const photoSignals = analyzePhotoSignals({
+      images: room.images.map((image) => ({
+        exifMissing: image.exifMissing,
+        exifLat: image.exifLat,
+        exifLng: image.exifLng,
+      })),
+      roomLat: room.lat,
+      roomLng: room.lng,
+    });
+    details.exifSignal = photoSignals.details.exifMissing;
+    details.photoFar = photoSignals.details.photoFarFromRoom;
+    reasons.push(...photoSignals.reasons);
+    score += photoSignals.score;
 
     // Chặn trần điểm qua cấu hình dùng chung (ENG-017)
     score = clampScore(score);

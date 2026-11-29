@@ -184,10 +184,16 @@ const PostRoomPage = () => {
 
 			const imageUrls: string[] = [];
 			const imageHashes: string[] = [];
+			// BR-FRAUD-011: băm nội dung gốc — thiếu nó thì luật chống trùng ảnh không chạy
+			const imageContentHashes: string[] = [];
+			// FR-UPLOAD-007, BR-FRAUD-010: cờ thiếu EXIF cho điểm gian lận
+			const imageExifMissing: boolean[] = [];
 			for (const image of uploadedImages) {
 				const result = await uploadImage(image.file);
 				imageUrls.push(result.url);
 				imageHashes.push(result.hash);
+				imageContentHashes.push(result.contentHash);
+				imageExifMissing.push(result.exifMissing);
 			}
 
 			// Map selection values to IDs
@@ -213,6 +219,8 @@ const PostRoomPage = () => {
 				lng: coords?.lng,
 				imageUrls,
 				imageHashes,
+				imageContentHashes,
+				imageExifMissing,
 				primaryImageUrl: imageUrls[0],
 				amenityIds: selectedAmenityIds,
 			};

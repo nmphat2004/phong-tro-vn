@@ -4,6 +4,19 @@ Mục mới nhất ở trên. Mẫu mục ở [update-rules.md](../../update-rul
 
 <!-- Thêm mục mới ngay dưới đây. -->
 
+### Nối tín hiệu EXIF vào điểm gian lận, bịt lỗ rò GPS (`ENG-024`)
+
+- Việc: phần còn lại của `ENG-024`. `readExif()` và `isPhotoFarFromRoom()` đã được viết từ trước nhưng **không nối vào điểm**, nên cả `FR-UPLOAD-007` là code chết: ảnh chụp màn hình và ảnh lấy từ tỉnh khác đều qua máy như ảnh thật.
+  - `fraud/photo-signals.ts` `analyzePhotoSignals()` nối vào Rule 7 của `fake-listing.service.ts` (tách ra file riêng vì service đã sát trần 500 dòng, và hai luật này là hàm thuần không cần Prisma). Trọng số `exifMissing: 8`, `photoFarFromRoom: 20` ở `fraud.config.ts`.
+  - Chỉ phạt `exifMissing` khi **không ảnh nào** có EXIF: một ảnh có EXIF là đủ chứng minh chủ phòng có ảnh chụp thật, các ảnh còn lại có thể chỉ là ảnh cắt lại. Phạt cả trường hợp một-ảnh-thiếu là phạt oan.
+  - Cờ EXIF đi trọn đường: `POST /upload/images` trả thêm `contentHashes` + `exifMissing` → web gửi `imageContentHashes` + `imageExifMissing` → `room_images.contentHash`/`.exifMissing`. Trước đây **cả hai cột luôn rỗng** vì web không nhận hai trường này, nên luật chống trùng ảnh và luật EXIF không bao giờ chạy trên dữ liệu thật.
+  - **Bịt lỗ rò dữ liệu cá nhân:** `include: { images: true }` trả **mọi** cột, kể cả `exifLat`/`exifLng` — toạ độ GPS nhà người dùng — ra API công khai, trái `BR-UPLOAD-001`. Nay 8 chỗ trả ảnh dùng `PUBLIC_ROOM_IMAGES` (`rooms/rooms.image-select.ts`, chỉ `id`/`url`/`isPrimary`/`hash`). Không ai thấy lỗi vì dữ liệu vẫn "chạy đúng" — dữ liệu cá nhân chỉ đi ra ngoài âm thầm.
+- Mã: `ENG-024`, `FR-UPLOAD-007`; `BR-FRAUD-010`, `BR-FRAUD-011`, `BR-UPLOAD-001`, `BR-FRAUD-008`, `BR-DATA-001`; `AC-FRAUD-020…026`
+- File: `backend/src/fraud/{photo-signals.ts,photo-signals.spec.ts,fraud.config.ts,fake-listing.service.ts}`, `backend/src/rooms/{rooms.image-select.ts,rooms.write.ts,rooms.service.ts,rooms.search.ts,dto/room.dto.ts}`, `backend/src/upload/upload.controller.ts`, `frontend/src/lib/api/upload.api.ts`, `frontend/src/app/(main)/post/page.tsx`
+- Kiểm: `npx tsc --noEmit -p tsconfig.json` đạt; `npx eslint src --max-warnings=0` đạt; `npm test` **55 suite / 658 test** đạt; `npm run test:e2e` **103/103** đạt; `npx nest build` đạt. Web: `npx tsc --noEmit` đạt, `npm run lint` 0 lỗi, `npm run build` đạt
+- Commit: `feat(fraud): chấm gian lận cho hỏi đáp, nối tín hiệu EXIF, thêm chặn người dùng`
+- Còn lại: ảnh cũ có `exifMissing = false` mặc định nên không tham gia luật mới. **Cố ý không backfill**: ảnh trên CDN đã `strip_metadata` từ lúc upload, nên không đọc lại được EXIF — backfill chỉ tốn công mà không có dữ liệu.
+
 ### Băm nội dung ảnh gốc thay ETag (DeepSeek Harness)
 
 - Việc: `FR-UPLOAD-007` (phần không cần thư viện EXIF) / `ENG-024`. **Lỗ hổng thật đã sửa:** `room_images.hash` đang lưu **ETag của Cloudinary**, sinh trên bản **đã qua transformation** (nén, cắt 1280×720). Nên ảnh chụp lại màn hình, ảnh tải từ tin khác rồi cắt lại, hay bộ ảnh dùng cho nhiều phòng **đều lọt** qua kiểm trùng — vì ETag của chúng khác hoàn toàn. Nay `UploadService` băm **sha256 trên buffer gốc trước khi upload** (`BR-FRAUD-011`), lưu vào `room_images.contentHash`, và luật phát hiện ảnh trùng trong `fake-listing.service.ts` so `contentHash` thay `hash`. Thêm `isTooSmall()` đọc kích thước từ header PNG/JPEG (không cần thư viện xử lý ảnh) để chặn ảnh dưới 400 pixel — ảnh chụp màn hình icon (`BR-UPLOAD-002`). Bật `strip_metadata` khi upload nên GPS/EXIF không bị phơi ra CDN công khai (`BR-UPLOAD-001`).

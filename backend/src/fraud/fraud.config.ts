@@ -92,6 +92,26 @@ export const LISTING_WEIGHTS = {
   duplicateSelfMany: 20,
   /** Trùng dưới 3 ảnh với chính tin khác của mình. */
   duplicateSelfFew: 15,
+  /**
+   * `BR-FRAUD-010`, `FR-UPLOAD-007`: ảnh không có EXIF nào.
+   *
+   * Ảnh chụp thật từ điện thoại luôn có ngày chụp. Ảnh chụp màn hình, ảnh tải
+   * từ trang khác, ảnh cắt lại bằng công cụ online thì **không** — đó là dấu
+   * hiệu ảnh không phải do chủ phòng chụp.
+   *
+   * Điểm **thấp** có chủ đích: một số điện thoại xoá EXIF khi chia sẻ ảnh, nên
+   * thiếu EXIF là tín hiệu phụ, không đủ để gắn cờ một mình (`N6` tinh thần:
+   * không phạt nặng thứ có cách giải thích vô tội phổ biến).
+   */
+  exifMissing: 8,
+  /**
+   * `BR-FRAUD-010`: ảnh chụp cách địa chỉ tin trên 50 km (theo GPS trong EXIF).
+   *
+   * Ảnh chụp ở nơi khác hẳn địa chỉ tin là dấu hiệu ảnh lấy từ nguồn khác —
+   * người chụp có thể ở ngoại thành, nên ngưỡng để rộng (`MAX_PHOTO_DISTANCE_KM`),
+   * nhưng ảnh từ tỉnh khác thì thường cách hàng trăm km.
+   */
+  photoFarFromRoom: 20,
 } as const;
 
 /** Trọng số từng luật cho **đánh giá** (`fake-review.service.ts`). */

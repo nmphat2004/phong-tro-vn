@@ -255,6 +255,8 @@ describe('roommate (FR-REC-007)', () => {
           findMany: jest.fn().mockResolvedValue([]),
         },
         roommateInterest: { findMany: jest.fn().mockResolvedValue([]) },
+        // `BR-REC-002`: gợi ý phải lọc người đã chặn / bị khoá
+        userBlock: { findMany: jest.fn().mockResolvedValue([]) },
       } as unknown as PrismaService;
 
       await listSuggestions(prisma, 'u1');
@@ -264,7 +266,38 @@ describe('roommate (FR-REC-007)', () => {
         where: Record<string, unknown>;
       };
       expect(call.where.visible).toBe(true);
-      expect(call.where.userId).toEqual({ not: 'u1' });
+      expect(call.where.userId).toEqual({
+        not: 'u1',
+        notIn: [],
+      });
+    });
+
+    // REQ: BR-REC-002 (tài khoản bị khoá / đã xoá không được gợi ý)
+    it('AC-ROOMMATE-030: lọc tài khoản bị khoá và đã xoá ở tầng CSDL', async () => {
+      const prisma = {
+        roommateProfile: {
+          findUnique: jest.fn().mockResolvedValue({ ...base, userId: 'u1' }),
+          findMany: jest.fn().mockResolvedValue([]),
+        },
+        roommateInterest: { findMany: jest.fn().mockResolvedValue([]) },
+        userBlock: {
+          findMany: jest
+            .fn()
+            .mockResolvedValueOnce([{ blockedId: 'b2' }])
+            .mockResolvedValueOnce([{ blockerId: 'b3' }]),
+        },
+      } as unknown as PrismaService;
+
+      await listSuggestions(prisma, 'u1');
+
+      const call = (prisma.roommateProfile.findMany as jest.Mock).mock
+        .calls[0][0] as {
+        where: { userId: { notIn: string[] }; user: Record<string, unknown> };
+      };
+      // Cả hai chiều chặn đều bị loại
+      expect(call.where.userId.notIn.sort()).toEqual(['b2', 'b3']);
+      // Tài khoản bị admin khoá hoặc đã xoá cũng bị loại
+      expect(call.where.user).toEqual({ isDeleted: false, bannedAt: null });
     });
 
     it('lọc theo điểm tối thiểu', () => {

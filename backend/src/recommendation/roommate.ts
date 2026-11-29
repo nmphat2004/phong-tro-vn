@@ -5,6 +5,7 @@ import {
 } from '@nestjs/common';
 import { Prisma, RoommateGender, RoommateSchedule } from '@prisma/client';
 import { PrismaService } from 'src/prisma/prisma.service';
+import { blockedUserIds } from './roommate-block';
 
 /**
  * Ghép người ở ghép (`FR-REC-007`).
@@ -272,8 +273,17 @@ export async function getMyProfile(prisma: PrismaService, userId: string) {
 /**
  * Gợi ý người ở ghép tương đồng (`GET /roommates/suggestions`).
  *
- * `BR-REC-002`: loại tài khoản bị khoá (`isActive = false`), người đã chặn, và
- * người đã bị chặn. `BR-REC-001`: chỉ xét người có `visible = true`.
+ * `BR-REC-002`: loại **ba nhóm** người —
+ * 1. tài khoản bị admin khoá (`bannedAt ≠ null`) hoặc đã xoá (`isDeleted`),
+ * 2. người **tôi** đã chặn,
+ * 3. người **đã chặn tôi**.
+ *
+ * Nhóm 3 quan trọng ngang nhóm 2: nếu chỉ lọc một chiều thì người đã chặn tôi
+ * vẫn thấy tôi trong gợi ý của họ, và tôi vẫn thấy họ — tức là "chặn" không có
+ * tác dụng gì trên màn này. Gợi ý là nơi **hai bên nhìn thấy nhau**, nên phải
+ * ẩn cả hai chiều.
+ *
+ * `BR-REC-001`: chỉ xét người có `visible = true`.
  */
 export async function listSuggestions(
   prisma: PrismaService,
@@ -293,14 +303,17 @@ export async function listSuggestions(
   });
   const sentTo = new Set(sent.map((item) => item.toUserId));
 
+  const blockedIds = await blockedUserIds(prisma, userId);
+
   const candidates = await prisma.roommateProfile.findMany({
     where: {
-      userId: { not: userId },
+      // REQ: BR-REC-002 — ẩn cả hai chiều chặn, và tài khoản bị khoá/đã xoá.
+      // Lọc ở tầng CSDL chứ không lọc sau khi lấy: lọc sau thì người bị chặn vẫn
+      // chiếm một suất trong `take: 100` và có thể đẩy người hợp lệ ra ngoài.
+      userId: { not: userId, notIn: blockedIds },
       // REQ: BR-REC-001 — chỉ người đang bật hiển thị
       visible: true,
-      // BR-REC-002 (chưa đủ): cần lọc người đã chặn / tài khoản bị khoá. Schema
-      // hiện CHƯA có model chặn và cột khoá tài khoản, nên chưa lọc được —
-      // ghi ở todo, không im lặng bỏ qua luật này.
+      user: { isDeleted: false, bannedAt: null },
     },
     include: {
       user: { select: { id: true, fullName: true, avatarUrl: true } },

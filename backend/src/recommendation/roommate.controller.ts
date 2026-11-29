@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   Param,
   Post,
@@ -33,6 +34,7 @@ import {
   listSuggestions,
   upsertProfile,
 } from './roommate';
+import { blockUser, listMyBlocks, unblockUser } from './roommate-block';
 
 export class UpsertRoommateProfileDto {
   @ApiProperty({ enum: ['MALE', 'FEMALE', 'OTHER'] })
@@ -81,6 +83,17 @@ export class InterestDto {
   toUserId: string;
 }
 
+export class BlockUserDto {
+  @ApiProperty()
+  @IsString()
+  blockedId: string;
+
+  @ApiProperty({ required: false, description: 'Lý do (chỉ mình bạn thấy)' })
+  @IsOptional()
+  @IsString()
+  reason?: string;
+}
+
 /**
  * Ghép người ở ghép (`FR-REC-007`).
  *
@@ -126,5 +139,24 @@ export class RoommateController {
   @ApiOperation({ summary: 'Match status with another user' })
   matchStatus(@Param('otherId') otherId: string, @Req() req: any) {
     return getMatchStatus(this.prisma, req.user.id, otherId);
+  }
+
+  // REQ: BR-REC-002 (chặn người dùng — gợi ý ẩn cả hai chiều chặn)
+  @Get('blocks')
+  @ApiOperation({ summary: 'Users I have blocked' })
+  myBlocks(@Req() req: any) {
+    return listMyBlocks(this.prisma, req.user.id);
+  }
+
+  @Post('blocks')
+  @ApiOperation({ summary: 'Block a user (hides suggestions both ways)' })
+  block(@Req() req: any, @Body() dto: BlockUserDto) {
+    return blockUser(this.prisma, req.user.id, dto.blockedId, dto.reason);
+  }
+
+  @Delete('blocks/:blockedId')
+  @ApiOperation({ summary: 'Unblock a user' })
+  unblock(@Param('blockedId') blockedId: string, @Req() req: any) {
+    return unblockUser(this.prisma, req.user.id, blockedId);
   }
 }

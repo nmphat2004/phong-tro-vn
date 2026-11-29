@@ -4,6 +4,19 @@ Mục mới nhất ở trên. Mẫu mục ở [update-rules.md](../../update-rul
 
 <!-- Thêm mục mới ngay dưới đây. -->
 
+### Chặn người dùng, tách cờ khoá tài khoản (`BR-REC-002`)
+
+- Việc: `BR-REC-002` ("không gợi ý người đã bị chặn hoặc bị khoá") trước đây chỉ là ghi chú trong code vì schema chưa có chỗ lưu. Nay đã có đủ.
+  - Bảng **`user_blocks`** (`blockerId`, `blockedId`, `reason`, UQ cặp) + cột **`users.bannedAt`/`banReason`**. Migration `20261129000018` **viết tay**: `prisma migrate dev` định sinh thêm ba thay đổi có hại không liên quan — xoá `roommate_profiles.id` (mất dữ liệu), đổi mọi cột tiền về `DECIMAL(65,30)` (đảo ngược `API-004`), tạo lại index đã tồn tại (lỗi 42P07).
+  - Tách `bannedAt` khỏi `isDeleted`: trước đây nút Ban của admin ghi `isDeleted`, nên một cột mang hai nghĩa ("người dùng tự xoá" và "admin khoá") — không phân biệt được để hiện thông báo đúng, và `BR-DATA-002` (giữ 12 tháng) không áp riêng được. Nay `toggleUserBan` ghi `bannedAt`, `login` từ chối **cả hai** trạng thái.
+  - `blockedUserIds()` gom **cả hai chiều** chặn. Lọc một chiều là lỗi dễ mắc nhất: B vẫn thấy A trong danh sách của B, và A vẫn thấy B — tức là chặn vô nghĩa trên đúng cái màn cần nó. Gợi ý lọc ở **tầng CSDL** (`userId: { not, notIn }`, `user: { isDeleted: false, bannedAt: null }`), không lọc sau khi lấy — lọc sau thì người bị chặn vẫn chiếm suất trong `take: 100`.
+  - API: `GET /roommates/blocks`, `POST /roommates/blocks`, `DELETE /roommates/blocks/:blockedId`. Bấm chặn hai lần là vô hại (upsert + unique ở CSDL), không ném P2002 cho người dùng. `listMyBlocks` chỉ trả chiều **tôi** chặn — không lộ ai đã chặn tôi.
+- Mã: `BR-REC-002`; `BR-REC-001`, `BR-DATA-002`, `BR-ADMIN-002`; `AC-REC-010…016`, `AC-ROOMMATE-030`, `AC-ADMIN-010/011`
+- File: `backend/prisma/schema.prisma`, `backend/prisma/migrations/20261129000018_add_user_blocks_and_ban_fields/migration.sql`, `backend/src/recommendation/{roommate-block.ts,roommate-block.spec.ts,roommate.ts,roommate.controller.ts}`, `backend/src/admin/admin.service.ts`, `backend/src/auth/auth.service.ts`
+- Kiểm: `npx prisma migrate deploy` áp migration thứ 38 đạt; `npx prisma validate` + `generate` đạt; `npx tsc --noEmit` đạt; `npx eslint src --max-warnings=0` đạt; `npm test` **55 suite / 658 test** đạt; `npm run test:e2e` **103/103** đạt; `npx nest build` đạt
+- Commit: `feat(fraud): chấm gian lận cho hỏi đáp, nối tín hiệu EXIF, thêm chặn người dùng`
+- Còn lại: (1) `ENG-040` — JWT không kiểm trạng thái tài khoản nên người **vừa bị khoá** vẫn dùng được token cũ tới khi hết hạn; (2) chưa có nút chặn/bỏ chặn trên web; (3) chưa lọc giới tính trong gợi ý.
+
 ### Ghép người ở ghép, không lộ dữ liệu nhạy cảm (DeepSeek Harness)
 
 - Việc: `FR-REC-007` / `ENG-036`. **Bài toán:** sinh viên cần ở ghép nhưng không biết ghép với ai; ở ghép là nguồn **gian lận và tranh chấp** lớn. Đã thêm `roommate_profiles` + `roommate_interests`, API `GET/PUT /roommates/profile`, `GET /roommates/suggestions`, `POST /roommates/interest`, `GET /roommates/interest/:otherId` và trang `/roommates` (`SCR-REC-03`).

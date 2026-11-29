@@ -3,6 +3,7 @@ import { RoomStatus, RoomType, WaterChargeType } from '@prisma/client';
 import { Transform, Type } from 'class-transformer';
 import {
   IsArray,
+  IsBoolean,
   IsDecimal,
   IsEnum,
   IsIn,
@@ -147,6 +148,19 @@ export class CreateRoomDto {
   @IsOptional()
   @IsString()
   primaryImageUrl?: string;
+
+  // REQ: FR-UPLOAD-007, BR-FRAUD-010 (ảnh thiếu EXIF là tín hiệu ảnh không thật).
+  // Chỉ nhận cờ `true/false`, KHÔNG nhận toạ độ GPS — GPS là vị trí nhà người
+  // dùng và không được đi qua API (`BR-UPLOAD-001`).
+  @ApiProperty({
+    required: false,
+    example: [false, true],
+    description: 'Ảnh thiếu EXIF hay không, cùng thứ tự với imageUrls',
+  })
+  @IsOptional()
+  @IsArray()
+  @IsBoolean({ each: true })
+  imageExifMissing?: boolean[];
 }
 
 export class UpdateRoomDto {

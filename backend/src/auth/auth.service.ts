@@ -68,8 +68,11 @@ export class AuthService {
       throw new UnauthorizedException('Email không tồn tại');
     }
 
-    // Kiểm tra tài khoản bị khóa
-    if (userRaw.isDeleted) {
+    // Kiểm tra tài khoản bị khoá (`BR-REC-002`) hoặc người dùng tự xoá.
+    // Hai trạng thái tách nhau: `bannedAt` do admin khoá, `isDeleted` do người
+    // dùng tự xoá — trước đây dùng chung một cờ nên câu thông báo luôn nói
+    // "bị khoá" kể cả với người vừa tự xoá tài khoản.
+    if (userRaw.isDeleted || userRaw.bannedAt) {
       throw new UnauthorizedException(
         'Tài khoản của bạn đã bị khóa. Vui lòng liên hệ quản trị viên để được hỗ trợ.',
       );

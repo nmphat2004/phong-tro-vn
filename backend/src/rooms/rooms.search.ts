@@ -1,4 +1,5 @@
 import { PrismaService } from 'src/prisma/prisma.service';
+import { PUBLIC_ROOM_IMAGES } from './rooms.image-select';
 import { SearchRoomDto } from './dto/room.dto';
 import { getDistrictSearchTerms } from './rooms.district-map';
 import { estimateCommute, withinCommute } from '../analytics/commute';
@@ -167,7 +168,7 @@ export async function searchRooms(prisma: PrismaService, dto: SearchRoomDto) {
       skip,
       take: limit,
       include: {
-        images: true,
+        images: PUBLIC_ROOM_IMAGES,
         amenities: { include: { amenity: true } },
         owner: {
           select: { id: true, fullName: true, avatarUrl: true },
