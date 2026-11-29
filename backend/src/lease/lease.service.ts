@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { TicketStatus } from '@prisma/client';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { AddAmendmentDto, CreateLeaseDto } from './dto/lease.dto';
 import {
@@ -22,6 +23,13 @@ import {
   getSettlement,
   type CreateSettlementInput,
 } from './lease.settlement';
+import {
+  changeTicketStatus,
+  listLandlordTickets,
+  listTickets,
+  openTicket,
+  type CreateTicketInput,
+} from './lease.ticket';
 
 /** Service mỏng: nghiệp vụ ở `lease.rules.ts`, PDF ở `lease.pdf.ts`. */
 @Injectable()
@@ -159,5 +167,30 @@ export class LeaseService {
 
   async confirmSettlement(settlementId: string, actor: LeaseActor) {
     return confirmSettlement(this.prisma, settlementId, actor);
+  }
+
+  // REQ: FR-LEASE-004 (phiếu sửa chữa có hạn và có lịch sử)
+  async openTicket(
+    leaseId: string,
+    actor: LeaseActor,
+    input: CreateTicketInput,
+  ) {
+    return openTicket(this.prisma, leaseId, actor, input);
+  }
+
+  async findTickets(leaseId: string, actor: LeaseActor) {
+    return listTickets(this.prisma, leaseId, actor);
+  }
+
+  async findMyTickets(actor: LeaseActor) {
+    return listLandlordTickets(this.prisma, actor);
+  }
+
+  async changeTicketStatus(
+    ticketId: string,
+    actor: LeaseActor,
+    input: { status: TicketStatus; note?: string; scheduledFor?: string },
+  ) {
+    return changeTicketStatus(this.prisma, ticketId, actor, input);
   }
 }

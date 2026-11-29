@@ -14,9 +14,11 @@ import type { Response } from 'express';
 import { JwtGuard } from '../auth/guards/jwt.guard';
 import {
   AddAmendmentDto,
+  ChangeTicketStatusDto,
   CreateLeaseDto,
   CreateMoveInReportDto,
   CreateSettlementDto,
+  CreateTicketDto,
   GenerateInvoiceDto,
 } from './dto/lease.dto';
 import { LeaseService } from './lease.service';
@@ -163,5 +165,49 @@ export class LeaseController {
     @Req() req: any,
   ) {
     return this.leaseService.confirmSettlement(settlementId, req.user);
+  }
+
+  // REQ: FR-LEASE-004 (phiếu sửa chữa)
+  @Get(':id/tickets')
+  @ApiOperation({ summary: 'List maintenance tickets of a lease' })
+  findTickets(@Param('id') id: string, @Req() req: any) {
+    return this.leaseService.findTickets(id, req.user);
+  }
+
+  @Post(':id/tickets')
+  @ApiOperation({ summary: 'Open a maintenance ticket (renter)' })
+  openTicket(
+    @Param('id') id: string,
+    @Req() req: any,
+    @Body() dto: CreateTicketDto,
+  ) {
+    return this.leaseService.openTicket(id, req.user, dto);
+  }
+
+  // REQ: BR-LEASE-011 (mọi đổi trạng thái ghi nhật ký)
+  @Put('tickets/:ticketId/status')
+  @ApiOperation({ summary: 'Change a ticket status' })
+  changeTicketStatus(
+    @Param('ticketId') ticketId: string,
+    @Req() req: any,
+    @Body() dto: ChangeTicketStatusDto,
+  ) {
+    return this.leaseService.changeTicketStatus(ticketId, req.user, dto);
+  }
+}
+
+/** Hàng chờ phiếu sửa chữa của chủ phòng (`SCR-DASH-02`). */
+@ApiTags('Lease')
+@ApiBearerAuth()
+@UseGuards(JwtGuard)
+@Controller('tickets')
+export class LandlordTicketsController {
+  constructor(private leaseService: LeaseService) {}
+
+  // REQ: BR-LEASE-012 (phiếu quá hạn xếp lên đầu)
+  @Get('mine')
+  @ApiOperation({ summary: 'My open maintenance tickets (landlord)' })
+  findMine(@Req() req: any) {
+    return this.leaseService.findMyTickets(req.user);
   }
 }

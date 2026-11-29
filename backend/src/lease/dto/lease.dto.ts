@@ -12,6 +12,7 @@ import {
   IsUUID,
   Matches,
   Min,
+  MinLength,
   Max,
   ValidateNested,
 } from 'class-validator';
@@ -193,4 +194,53 @@ export class CreateSettlementDto {
   @IsOptional()
   @IsString()
   note?: string;
+}
+
+/** Phiếu sửa chữa (`FR-LEASE-004`). */
+export class CreateTicketDto {
+  @ApiProperty({ example: 'Máy lạnh phòng ngủ không lạnh' })
+  @IsString()
+  @IsNotEmpty()
+  @MinLength(5, { message: 'Tiêu đề phải ghi rõ, ít nhất 5 ký tự' })
+  title: string;
+
+  @ApiProperty({ example: 'Máy chạy nhưng không ra hơi lạnh từ hôm qua.' })
+  @IsString()
+  @IsNotEmpty()
+  @MinLength(10, { message: 'Mô tả phải ghi rõ, ít nhất 10 ký tự' })
+  description: string;
+
+  // REQ: BR-LEASE-012 (URGENT mới có hạn 24 giờ)
+  @ApiProperty({ enum: ['LOW', 'NORMAL', 'URGENT'], example: 'URGENT' })
+  @IsEnum({ LOW: 'LOW', NORMAL: 'NORMAL', URGENT: 'URGENT' })
+  severity: 'LOW' | 'NORMAL' | 'URGENT';
+
+  @ApiProperty({ required: false, type: [String] })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(10)
+  @IsString({ each: true })
+  imageUrls?: string[];
+}
+
+export class ChangeTicketStatusDto {
+  // REQ: BR-LEASE-011 (mọi đổi trạng thái có nhật ký)
+  @ApiProperty({ enum: ['ACKED', 'IN_PROGRESS', 'DONE', 'DISPUTED'] })
+  @IsEnum({
+    ACKED: 'ACKED',
+    IN_PROGRESS: 'IN_PROGRESS',
+    DONE: 'DONE',
+    DISPUTED: 'DISPUTED',
+  })
+  status: 'ACKED' | 'IN_PROGRESS' | 'DONE' | 'DISPUTED';
+
+  @ApiProperty({ required: false })
+  @IsOptional()
+  @IsString()
+  note?: string;
+
+  @ApiProperty({ required: false, example: '2026-12-05' })
+  @IsOptional()
+  @IsString()
+  scheduledFor?: string;
 }

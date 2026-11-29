@@ -1,10 +1,10 @@
 import { Module } from '@nestjs/common';
-import { LeaseController } from './lease.controller';
+import { LeaseController, LandlordTicketsController } from './lease.controller';
 import { LeaseService } from './lease.service';
 
 /** Hợp đồng thuê và phụ lục (`FR-LEASE-001`). */
 @Module({
-  controllers: [LeaseController],
+  controllers: [LeaseController, LandlordTicketsController],
   providers: [LeaseService],
   exports: [LeaseService],
 })
