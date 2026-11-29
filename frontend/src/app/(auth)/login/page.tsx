@@ -16,10 +16,11 @@ import { z } from 'zod';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useGoogleLogin } from '@react-oauth/google';
 import { CAPABILITIES, can, type CapabilitySubject } from '@/lib/auth/capabilities';
+import { AUTH_MESSAGES as M } from '@/lib/messages/auth';
 
 const schema = z.object({
-	email: z.string().email('Email không hợp lệ'),
-	password: z.string().min(6, 'Mật khẩu ít nhất 6 ký tự'),
+	email: z.string().email(M.invalidEmail),
+	password: z.string().min(6, M.passwordMinLength),
 });
 
 type FormData = z.infer<typeof schema>;
@@ -51,12 +52,12 @@ const LoginPage = () => {
 		try {
 			const res = await login(data);
 			setAuth(res.user, res.accessToken, res.refreshToken);
-			toast.success(`Xin chào, ${res.user.fullName}!`);
+			toast.success(`${M.welcome}, ${res.user.fullName}!`);
 
 			// Điều hướng theo năng lực (ADR-011, WEB-007)
 			router.push(landingPathFor(res.user));
 		} catch (error: any) {
-			toast.error(error.response?.data?.message || 'Đăng nhập thất bại');
+			toast.error(error.response?.data?.message || M.loginFailed);
 		} finally {
 			setIsLoading(false);
 		}
@@ -80,19 +81,19 @@ const LoginPage = () => {
 				// Gọi backend với Google user info
 				const res = await googleLogin(tokenResponse.access_token);
 				setAuth(res.user, res.accessToken, res.refreshToken);
-				toast.success(`Xin chào, ${res.user.fullName}!`);
+				toast.success(`${M.welcome}, ${res.user.fullName}!`);
 
 				router.push(landingPathFor(res.user));
 			} catch (error: any) {
 				toast.error(
-					error.response?.data?.message || 'Đăng nhập Google thất bại',
+					error.response?.data?.message || M.googleLoginFailed,
 				);
 			} finally {
 				setIsGoogleLoading(false);
 			}
 		},
 		onError: () => {
-			toast.error('Đăng nhập Google thất bại');
+			toast.error(M.googleLoginFailed);
 		},
 		flow: 'implicit',
 	});
@@ -111,14 +112,14 @@ const LoginPage = () => {
 				<CardHeader className='text-center mb-5'>
 					<div className='flex items-center justify-center gap-2 font-semibold text-primary text-2xl '>
 						<Home className='w-8 h-8 text-primary text-xl rounded-lg flex items-center justify-center' />{' '}
-						Phòng trọ VN
+						{M.appName}
 					</div>
-					<CardTitle className='text-xl mb-2'>Đăng nhập</CardTitle>
+					<CardTitle className='text-xl mb-2'>{M.loginTitle}</CardTitle>
 				</CardHeader>
 				<CardContent>
 					<form onSubmit={handleSubmit(onSubmit)} className='space-y-4'>
 						<div>
-							<Label className='block text-sm font-medium mb-2'>Email</Label>
+							<Label className='block text-sm font-medium mb-2'>{M.emailLabel}</Label>
 							<div className='relative'>
 								<Mail
 									className='absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground'
@@ -139,7 +140,7 @@ const LoginPage = () => {
 						</div>
 
 						<div>
-							<Label className='block text-sm font-medium mb-2'>Mật khẩu</Label>
+							<Label className='block text-sm font-medium mb-2'>{M.passwordLabel}</Label>
 							<div className='relative'>
 								<Lock
 									className='absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground'
@@ -171,7 +172,7 @@ const LoginPage = () => {
 								<Link
 									href='/forgot-password'
 									className='text-sm text-primary hover:underline'>
-									Quên mật khẩu?
+									{M.forgotPasswordLink}
 								</Link>
 							</div>
 						</div>
@@ -182,16 +183,16 @@ const LoginPage = () => {
 							disabled={isLoading || isGoogleLoading}>
 							{isLoading ?
 								<>
-									<Loader2 className='mr-2 animate-spin' /> Đang đăng nhập
+									<Loader2 className='mr-2 animate-spin' /> {M.loggingIn}
 								</>
-							:	'Đăng nhập'}
+							:	M.loginButton}
 						</Button>
 					</form>
 
 					{/* Divider */}
 					<div className='flex items-center gap-3 my-6'>
 						<div className='flex-1 h-px bg-secondary'></div>
-						<span className='text-sm text-muted-foreground'>HOẶC</span>
+						<span className='text-sm text-muted-foreground'>{M.loginOr}</span>
 						<div className='flex-1 h-px bg-secondary'></div>
 					</div>
 
@@ -222,14 +223,14 @@ const LoginPage = () => {
 								/>
 							</svg>
 						}
-						<span className='text-sm text-foreground'>Tiếp tục với Google</span>
+						<span className='text-sm text-foreground'>{M.loginWithGoogle}</span>
 					</Button>
 
 					<div className='mt-8 text-center space-y-2'>
 						<p className='text-sm text-muted-foreground'>
-							Chưa có tài khoản?{' '}
+							{M.noAccount}{' '}
 							<Link href='/register' className='text-primary hover:underline'>
-								Đăng kí ngay
+								{M.registerNow}
 							</Link>
 						</p>
 					</div>

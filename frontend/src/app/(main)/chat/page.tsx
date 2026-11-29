@@ -18,6 +18,7 @@ import useChatStore from '@/stores/chat.store';
 import useSocket from '@/hooks/useSocket';
 import { useSearchParams } from 'next/navigation';
 import { toast } from 'sonner';
+import { CHAT_MESSAGES } from '@/lib/messages/chat';
 import { useNotificationStore } from '@/stores/notification.store';
 import { ChatArea } from './_components/chat-area';
 
@@ -72,7 +73,7 @@ const ChatContent = () => {
 			},
 			onError: () => {
 				processedRoomIdRef.current = null;
-				toast.error('Không thể mở cuộc trò chuyện');
+				toast.error(CHAT_MESSAGES.openFailed);
 			},
 		});
 
@@ -164,13 +165,13 @@ const ChatContent = () => {
 				return {
 					id: conversation.id,
 					roomId: conversation.roomId,
-					roomName: conversation.room?.title || 'Phòng',
+					roomName: conversation.room?.title || CHAT_MESSAGES.roomFallback,
 					roomPrice: conversation.room?.price || 0,
 					roomImage: conversation.room?.images?.[0]?.url,
 					partnerId: partner?.id || '',
 					avatar: partner?.avatarUrl || undefined,
-					name: partner?.fullName || 'Người dùng',
-					lastMessage: lastMessage?.content || 'Bắt đầu cuộc trò chuyện',
+					name: partner?.fullName || CHAT_MESSAGES.userFallback,
+					lastMessage: lastMessage?.content || CHAT_MESSAGES.startConversation,
 					timestamp: lastMessage?.sentAt || '',
 					unread:
 						conversation.id === activeConversationId ?
@@ -217,7 +218,7 @@ const ChatContent = () => {
 		try {
 			await sendMessage(activeConversationId, content);
 		} catch {
-			toast.error('Không thể gửi tin nhắn. Vui lòng thử lại.');
+			toast.error(CHAT_MESSAGES.sendFailed);
 			setMessageInput(content);
 		}
 	};
@@ -234,7 +235,7 @@ const ChatContent = () => {
 							<div className='relative'>
 								<Search className='absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground' />
 								<Input
-									placeholder='Tìm kiếm cuộc trò chuyện...'
+									placeholder={CHAT_MESSAGES.searchPlaceholder}
 									value={searchText}
 									onChange={(e) => setSearchText(e.target.value)}
 									className='pl-10 rounded-xl bg-secondary/40 border-border/60 focus-visible:ring-primary/20'
@@ -381,7 +382,7 @@ const ChatContent = () => {
 							}`}>
 							<div className='text-center p-6'>
 								<p className='text-muted-foreground text-sm sm:text-base font-semibold'>
-									Chọn một cuộc trò chuyện để bắt đầu
+									{CHAT_MESSAGES.emptyHint}
 								</p>
 							</div>
 						</div>

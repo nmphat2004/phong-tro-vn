@@ -4,6 +4,17 @@ Mục mới nhất ở trên. Mẫu mục ở [update-rules.md](../../update-rul
 
 <!-- Thêm mục mới ngay dưới đây. -->
 
+### Tách nhãn tiếng Việt của `(auth)` ra `lib/messages/auth.ts` (lead)
+
+- Việc: bước 1 của `WEB-001` cho ba màn xác thực — trước đó `forgot-password` có **175** ký tự tiếng Việt viết cứng trong component, đổi câu chữ phải sửa rải rác và không ai kiểm được chỗ nào còn sót.
+  - Thêm `lib/messages/auth.ts` (`AUTH_MESSAGES`), gồm cả thông điệp validate của `zod` (email, độ dài mật khẩu, họ tên) — chúng hiện lên màn nên cũng là chuỗi hiển thị.
+  - Thay ở `/login`, `/register`, `/forgot-password` và tab của `/profile`. Nhãn tab trang cá nhân để trong cùng file vì đó cũng là chuỗi của `(auth)`/người dùng.
+  - **Không** đưa vào đây thông điệp lỗi nghiệp vụ của backend: chúng hiện nguyên văn từ API (`error.response?.data?.message || …`), nguồn sự thật nằm ở backend.
+- Mã: `WEB-001`; `SCR-AUTH-01`, `SCR-AUTH-02`, `SCR-AUTH-03`, `SCR-USER-01`; `LC-005` (chưa cài `next-intl`, nên đây là hằng số chứ không phải hàm dịch)
+- File: `frontend/src/lib/messages/auth.ts`, `frontend/src/app/(auth)/{login,register,forgot-password}/page.tsx`, `frontend/src/app/(main)/profile/page.tsx`
+- Kiểm: `npx tsc --noEmit` đạt; `npm run lint` 0 lỗi (16 cảnh báo có sẵn); `npm run build` đạt; `npm run test:e2e` 17/17 đạt. Đã mở trên `npm run dev`: `/login` (Email, Mật khẩu, Quên mật khẩu?, Đăng nhập, HOẶC, Tiếp tục với Google, Đăng kí ngay), `/register` (Tạo tài khoản, Tìm phòng/Cho thuê, Họ và tên), `/forgot-password` (bước 1 đầy đủ) — chữ hiển thị giống hệt trước khi tách.
+- Còn lại: `(admin)`, `chat` có file messages riêng (`admin.ts`, `chat.ts`) nhưng còn vài chuỗi trong `components/profiles/*` và `components/layouts/header.tsx`; `WEB-001` bước 2 (cài `next-intl`) vẫn hoãn theo `LC-005`.
+
 ### Test E2E Playwright và script `typecheck` (DeepSeek Harness)
 
 - Việc: thêm script `typecheck` (`tsc --noEmit`) và `test:e2e` (`playwright test`); cài `@playwright/test@1.56.1` (ghim chính xác); tạo `playwright.config.ts` (locale `vi-VN`, múi giờ `Asia/Ho_Chi_Minh`, tự dựng `npm run dev`, dùng Chrome cài sẵn qua `channel: 'chrome'`) và 3 tệp `e2e/`: `login.spec.ts`, `rooms-search.spec.ts`, `post-room.spec.ts`. Luồng cần backend tự `skip` kèm lý do thay vì báo sai, đọc tài khoản mẫu từ `E2E_EMAIL`/`E2E_PASSWORD`/`E2E_LANDLORD_*`.

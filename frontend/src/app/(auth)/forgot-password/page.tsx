@@ -23,6 +23,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useRef, useState } from 'react';
 import { toast } from 'sonner';
+import { AUTH_MESSAGES as M } from '@/lib/messages/auth';
 
 type Step = 'email' | 'otp' | 'newPassword' | 'done';
 
@@ -40,16 +41,16 @@ const ForgotPasswordPage = () => {
 	// ── Step 1: Send OTP ──────────────────────────────────────
 	const handleSendCode = async () => {
 		if (!email || !email.includes('@')) {
-			toast.error('Vui lòng nhập email hợp lệ');
+			toast.error(M.invalidEmailToast);
 			return;
 		}
 		setIsLoading(true);
 		try {
 			await forgotPassword(email);
-			toast.success('Mã xác nhận đã được gửi đến email của bạn');
+			toast.success(M.codeSent);
 			setStep('otp');
 		} catch (error: any) {
-			toast.error(error.response?.data?.message || 'Không thể gửi mã xác nhận');
+			toast.error(error.response?.data?.message || M.codeSendFailed);
 		} finally {
 			setIsLoading(false);
 		}
@@ -93,18 +94,18 @@ const ForgotPasswordPage = () => {
 	const handleVerifyCode = async () => {
 		const code = otp.join('');
 		if (code.length !== 6) {
-			toast.error('Vui lòng nhập đủ 6 số');
+			toast.error(M.needSixDigits);
 			return;
 		}
 		setIsLoading(true);
 		try {
 			await verifyResetCode(email, code);
-			toast.success('Mã xác nhận hợp lệ');
+			toast.success(M.codeValid);
 			setStep('newPassword');
 		} catch (error: any) {
 			toast.error(
 				error.response?.data?.message ||
-					'Mã xác nhận không hợp lệ hoặc đã hết hạn',
+					M.codeInvalid,
 			);
 		} finally {
 			setIsLoading(false);
@@ -114,22 +115,22 @@ const ForgotPasswordPage = () => {
 	// ── Step 3: Reset Password ────────────────────────────────
 	const handleResetPassword = async () => {
 		if (newPassword.length < 6) {
-			toast.error('Mật khẩu ít nhất 6 ký tự');
+			toast.error(M.passwordMinLength);
 			return;
 		}
 		if (newPassword !== confirmPassword) {
-			toast.error('Mật khẩu xác nhận không khớp');
+			toast.error(M.passwordMismatch);
 			return;
 		}
 		setIsLoading(true);
 		try {
 			const code = otp.join('');
 			await resetPassword(email, code, newPassword);
-			toast.success('Đặt lại mật khẩu thành công!');
+			toast.success(M.resetSuccess);
 			setStep('done');
 		} catch (error: any) {
 			toast.error(
-				error.response?.data?.message || 'Không thể đặt lại mật khẩu',
+				error.response?.data?.message || M.resetFailed,
 			);
 		} finally {
 			setIsLoading(false);
@@ -142,10 +143,10 @@ const ForgotPasswordPage = () => {
 				<CardHeader className='text-center mb-5'>
 					<div className='flex items-center justify-center gap-2 font-semibold text-primary text-2xl'>
 						<Home className='w-8 h-8 text-primary text-xl rounded-lg flex items-center justify-center' />{' '}
-						Phòng trọ VN
+						{M.appName}
 					</div>
 					<CardTitle className='text-xl mb-2'>
-						{step === 'done' ? 'Thành công!' : 'Quên mật khẩu'}
+						{step === 'done' ? M.doneTitle : M.forgotTitle}
 					</CardTitle>
 				</CardHeader>
 				<CardContent>
@@ -153,7 +154,7 @@ const ForgotPasswordPage = () => {
 					{step === 'email' && (
 						<div className='space-y-4'>
 							<p className='text-sm text-muted-foreground text-center'>
-								Nhập email đã đăng ký để nhận mã xác nhận
+								{M.enterEmailHint}
 							</p>
 							<div>
 								<Label className='block text-sm font-medium mb-2'>Email</Label>
@@ -178,16 +179,16 @@ const ForgotPasswordPage = () => {
 								className='w-full h-11 bg-primary text-white rounded-lg hover:bg-primary/90 disabled:opacity-50 flex items-center justify-center'>
 								{isLoading ?
 									<>
-										<Loader2 className='mr-2 animate-spin' size={18} /> Đang
-										gửi...
+										<Loader2 className='mr-2 animate-spin' size={18} />{' '}
+										{M.sendingCode}
 									</>
-								:	'Gửi mã xác nhận'}
+								:	M.sendCode}
 							</Button>
 							<div className='text-center'>
 								<Link
 									href='/login'
 									className='text-sm text-muted-foreground hover:text-primary inline-flex items-center gap-1'>
-									<ArrowLeft size={14} /> Quay lại đăng nhập
+									<ArrowLeft size={14} /> {M.backToLogin}
 								</Link>
 							</div>
 						</div>
@@ -197,7 +198,7 @@ const ForgotPasswordPage = () => {
 					{step === 'otp' && (
 						<div className='space-y-4'>
 							<p className='text-sm text-muted-foreground text-center'>
-								Nhập mã 6 số đã gửi đến{' '}
+								{M.enterOtpHint}{' '}
 								<span className='font-medium text-foreground'>{email}</span>
 							</p>
 							<div
@@ -225,23 +226,23 @@ const ForgotPasswordPage = () => {
 								className='w-full h-11 bg-primary text-white rounded-lg hover:bg-primary/90 disabled:opacity-50 flex items-center justify-center'>
 								{isLoading ?
 									<>
-										<Loader2 className='mr-2 animate-spin' size={18} /> Đang xác
-										nhận...
+										<Loader2 className='mr-2 animate-spin' size={18} />{' '}
+										{M.verifyingCode}
 									</>
-								:	'Xác nhận mã'}
+								:	M.verifyCode}
 							</Button>
 							<div className='text-center space-y-2'>
 								<button
 									onClick={handleSendCode}
 									disabled={isLoading}
 									className='text-sm text-primary hover:underline disabled:opacity-50 cursor-pointer'>
-									Gửi lại mã
+									{M.resendCode}
 								</button>
 								<br />
 								<button
 									onClick={() => setStep('email')}
 									className='text-sm text-muted-foreground hover:text-primary inline-flex items-center gap-1 cursor-pointer'>
-									<ArrowLeft size={14} /> Đổi email
+									<ArrowLeft size={14} /> {M.changeEmail}
 								</button>
 							</div>
 						</div>
@@ -251,11 +252,11 @@ const ForgotPasswordPage = () => {
 					{step === 'newPassword' && (
 						<div className='space-y-4'>
 							<p className='text-sm text-muted-foreground text-center'>
-								Tạo mật khẩu mới cho tài khoản của bạn
+								{M.newPasswordHint}
 							</p>
 							<div>
 								<Label className='block text-sm font-medium mb-2'>
-									Mật khẩu mới
+									{M.newPasswordLabel}
 								</Label>
 								<div className='relative'>
 									<Lock
@@ -264,7 +265,7 @@ const ForgotPasswordPage = () => {
 									/>
 									<Input
 										type={showPassword ? 'text' : 'password'}
-										placeholder='Ít nhất 6 ký tự'
+										placeholder={M.passwordPlaceholder}
 										value={newPassword}
 										onChange={(e) => setNewPassword(e.target.value)}
 										className='w-full h-11 pl-10 pr-10 bg-input-background border border-transparent rounded-lg focus:outline-none focus:ring-2 focus:ring-primary transition-all'
@@ -281,7 +282,7 @@ const ForgotPasswordPage = () => {
 							</div>
 							<div>
 								<Label className='block text-sm font-medium mb-2'>
-									Xác nhận mật khẩu
+									{M.confirmPasswordLabel}
 								</Label>
 								<div className='relative'>
 									<Lock
@@ -290,7 +291,7 @@ const ForgotPasswordPage = () => {
 									/>
 									<Input
 										type={showPassword ? 'text' : 'password'}
-										placeholder='Nhập lại mật khẩu'
+										placeholder={M.confirmPasswordPlaceholder}
 										value={confirmPassword}
 										onChange={(e) => setConfirmPassword(e.target.value)}
 										onKeyDown={(e) =>
@@ -306,10 +307,10 @@ const ForgotPasswordPage = () => {
 								className='w-full h-11 bg-primary text-white rounded-lg hover:bg-primary/90 disabled:opacity-50 flex items-center justify-center'>
 								{isLoading ?
 									<>
-										<Loader2 className='mr-2 animate-spin' size={18} /> Đang đặt
-										lại...
+										<Loader2 className='mr-2 animate-spin' size={18} />{' '}
+										{M.resettingPassword}
 									</>
-								:	'Đặt lại mật khẩu'}
+								:	M.resetPassword}
 							</Button>
 						</div>
 					)}
@@ -320,14 +321,11 @@ const ForgotPasswordPage = () => {
 							<div className='flex justify-center'>
 								<CheckCircle className='w-16 h-16 text-green-500' />
 							</div>
-							<p className='text-muted-foreground'>
-								Mật khẩu đã được đặt lại thành công. Bạn có thể đăng nhập bằng
-								mật khẩu mới.
-							</p>
+							<p className='text-muted-foreground'>{M.doneHint}</p>
 							<Button
 								onClick={() => router.push('/login')}
 								className='w-full h-11 bg-primary text-white rounded-lg hover:bg-primary/90'>
-								Đăng nhập
+								{M.gotoLogin}
 							</Button>
 						</div>
 					)}

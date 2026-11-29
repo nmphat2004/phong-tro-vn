@@ -12,7 +12,7 @@ Mới nhất ở trên. Mẫu mục ở [update-rules.md](../../update-rules.md)
 - Mã: `FR-REC-008`; `BR-REC-003`, `BR-REC-004`; `SCR-ROOM-02`
 - File: `frontend/src/app/(main)/rooms/page.tsx`
 - Kiểm: `npx tsc --noEmit` đạt; `npm run lint` 0 lỗi; `npm run build` đạt. Đã mở trên `npm run dev`: `/rooms` với tài khoản đã đăng nhập thấy khối lưu bộ lọc; với khách chưa đăng nhập thì **không** hiện.
-- Còn lại: danh sách bộ lọc đã lưu chưa có trong `/profile`; chưa kiểm job gửi thông báo bằng dữ liệu thật.
+- Còn lại: chưa kiểm job gửi thông báo bằng dữ liệu thật. Danh sách bộ lọc đã lưu **đã có** từ trước ở tab `/profile?tab=searches` (`components/profiles/saved-searches.tsx`) — ghi chú cũ trong mục này nói thiếu là sai.
 
 ### Chuyển `src/data/data.ts` sang `src/lib/catalog/` và tách `rooms/page.tsx` (Antigravity)
 

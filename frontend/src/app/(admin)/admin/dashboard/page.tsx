@@ -5,6 +5,7 @@ import {
 	getAdminRooms,
 	changeRoomStatus,
 } from '@/lib/api/admin.api';
+import { ADMIN_MESSAGES as M } from '@/lib/messages/admin';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Home, Users, AlertTriangle, Star } from 'lucide-react';
 import { toast } from 'sonner';
@@ -32,7 +33,7 @@ export default function AdminDashboardPage() {
 			status: 'AVAILABLE' | 'HIDDEN' | 'PENDING' | 'RENTED';
 		}) => changeRoomStatus(id, status),
 		onSuccess: () => {
-			toast.success('Cập nhật trạng thái phòng thành công');
+			toast.success(M.roomStatusUpdated);
 			queryClient.invalidateQueries({ queryKey: ['admin-rooms-pending'] });
 			queryClient.invalidateQueries({ queryKey: ['admin-stats'] });
 		},
@@ -40,7 +41,7 @@ export default function AdminDashboardPage() {
 
 	const statCards = [
 		{
-			label: 'Tổng số tin đăng',
+			label: M.statTotalRooms,
 			value: stats?.totalRooms || 0,
 			icon: Home,
 			color: 'text-blue-500',
@@ -48,7 +49,7 @@ export default function AdminDashboardPage() {
 			href: '/admin/rooms',
 		},
 		{
-			label: 'Tổng số người dùng',
+			label: M.statTotalUsers,
 			value: stats?.totalUsers?.toLocaleString() || 0,
 			icon: Users,
 			color: 'text-indigo-500',
@@ -56,7 +57,7 @@ export default function AdminDashboardPage() {
 			href: '/admin/users',
 		},
 		{
-			label: 'Báo cáo chờ duyệt',
+			label: M.statPendingReports,
 			value: stats?.pendingReports || 0,
 			icon: AlertTriangle,
 			color: 'text-orange-500',
@@ -64,7 +65,7 @@ export default function AdminDashboardPage() {
 			href: '/admin/reports',
 		},
 		{
-			label: 'Đánh giá giả mạo',
+			label: M.statFakeReviews,
 			value: stats?.flaggedReviews || 0,
 			icon: Star,
 			color: 'text-amber-500',
@@ -75,7 +76,7 @@ export default function AdminDashboardPage() {
 
 	return (
 		<div>
-			<h1 className='text-2xl sm:text-3xl font-bold text-foreground mb-8'>Tổng quan</h1>
+			<h1 className='text-2xl sm:text-3xl font-bold text-foreground mb-8'>{M.dashboardTitle}</h1>
 
 			{/* Stats Cards */}
 			{statsLoading ?
@@ -112,7 +113,7 @@ export default function AdminDashboardPage() {
 			{/* Pending Rooms */}
 			<div className='bg-card rounded-2xl border border-border overflow-hidden'>
 				<div className='px-4 sm:px-6 py-5 border-b border-border'>
-					<h2 className='text-lg font-bold text-foreground'>Tin đăng chờ duyệt</h2>
+					<h2 className='text-lg font-bold text-foreground'>{M.pendingRooms}</h2>
 				</div>
 				{roomsLoading ?
 					<div className='p-6 space-y-4'>
@@ -194,7 +195,7 @@ export default function AdminDashboardPage() {
 											</td>
 											<td className='px-4 sm:px-6 py-4'>
 												{duplicateRooms.length === 0 ? (
-													<span className='text-xs text-muted-foreground'>Không trùng</span>
+													<span className='text-xs text-muted-foreground'>{M.noDuplicate}</span>
 												) : (
 													<div className='flex flex-col gap-1'>
 														{duplicateRooms.map((dup: any) => (

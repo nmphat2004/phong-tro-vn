@@ -14,11 +14,12 @@ import z from 'zod';
 import { register as registerApi } from '@/lib/api/auth.api';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
+import { AUTH_MESSAGES as M } from '@/lib/messages/auth';
 
 const schema = z.object({
-	fullName: z.string().min(2, 'Họ và tên ít nhất 2 kí tự'),
-	email: z.string().email('Email không hợp lệ'),
-	password: z.string().min(6, 'Mật khẩu ít nhất 6 kí tự'),
+	fullName: z.string().min(2, M.fullNameMin),
+	email: z.string().email(M.invalidEmail),
+	password: z.string().min(6, M.passwordMinLength),
 	role: z.enum(['RENTER', 'LANDLORD']),
 });
 
@@ -48,10 +49,10 @@ const RegisterPage = () => {
 		try {
 			const res = await registerApi(data);
 			setAuth(res.user, res.accessToken, res.refreshToken);
-			toast.success('Đăng kí thành công!');
+			toast.success(M.registerSuccess);
 			router.push('/');
 		} catch (error: any) {
-			toast.error(error.response?.data?.message || 'Đăng kí thất bại');
+			toast.error(error.response?.data?.message || M.registerFailed);
 		} finally {
 			setIsLoading(false);
 		}
@@ -69,9 +70,9 @@ const RegisterPage = () => {
 				<CardHeader className='text-center mb-5'>
 					<div className='flex items-center justify-center gap-2 font-semibold text-primary text-2xl '>
 						<Home className='w-8 h-8 text-primary text-xl rounded-lg flex items-center justify-center' />{' '}
-						Phòng trọ VN
+						{M.appName}
 					</div>
-					<CardTitle className='text-xl mb-2'>Tạo tài khoản</CardTitle>
+					<CardTitle className='text-xl mb-2'>{M.registerTitle}</CardTitle>
 				</CardHeader>
 				<CardContent>
 					<form onSubmit={handleSubmit(onSubmit)} className='space-y-4'>
@@ -87,14 +88,14 @@ const RegisterPage = () => {
 											'border-primary bg-primary/5'
 										:	'border-secondary hover:border-primary/30'
 									}`}>
-									{role === 'RENTER' ? '🏠 Tìm phòng' : '🏘️ Cho thuê'}
+									{role === 'RENTER' ? '🏠 ' + M.roleRenter : '🏘️ ' + M.roleLandlord}
 								</button>
 							))}
 						</div>
 
 						<div>
 							<Label className='block text-sm font-medium mb-2'>
-								Họ và tên
+								{M.fullNameLabel}
 							</Label>
 							<div className='relative'>
 								<User
@@ -104,7 +105,7 @@ const RegisterPage = () => {
 								<Input
 									type='text'
 									{...register('fullName')}
-									placeholder='Nguyen Van A'
+									placeholder={M.fullNamePlaceholder}
 									className='w-full h-11 pl-10 pr-3 bg-input-background border border-transparent rounded-lg focus:outline-none focus:ring-2 focus:ring-primary transition-all'
 								/>
 							</div>
@@ -116,7 +117,7 @@ const RegisterPage = () => {
 						</div>
 
 						<div>
-							<Label className='block text-sm font-medium mb-2'>Email</Label>
+							<Label className='block text-sm font-medium mb-2'>{M.emailLabel}</Label>
 							<div className='relative'>
 								<Mail
 									className='absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground'
@@ -137,7 +138,7 @@ const RegisterPage = () => {
 						</div>
 
 						<div>
-							<Label className='block text-sm font-medium mb-2'>Mật khẩu</Label>
+							<Label className='block text-sm font-medium mb-2'>{M.passwordLabel}</Label>
 							<div className='relative'>
 								<Lock
 									className='absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground'
@@ -172,18 +173,18 @@ const RegisterPage = () => {
 							disabled={isLoading}>
 							{isLoading ?
 								<>
-									<Loader2 className='mr-2 animate-spin' size={18} /> Đang đăng
-									kí
+									<Loader2 className='mr-2 animate-spin' size={18} />{' '}
+									{M.registering}
 								</>
-							:	'Đăng kí'}
+							:	M.registerButton}
 						</Button>
 					</form>
 
 					<div className='mt-6 text-center'>
 						<p className='text-sm text-muted-foreground'>
-							Đã có tài khoản?{' '}
+							{M.haveAccount}{' '}
 							<Link href='/login' className='text-primary hover:underline'>
-								Đăng nhập
+								{M.loginNow}
 							</Link>
 						</p>
 					</div>

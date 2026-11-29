@@ -4,6 +4,15 @@ Mục mới nhất ở trên. Mẫu mục ở [update-rules.md](../../update-rul
 
 <!-- Thêm mục mới ngay dưới đây. -->
 
+### Tách nhãn tiếng Việt của `(admin)` ra `lib/messages/admin.ts` (lead)
+
+- Việc: bước 1 của `WEB-001` cho bốn màn quản trị — `users` (36 ký tự tiếng Việt viết cứng), `rooms`, `reviews`, `dashboard`. Thêm `ADMIN_MESSAGES` gồm nhãn nút, nhãn mức rủi ro gian lận, thông điệp toast và câu `confirm`.
+- **Không** đưa nhãn trạng thái phòng (`AVAILABLE`/`PENDING`/`HIDDEN`/`RENTED`) vào đây: chúng đã có trong `@phongtro/shared-types` (`API-002`) để backend và web nói cùng một câu — chép lại là tạo nguồn thứ hai rồi lệch.
+- Mã: `WEB-001`; `SCR-ADMIN-01`…`SCR-ADMIN-04`
+- File: `frontend/src/lib/messages/admin.ts`, `frontend/src/app/(admin)/admin/{users,rooms,reviews,dashboard}/page.tsx`
+- Kiểm: `npx tsc --noEmit` đạt; `npm run lint` 0 lỗi; `npm run build` đạt; `npm run test:e2e` 17/17 đạt. Đã mở trên `npm run dev` bằng tài khoản `ADMIN` thật: `/admin/users` (Chủ trọ/Người thuê), `/admin/rooms` (Quản lý tin đăng), `/admin/dashboard` (Tổng quan, Tổng số tin đăng) — nhãn hiển thị giống hệt trước khi tách.
+- Còn lại: `/admin/reports` đã có `admin-reports.ts` từ trước; chuỗi trong `components/profiles/*` và `components/layouts/header.tsx` chưa tách hết.
+
 ### Màn hàng chờ khiếu nại `/admin/complaints` (lead)
 
 - Việc: dựng `SCR-ADMIN-06` (`FR-TRUST-001`) — trước đó API khiếu nại đã có nhưng admin **không có chỗ nào nhìn thấy** việc cần xử lý, nên cam kết 48 giờ không ai theo dõi được.

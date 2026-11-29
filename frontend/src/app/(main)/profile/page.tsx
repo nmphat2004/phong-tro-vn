@@ -8,6 +8,7 @@ import SavedRooms from '@/components/profiles/saved-rooms';
 import SavedSearches from '@/components/profiles/saved-searches';
 import { useSearchParams } from 'next/navigation';
 import { useAuthStore } from '@/stores/auth.store';
+import { AUTH_MESSAGES } from '@/lib/messages/auth';
 import { useRouter } from 'next/navigation';
 
 type Tab = 'personal' | 'security' | 'notifications' | 'saved' | 'searches';
@@ -20,11 +21,11 @@ const ProfileContent = () => {
 	const { user, isLoading } = useAuthStore();
 
 	const tabs = [
-		{ id: 'personal' as Tab, label: 'Thông tin cá nhân' },
-		{ id: 'security' as Tab, label: 'Bảo mật' },
-		{ id: 'notifications' as Tab, label: 'Thông báo' },
-		{ id: 'saved' as Tab, label: 'Phòng đã lưu' },
-		{ id: 'searches' as Tab, label: 'Bộ lọc đã lưu' },
+		{ id: 'personal' as Tab, label: AUTH_MESSAGES.tabPersonal },
+		{ id: 'security' as Tab, label: AUTH_MESSAGES.tabSecurity },
+		{ id: 'notifications' as Tab, label: AUTH_MESSAGES.tabNotifications },
+		{ id: 'saved' as Tab, label: AUTH_MESSAGES.tabSavedRooms },
+		{ id: 'searches' as Tab, label: AUTH_MESSAGES.tabSavedSearches },
 	];
 
 	useEffect(() => {

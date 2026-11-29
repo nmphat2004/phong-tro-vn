@@ -5,6 +5,7 @@ import {
 	changeRoomStatus,
 	removeRoom,
 } from '@/lib/api/admin.api';
+import { ADMIN_MESSAGES as M } from '@/lib/messages/admin';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Pagination } from '@/components/ui/pagination';
 import { formatMoney } from '@/lib/money-format';
@@ -43,17 +44,17 @@ function FraudBadge({ fraud }: { fraud: any }) {
 	if (score >= 80) {
 		bgClass = 'bg-red-500/15';
 		textClass = 'text-red-600';
-		label = 'Nguy cơ cao';
+		label = M.riskHigh;
 		Icon = ShieldAlert;
 	} else if (score >= 60) {
 		bgClass = 'bg-orange-500/15';
 		textClass = 'text-orange-600';
-		label = 'Nghi ngờ';
+		label = M.riskSuspect;
 		Icon = AlertTriangle;
 	} else {
 		bgClass = 'bg-green-500/15';
 		textClass = 'text-green-600';
-		label = 'An toàn';
+		label = M.riskSafe;
 		Icon = ShieldCheck;
 	}
 
@@ -120,7 +121,7 @@ export default function AdminRoomsPage() {
 			status: 'AVAILABLE' | 'HIDDEN';
 		}) => changeRoomStatus(id, status),
 		onSuccess: () => {
-			toast.success('Cập nhật trạng thái phòng thành công');
+			toast.success(M.roomStatusUpdated);
 			queryClient.invalidateQueries({ queryKey: ['admin-rooms'] });
 		},
 	});
@@ -128,7 +129,7 @@ export default function AdminRoomsPage() {
 	const { mutate: handleDelete } = useMutation({
 		mutationFn: removeRoom,
 		onSuccess: () => {
-			toast.success('Đã xóa phòng khỏi hệ thống');
+			toast.success(M.roomDeletedOk);
 			queryClient.invalidateQueries({ queryKey: ['admin-rooms'] });
 		},
 	});
@@ -152,16 +153,16 @@ export default function AdminRoomsPage() {
 		<div>
 			{/* Header */}
 			<div className='flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8'>
-				<h1 className='text-2xl sm:text-3xl font-bold text-foreground'>Quản lý tin đăng</h1>
+				<h1 className='text-2xl sm:text-3xl font-bold text-foreground'>{M.roomsTitle}</h1>
 				<div className='flex items-center gap-3'>
 					<select
 						value={statusFilter}
 						onChange={(e) => setStatusFilter(e.target.value)}
 						className='px-4 py-2.5 bg-card border border-border rounded-xl text-sm font-medium text-foreground focus:outline-none focus:ring-2 focus:ring-blue-500 w-full sm:w-auto'>
 						<option value='all'>Tất cả ({meta?.total || rooms.length})</option>
-						<option value='AVAILABLE'>Đang hoạt động</option>
-						<option value='PENDING'>Chờ duyệt</option>
-						<option value='HIDDEN'>Đã ẩn</option>
+						<option value='AVAILABLE'>{M.statusAvailable}</option>
+						<option value='PENDING'>{M.statusPending}</option>
+						<option value='HIDDEN'>{M.statusHidden}</option>
 						<option value='flagged'>Nghi ngờ ({flaggedCount})</option>
 					</select>
 				</div>
@@ -253,7 +254,7 @@ export default function AdminRoomsPage() {
 														</Link>
 														{fraud?.duplicateRooms && fraud.duplicateRooms.length > 0 && (
 															<div className='flex flex-wrap gap-x-2 gap-y-1 mt-1 text-[11px] text-orange-600 dark:text-orange-400'>
-																<span className='font-medium shrink-0'>Trùng ảnh với:</span>
+																<span className='font-medium shrink-0'>{M.duplicateWith}</span>
 																{fraud.duplicateRooms.map((dup: any) => (
 																	<Link
 																		key={dup.id}
@@ -286,10 +287,10 @@ export default function AdminRoomsPage() {
 																: room.status === 'HIDDEN' ? 'bg-red-500/15 text-red-600'
 																: 'bg-secondary text-muted-foreground'
 															}`}>
-														{room.status === 'AVAILABLE' ? 'Đang hiển thị'
-														: room.status === 'PENDING' ? 'Chờ kiểm duyệt'
-														: room.status === 'HIDDEN' ? 'Đã ẩn'
-														: 'Đã thuê'}
+														{room.status === 'AVAILABLE' ? M.statusVisible
+														: room.status === 'PENDING' ? M.statusPendingReview
+														: room.status === 'HIDDEN' ? M.statusHidden
+														: M.statusRented}
 													</span>
 												</td>
 												<td className='px-4 py-4'>
@@ -311,7 +312,7 @@ export default function AdminRoomsPage() {
 																			status: 'AVAILABLE',
 																		})
 																	}
-																	title='Duyệt'
+																	title={M.approve}
 																	className='p-2 rounded-lg hover:bg-green-500/10 text-green-600 transition-colors'>
 																	<ShieldCheck className='w-4 h-4' />
 																</button>
@@ -322,7 +323,7 @@ export default function AdminRoomsPage() {
 																			status: 'HIDDEN',
 																		})
 																	}
-																	title='Từ chối / Ẩn'
+																	title={M.rejectHide}
 																	className='p-2 rounded-lg hover:bg-red-500/10 text-red-500 transition-colors'>
 																	<ShieldAlert className='w-4 h-4' />
 																</button>
@@ -338,7 +339,7 @@ export default function AdminRoomsPage() {
 																			:	'AVAILABLE',
 																	})
 																}
-																title={room.status === 'AVAILABLE' ? 'Ẩn' : 'Hiện'}
+																title={room.status === 'AVAILABLE' ? M.hide : M.show}
 																className='p-2 rounded-lg hover:bg-secondary text-muted-foreground transition-colors'>
 																<Eye className='w-4 h-4' />
 															</button>
@@ -346,12 +347,12 @@ export default function AdminRoomsPage() {
 														<button
 															onClick={() => {
 																if (
-																	confirm('Bạn có chắc chắn muốn xóa tin đăng này?')
+																	confirm(M.confirmDeleteRoom)
 																) {
 																	handleDelete(room.id);
 																}
 															}}
-															title='Xóa'
+															title={M.delete}
 															className='p-2 rounded-lg hover:bg-red-500/10 text-red-500 transition-colors'>
 															<Trash2 className='w-4 h-4' />
 														</button>

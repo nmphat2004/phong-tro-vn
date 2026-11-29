@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { PriceTag } from '@/components/room/price-tag';
 import { formatDateTime } from '@/lib/time-format';
+import { CHAT_MESSAGES } from '@/lib/messages/chat';
 
 /** Hội thoại đang mở, đã chuẩn hoá từ store để hiển thị. */
 export interface ChatPartner {
@@ -96,8 +97,8 @@ export function ChatArea({
 						</div>
 						<p className='text-[11px] text-muted-foreground'>
 							{onlineUsers.includes(conversation.partnerId)
-								? 'Đang hoạt động'
-								: 'Không hoạt động'}
+								? CHAT_MESSAGES.online
+								: CHAT_MESSAGES.offline}
 						</p>
 					</div>
 				</div>
@@ -170,7 +171,7 @@ export function ChatArea({
 				<div className='flex items-center gap-2'>
 					<div className='flex-1'>
 						<Input
-							placeholder='Nhập tin nhắn...'
+							placeholder={CHAT_MESSAGES.messagePlaceholder}
 							value={messageInput}
 							onChange={(event) => onMessageInputChange(event.target.value)}
 							onKeyDown={(event) => {

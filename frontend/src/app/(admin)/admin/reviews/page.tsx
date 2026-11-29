@@ -5,6 +5,7 @@ import {
 	changeReviewStatus,
 	removeReview,
 } from '@/lib/api/admin.api';
+import { ADMIN_MESSAGES as M } from '@/lib/messages/admin';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Pagination } from '@/components/ui/pagination';
 import { formatDate } from '@/lib/time-format';
@@ -21,10 +22,10 @@ import {
 import { useState } from 'react';
 
 const TABS = [
-	{ key: 'all', label: 'Tất cả' },
-	{ key: 'flagged', label: 'Nghi ngờ' },
-	{ key: 'positive', label: 'Tích cực' },
-	{ key: 'negative', label: 'Tiêu cực' },
+	{ key: 'all', label: M.filterAll },
+	{ key: 'flagged', label: M.filterFlagged },
+	{ key: 'positive', label: M.filterPositive },
+	{ key: 'negative', label: M.filterNegative },
 ];
 
 function FraudBadge({ fraud }: { fraud: any }) {
@@ -48,17 +49,17 @@ function FraudBadge({ fraud }: { fraud: any }) {
 	if (score >= 80) {
 		bgClass = 'bg-red-500/15';
 		textClass = 'text-red-600';
-		label = 'Nguy cơ cao';
+		label = M.riskHigh;
 		Icon = ShieldAlert;
 	} else if (score >= 50) {
 		bgClass = 'bg-orange-500/15';
 		textClass = 'text-orange-600';
-		label = 'Nghi ngờ';
+		label = M.riskSuspect;
 		Icon = AlertTriangle;
 	} else {
 		bgClass = 'bg-green-500/15';
 		textClass = 'text-green-600';
-		label = 'An toàn';
+		label = M.riskSafe;
 		Icon = ShieldCheck;
 	}
 
@@ -120,7 +121,7 @@ export default function AdminReviewsPage() {
 		mutationFn: ({ id, isVerified }: { id: string; isVerified: boolean }) =>
 			changeReviewStatus(id, isVerified),
 		onSuccess: () => {
-			toast.success('Cập nhật trạng thái đánh giá thành công');
+			toast.success(M.reviewStatusUpdated);
 			queryClient.invalidateQueries({ queryKey: ['admin-reviews'] });
 		},
 	});
@@ -128,7 +129,7 @@ export default function AdminReviewsPage() {
 	const { mutate: handleDelete } = useMutation({
 		mutationFn: removeReview,
 		onSuccess: () => {
-			toast.success('Đã xóa đánh giá');
+			toast.success(M.reviewDeletedOk);
 			queryClient.invalidateQueries({ queryKey: ['admin-reviews'] });
 		},
 	});
@@ -251,12 +252,12 @@ export default function AdminReviewsPage() {
 												{renderStars(review.rating)}
 											</div>
 											<p className='text-sm text-muted-foreground mb-2 line-clamp-2'>
-												{review.comment || 'Không có nhận xét'}
+												{review.comment || M.noComment}
 											</p>
 											<p className='text-xs text-muted-foreground font-medium'>
 												thuộc{' '}
 												<span className='font-bold text-blue-600 dark:text-blue-400'>
-													{review.room?.title || 'Phòng đã xóa'}
+													{review.room?.title || M.roomDeleted}
 												</span>{' '}
 												•{' '}
 												{formatDate(review.createdAt)}
@@ -271,9 +272,9 @@ export default function AdminReviewsPage() {
 																'bg-red-100 text-red-700'
 															:	'bg-gray-100 text-gray-700'
 														}`}>
-														{review.sentiment === 'positive' && 'Tích cực'}
-														{review.sentiment === 'negative' && 'Tiêu cực'}
-														{review.sentiment === 'neutral' && 'Trung lập'}
+														{review.sentiment === 'positive' && M.sentimentPositive}
+														{review.sentiment === 'negative' && M.sentimentNegative}
+														{review.sentiment === 'neutral' && M.sentimentNeutral}
 													</span>
 												</div>
 											)}
@@ -296,11 +297,11 @@ export default function AdminReviewsPage() {
 														:	'bg-green-600 hover:bg-green-700'
 													}`}>
 													<Check className='w-3.5 h-3.5' />
-													{review.isVerified ? 'Bỏ duyệt' : 'Duyệt'}
+													{review.isVerified ? M.unpublish : M.publish}
 												</button>
 												<button
 													onClick={() => {
-														if (confirm('Xóa vĩnh viễn đánh giá này?')) {
+														if (confirm(M.confirmDeleteReview)) {
 															handleDelete(review.id);
 														}
 													}}

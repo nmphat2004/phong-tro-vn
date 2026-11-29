@@ -6,6 +6,7 @@ import {
 	toggleUserVerification,
 } from '@/lib/api/admin.api';
 import { Button } from '@/components/ui/button';
+import { ADMIN_MESSAGES as M } from '@/lib/messages/admin';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Pagination } from '@/components/ui/pagination';
 import { toast } from 'sonner';
@@ -27,22 +28,22 @@ export default function AdminUsersPage() {
 	const { mutate: handleToggleBan } = useMutation({
 		mutationFn: toggleUserBan,
 		onSuccess: () => {
-			toast.success('Cập nhật trạng thái người dùng thành công');
+			toast.success(M.userStatusUpdated);
 			queryClient.invalidateQueries({ queryKey: ['admin-users'] });
 		},
 		onError: () => {
-			toast.error('Lỗi khi cập nhật trạng thái');
+			toast.error(M.userStatusFailed);
 		},
 	});
 
 	const { mutate: handleToggleVerify } = useMutation({
 		mutationFn: toggleUserVerification,
 		onSuccess: () => {
-			toast.success('Cập nhật trạng thái xác thực thành công');
+			toast.success(M.verifyUpdated);
 			queryClient.invalidateQueries({ queryKey: ['admin-users'] });
 		},
 		onError: () => {
-			toast.error('Lỗi khi cập nhật trạng thái xác thực');
+			toast.error(M.verifyFailed);
 		},
 	});
 
@@ -109,8 +110,8 @@ export default function AdminUsersPage() {
 													{user.role === 'ADMIN' ?
 														'ADMIN'
 													: user.role === 'LANDLORD' ?
-														'Chủ trọ'
-													:	'Người thuê'}
+														M.roleLandlord
+													:	M.roleRenter}
 												</span>
 											</td>
 											<td className='hidden sm:table-cell px-6 py-4'>
@@ -144,14 +145,14 @@ export default function AdminUsersPage() {
 														disabled={can(user, CAPABILITIES.ROOM_MODERATE)}
 														onClick={() => handleToggleVerify(user.id)}
 														className='text-xs'>
-														{user.isVerified ? 'Bỏ xác thực' : '✓ Xác thực'}
+														{user.isVerified ? M.unverify : M.verify}
 													</Button>
 													<Button
 														variant={user.isDeleted ? 'outline' : 'destructive'}
 														size='sm'
 														disabled={can(user, CAPABILITIES.ROOM_MODERATE)}
 														onClick={() => handleToggleBan(user.id)}>
-														{user.isDeleted ? 'Mở khóa' : 'Khóa'}
+														{user.isDeleted ? M.unlock : M.lock}
 													</Button>
 												</div>
 											</td>
