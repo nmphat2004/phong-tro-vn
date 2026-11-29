@@ -11,6 +11,7 @@ import {
   updateRoom,
 } from './rooms.write';
 import { reportRoom } from './rooms.report';
+import { getQuota } from './rooms.quota';
 import {
   CreateMeterReadingInput,
   listMeterReadings,
@@ -129,6 +130,11 @@ export class RoomsService {
       },
       orderBy: { createdAt: 'desc' },
     });
+  }
+
+  // REQ: FR-ROOM-011 (hạn mức tin theo mức xác minh, hiện trong /post)
+  async getQuota(ownerId: string) {
+    return getQuota(this.prisma, ownerId);
   }
 
   async findAllAmenities() {

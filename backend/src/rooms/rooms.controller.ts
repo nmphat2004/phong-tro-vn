@@ -41,6 +41,15 @@ export class RoomsController {
     return this.roomsService.findByOwner(req.user.id);
   }
 
+  // REQ: FR-ROOM-011 (màn /post hiện "còn 3/10 tin")
+  @Get('quota')
+  @ApiOperation({ summary: 'My listing quota by verification level' })
+  @ApiBearerAuth()
+  @UseGuards(JwtGuard, LandlordGuard)
+  getQuota(@Req() req: any) {
+    return this.roomsService.getQuota(req.user.id);
+  }
+
   @Get('amenities')
   @ApiOperation({ summary: 'Get all available amenities' })
   findAllAmenities() {

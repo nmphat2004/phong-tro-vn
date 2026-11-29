@@ -86,9 +86,14 @@ describe('rooms money as decimal string (ENG-004)', () => {
       const created = { id: 'room1' };
       const createMock = jest.fn().mockResolvedValue(created);
       const prisma = {
+        // FR-ROOM-011: createRoom kiểm hạn mức trước khi tạo, nên cần user + count
+        user: {
+          findUnique: jest.fn().mockResolvedValue({ isVerified: false }),
+        },
         room: {
           create: createMock,
           findUnique: jest.fn().mockResolvedValue(created),
+          count: jest.fn().mockResolvedValue(0),
         },
       } as unknown as PrismaService;
       const fakeListing = {

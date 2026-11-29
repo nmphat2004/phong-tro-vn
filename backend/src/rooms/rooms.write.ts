@@ -10,6 +10,7 @@ import { PrismaService } from 'src/prisma/prisma.service';
 import { CreateRoomDto, UpdateRoomDto } from './dto/room.dto';
 import { FakeListingService } from '../fraud/fake-listing.service';
 import { canOwnerChangeStatus } from './room-status';
+import { assertCanCreateRoom } from './rooms.quota';
 import { CAPABILITIES, can } from '../auth/capabilities';
 
 const logger = new Logger('RoomsWrite');
@@ -55,6 +56,9 @@ async function analyzeRoomQuietly(
 /**
  * Ghi phòng: tạo, sửa, xoá (ENG-001). Chủ phòng không tự đổi trạng thái
  * (BR-ROOM-012) nên trường đó bị bóc khỏi DTO trước khi ghi.
+ *
+ * `FR-ROOM-011`: kiểm **hạn mức số tin** trước khi tạo (`BR-ROOM-012`) — đây là
+ * giới hạn cứng, không phải chỉ trừ điểm gian lận như trước.
  */
 export async function createRoom(
   prisma: PrismaService,
@@ -62,6 +66,9 @@ export async function createRoom(
   ownerId: string,
   dto: CreateRoomDto,
 ) {
+  // REQ: BR-ROOM-012 (tối đa 10 tin đã xác minh / 3 tin chưa xác minh)
+  await assertCanCreateRoom(prisma, ownerId);
+
   const { lat, lng } = dto;
 
   const room = await prisma.room.create({
