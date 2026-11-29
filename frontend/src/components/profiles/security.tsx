@@ -4,6 +4,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { toast } from 'sonner';
+import { PROFILE_MESSAGES as M } from '@/lib/messages/profile';
 import z from 'zod';
 import { Input } from '../ui/input';
 import { Button } from '../ui/button';
@@ -14,16 +15,16 @@ import { CAPABILITIES, can } from '@/lib/auth/capabilities';
 
 const changePasswordSchema = z
 	.object({
-		currentPassword: z.string().min(1, 'Vui lòng nhập mật khẩu hiện tại'),
-		newPassword: z.string().min(6, 'Mật khẩu mới ít nhất 6 ký tự'),
-		confirmNewPassword: z.string().min(1, 'Vui lòng xác nhận mật khẩu'),
+		currentPassword: z.string().min(1, M.needCurrentPassword),
+		newPassword: z.string().min(6, M.newPasswordMin),
+		confirmNewPassword: z.string().min(1, M.needConfirmPassword),
 	})
 	.refine((data) => data.newPassword !== data.currentPassword, {
-		message: 'Mật khẩu mới phải khác mật khẩu hiện tại',
+		message: M.newPasswordMustDiffer,
 		path: ['newPassword'],
 	})
 	.refine((data) => data.newPassword === data.confirmNewPassword, {
-		message: 'Mật khẩu xác nhận không khớp',
+		message: M.passwordMismatch,
 		path: ['confirmNewPassword'],
 	});
 
@@ -58,24 +59,24 @@ const Security = () => {
 				currentPassword: data.currentPassword,
 				newPassword: data.newPassword,
 			});
-			toast.success('Đổi mật khẩu thành công');
+			toast.success(M.passwordChanged);
 			reset();
 		} catch (error: any) {
 			const msg = error.response?.data?.message;
-			toast.error(Array.isArray(msg) ? msg[0] : msg || 'Đổi mật khẩu thất bại');
+			toast.error(Array.isArray(msg) ? msg[0] : msg || M.passwordChangeFailed);
 		}
 	};
 
 	const handleDelete = async () => {
-		const confirm = window.confirm('Bạn có chắc là muốn xóa tài khoản?');
+		const confirm = window.confirm(M.confirmDeleteAccount);
 		if (confirm) {
 			try {
 				await deleteMe();
 				logout();
-				toast.success('Xóa tài khoản thành công');
+				toast.success(M.accountDeleted);
 				router.push('/');
 			} catch (error: any) {
-				toast.error(error.response?.data?.message || 'Xóa tài khoản thất bại');
+				toast.error(error.response?.data?.message || M.accountDeleteFailed);
 			}
 		}
 	};
@@ -189,7 +190,7 @@ const Security = () => {
 								<Loader2 className='mr-2 h-4 w-4 animate-spin' />
 								Đang cập nhật...
 							</>
-						:	'Cập nhật'}
+						:	M.update}
 					</Button>
 				</form>
 			</div>

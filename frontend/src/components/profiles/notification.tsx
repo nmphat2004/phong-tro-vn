@@ -12,6 +12,7 @@ import { Bell, CheckCheck, Loader2, ShieldAlert, AlertTriangle, Star } from 'luc
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { toast } from 'sonner';
+import { PROFILE_MESSAGES as M } from '@/lib/messages/profile';
 import { Button } from '../ui/button';
 
 
@@ -55,9 +56,9 @@ const Notification = () => {
 		mutationFn: updateNotificationPreferences,
 		onSuccess: () => {
 			queryClient.invalidateQueries({ queryKey: ['notification-preferences'] });
-			toast.success('Đã lưu cài đặt thông báo');
+			toast.success(M.settingsSaved);
 		},
-		onError: () => toast.error('Không thể lưu cài đặt'),
+		onError: () => toast.error(M.settingsSaveFailed),
 	});
 
 	const markReadMutation = useMutation({
@@ -83,7 +84,7 @@ const Notification = () => {
 				chatUnreadCount,
 				notificationUnreadCount: 0,
 			});
-			toast.success('Đã đánh dấu tất cả thông báo là đã đọc');
+			toast.success(M.markAllRead);
 		},
 	});
 
@@ -113,18 +114,18 @@ const Notification = () => {
 				{[
 					{
 						key: 'savedListing',
-						label: 'Khi có người lưu phòng của bạn',
-						desc: 'Nhận thông báo khi có người lưu phòng của bạn',
+						label: M.prefSavedRoomLabel,
+						desc: M.prefSavedRoomDesc,
 					},
 					{
 						key: 'newReview',
-						label: 'Khi có đánh giá mới trên phòng của bạn',
-						desc: 'Nhận thông báo khi có ai đó đánh giá phòng của bạn',
+						label: M.prefNewReviewLabel,
+						desc: M.prefNewReviewDesc,
 					},
 					{
 						key: 'priceAlert',
-						label: 'Khi giá phòng giảm',
-						desc: 'Nhận thông báo khi giá phòng giảm',
+						label: M.prefPriceDropLabel,
+						desc: M.prefPriceDropDesc,
 					},
 				].map((item) => (
 					<div

@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Heart, Loader2 } from 'lucide-react';
 import Link from 'next/link';
 import { toast } from 'sonner';
+import { PROFILE_MESSAGES as M } from '@/lib/messages/profile';
 import RoomCard from '../room/room-card';
 import { Button } from '../ui/button';
 
@@ -17,10 +18,10 @@ const SavedRooms = () => {
 		mutationFn: (roomId: string) => unsaveRoom(roomId),
 		onSuccess: () => {
 			queryClient.invalidateQueries({ queryKey: ['saved-rooms'] });
-			toast.success('Đã bỏ lưu phòng');
+			toast.success(M.unsaveSuccess);
 		},
 		onError: () => {
-			toast.error('Không thể bỏ lưu phòng, vui lòng thử lại');
+			toast.error(M.unsaveFailed);
 		},
 	});
 

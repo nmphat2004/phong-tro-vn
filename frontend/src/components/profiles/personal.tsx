@@ -9,6 +9,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { toast } from 'sonner';
+import { PROFILE_MESSAGES as M } from '@/lib/messages/profile';
 import z from 'zod';
 import { Avatar, AvatarFallback, AvatarImage } from '../ui/avatar';
 import { Button } from '../ui/button';
@@ -18,9 +19,9 @@ import { Input } from '../ui/input';
 import { Label } from '../ui/label';
 
 const schema = z.object({
-	fullName: z.string().min(2, 'Họ và tên ít nhất 2 kí tự'),
+	fullName: z.string().min(2, M.fullNameMin),
 	role: z.enum(['RENTER', 'LANDLORD']),
-	phone: z.string().min(10, 'Số điện thoại phải có 10 số'),
+	phone: z.string().min(10, M.phoneInvalid),
 });
 
 type FormData = z.infer<typeof schema>;
@@ -84,11 +85,13 @@ const Personal = () => {
 			queryClient.invalidateQueries({ queryKey: ['me'] });
 			toast.success(
 				roleChanged
-					? `Cập nhật thành công! Bạn đã chuyển sang ${formData.role === 'LANDLORD' ? 'Chủ trọ' : 'Người thuê'}`
-					: 'Cập nhật thành công',
+					? `${M.updateSuccessRole} ${
+							formData.role === 'LANDLORD' ? M.roleLandlord : M.roleRenter
+						}`
+					: M.updateSuccess,
 			);
 		} catch (error: any) {
-			toast.error(error.response?.data?.message || 'Cập nhật thất bại');
+			toast.error(error.response?.data?.message || M.updateFailed);
 		} finally {
 			setIsLoading(false);
 		}
@@ -106,13 +109,13 @@ const Personal = () => {
 
 		// Validate file type
 		if (!file.type.match(/^image\/(jpg|jpeg|png|webp)$/)) {
-			toast.error('Chỉ hỗ trợ file ảnh (jpg, jpeg, png, webp)');
+			toast.error(M.avatarTypeInvalid);
 			return;
 		}
 
 		// Validate file size (5MB)
 		if (file.size > 5 * 1024 * 1024) {
-			toast.error('Kích thước file không được vượt quá 5MB');
+			toast.error(M.avatarTooLarge);
 			return;
 		}
 
@@ -135,11 +138,11 @@ const Personal = () => {
 			// Reset preview and refetch user data
 			setPreviewAvatar(null);
 			queryClient.invalidateQueries({ queryKey: ['me'] });
-			toast.success('Cập nhật ảnh đại diện thành công');
+			toast.success(M.avatarSuccess);
 		} catch (error: any) {
 			setPreviewAvatar(null);
 			toast.error(
-				error.response?.data?.message || 'Cập nhật ảnh đại diện thất bại',
+				error.response?.data?.message || M.avatarFailed,
 			);
 		} finally {
 			setIsUploadingAvatar(false);
@@ -189,7 +192,7 @@ const Personal = () => {
 					<h2 className='text-xl mb-1'>{data?.fullName}</h2>
 					<div className='flex items-center gap-2 mb-2'>
 						<Badge variant='outline' className='text-primary'>
-							{data?.role === 'RENTER' ? 'Người thuê' : 'Chủ trọ'}
+							{data?.role === 'RENTER' ? M.roleRenter : M.roleLandlord}
 						</Badge>
 						<span className='text-sm text-secondary-foreground'>
 							Thành viên từ{' '}
@@ -201,7 +204,7 @@ const Personal = () => {
 						className='text-sm text-secondary-foreground'
 						onClick={handleAvatarButtonClick}
 						disabled={isUploadingAvatar}>
-						{isUploadingAvatar ? 'Đang tải lên...' : 'Đổi ảnh đại diện'}
+						{isUploadingAvatar ? M.uploadingAvatar : M.changeAvatar}
 					</Button>
 				</div>
 			</div>
@@ -276,7 +279,7 @@ const Personal = () => {
 						<>
 							<Loader2 className='mr-2 animate-spin' size={18} /> Đang cập nhật
 						</>
-					:	'Cập nhật'}
+					:	M.update}
 				</Button>
 			</div>
 		</form>

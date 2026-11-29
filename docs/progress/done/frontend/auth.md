@@ -4,6 +4,18 @@ Mục mới nhất ở trên. Mẫu mục ở [update-rules.md](../../update-rul
 
 <!-- Thêm mục mới ngay dưới đây. -->
 
+### Tách nhãn `components/profiles/*` ra `lib/messages/profile.ts` (nốt `WEB-001` bước 1)
+
+- Việc: bốn tab còn lại của `/profile` vẫn viết cứng **34 chuỗi** tiếng Việt trong component: `personal` (12), `security` (11), `notification` (9), `saved-rooms` (2).
+  - `PROFILE_MESSAGES` gồm: thông điệp validate của `zod`, toast, nhãn vai trò, `confirm()` xoá tài khoản, và nhãn 3 tuỳ chọn thông báo.
+  - Nhãn tab chính đã nằm ở `messages/auth.ts` từ trước (`tabPersonal`…`tabDisputes`) vì cùng nhóm màn người dùng — không tách sang file mới để tránh hai nguồn cho cùng một chỗ.
+  - Một chỗ khó: câu `Cập nhật thành công! Bạn đã chuyển sang ${…}` là template literal nên thay bằng `replace` chuỗi đơn không khớp; phải sửa tay thành `${M.updateSuccessRole} ${…}`.
+- Mã: `WEB-001`; `SCR-USER-01`; `LC-005`
+- File: `frontend/src/lib/messages/profile.ts`, `frontend/src/components/profiles/{personal,security,notification,saved-rooms}.tsx`, `frontend/src/app/(main)/profile/page.tsx`
+- Kiểm: `npx tsc --noEmit` đạt; `npm run lint` 0 lỗi (16 cảnh báo có sẵn); `npm run build` đạt; `npm run test:e2e` web **17/17** đạt. Quét lại `components/profiles/*`: **0** chuỗi tiếng Việt viết cứng (`my-disputes.tsx` và `saved-searches.tsx` đã dùng messages từ trước). Đã mở `/profile?tab=personal|security|notifications` trên `npm run dev`: nhãn hiển thị giống hệt trước khi tách.
+- Commit: `refactor(web): tách nhãn trang cá nhân ra lib/messages`
+- Còn lại: `hooks/useSocket.ts` (thông báo mất kết nối) — chỗ cuối cùng chưa tách của `WEB-001` bước 1.
+
 ### Tách nhãn tiếng Việt của `(auth)` ra `lib/messages/auth.ts` (lead)
 
 - Việc: bước 1 của `WEB-001` cho ba màn xác thực — trước đó `forgot-password` có **175** ký tự tiếng Việt viết cứng trong component, đổi câu chữ phải sửa rải rác và không ai kiểm được chỗ nào còn sót.
