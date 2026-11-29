@@ -3,6 +3,7 @@ import { Type } from 'class-transformer';
 import {
   ArrayMaxSize,
   IsArray,
+  IsEnum,
   IsInt,
   IsNotEmpty,
   IsObject,
@@ -12,6 +13,7 @@ import {
   Matches,
   Min,
   Max,
+  ValidateNested,
 } from 'class-validator';
 
 /** Ngày dạng `YYYY-MM-DD`. */
@@ -93,4 +95,55 @@ export class GenerateInvoiceDto {
   @IsString()
   @IsNotEmpty()
   note?: string;
+}
+
+/** Một dòng trong biên bản nhận phòng (`FR-LEASE-002`). */
+export class MoveInItemDto {
+  @ApiProperty({ example: 'Điều hoà phòng ngủ' })
+  @IsString()
+  @IsNotEmpty()
+  area: string;
+
+  @ApiProperty({ enum: ['GOOD', 'MINOR_WEAR', 'DAMAGED'] })
+  @IsEnum({ GOOD: 'GOOD', MINOR_WEAR: 'MINOR_WEAR', DAMAGED: 'DAMAGED' })
+  condition: 'GOOD' | 'MINOR_WEAR' | 'DAMAGED';
+
+  // REQ: BR-LEASE-009 (tình trạng hư hỏng/hao mòn phải có ảnh)
+  @ApiProperty({
+    type: [String],
+    example: ['https://res.cloudinary.com/.../dieu-hoa.jpg'],
+  })
+  @IsArray()
+  @ArrayMaxSize(10)
+  @IsString({ each: true })
+  imageUrls: string[];
+
+  @ApiProperty({ required: false })
+  @IsOptional()
+  @IsString()
+  note?: string;
+}
+
+export class CreateMoveInReportDto {
+  @ApiProperty({ required: false, example: '1250.00' })
+  @IsOptional()
+  @Matches(/^\d{1,16}(\.\d{1,2})?$/)
+  electricityReading?: string;
+
+  @ApiProperty({ required: false, example: '88.00' })
+  @IsOptional()
+  @Matches(/^\d{1,16}(\.\d{1,2})?$/)
+  waterReading?: string;
+
+  @ApiProperty({ required: false })
+  @IsOptional()
+  @IsString()
+  note?: string;
+
+  // Phải có decorator thì `whitelist: true` mới giữ lại trường
+  @ApiProperty({ type: [MoveInItemDto] })
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => MoveInItemDto)
+  items: MoveInItemDto[];
 }

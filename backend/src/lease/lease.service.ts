@@ -10,6 +10,12 @@ import {
 } from './lease.rules';
 import { buildLeasePdf, type LeasePdfData } from './lease.pdf';
 import { confirmInvoice, generateInvoice, listInvoices } from './lease.invoice';
+import {
+  confirmMoveInReport,
+  createMoveInReport,
+  getMoveInReport,
+  type CreateMoveInReportInput,
+} from './lease.move-in';
 
 /** Service mỏng: nghiệp vụ ở `lease.rules.ts`, PDF ở `lease.pdf.ts`. */
 @Injectable()
@@ -113,5 +119,22 @@ export class LeaseService {
 
   async confirmInvoice(invoiceId: string, actor: LeaseActor) {
     return confirmInvoice(this.prisma, invoiceId, actor);
+  }
+
+  // REQ: FR-LEASE-002 (biên bản nhận phòng — chứng từ để tất toán cọc)
+  async createMoveIn(
+    leaseId: string,
+    actor: LeaseActor,
+    input: CreateMoveInReportInput,
+  ) {
+    return createMoveInReport(this.prisma, leaseId, actor, input);
+  }
+
+  async getMoveIn(leaseId: string, actor: LeaseActor) {
+    return getMoveInReport(this.prisma, leaseId, actor);
+  }
+
+  async confirmMoveIn(reportId: string, actor: LeaseActor) {
+    return confirmMoveInReport(this.prisma, reportId, actor);
   }
 }

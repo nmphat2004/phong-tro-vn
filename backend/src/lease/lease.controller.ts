@@ -4,6 +4,7 @@ import {
   Get,
   Param,
   Post,
+  Put,
   Req,
   Res,
   UseGuards,
@@ -14,6 +15,7 @@ import { JwtGuard } from '../auth/guards/jwt.guard';
 import {
   AddAmendmentDto,
   CreateLeaseDto,
+  CreateMoveInReportDto,
   GenerateInvoiceDto,
 } from './dto/lease.dto';
 import { LeaseService } from './lease.service';
@@ -110,5 +112,28 @@ export class LeaseController {
   @ApiOperation({ summary: 'One party confirms the invoice figures' })
   confirmInvoice(@Param('invoiceId') invoiceId: string, @Req() req: any) {
     return this.leaseService.confirmInvoice(invoiceId, req.user);
+  }
+
+  // REQ: FR-LEASE-002 (biên bản nhận phòng — chứng từ bắt buộc khi tất toán cọc)
+  @Get(':id/move-in')
+  @ApiOperation({ summary: 'Get the move-in report of a lease' })
+  getMoveIn(@Param('id') id: string, @Req() req: any) {
+    return this.leaseService.getMoveIn(id, req.user);
+  }
+
+  @Post(':id/move-in')
+  @ApiOperation({ summary: 'Create the move-in report (owner)' })
+  createMoveIn(
+    @Param('id') id: string,
+    @Req() req: any,
+    @Body() dto: CreateMoveInReportDto,
+  ) {
+    return this.leaseService.createMoveIn(id, req.user, dto);
+  }
+
+  @Put('move-in/:reportId/confirm')
+  @ApiOperation({ summary: 'One party confirms the move-in report' })
+  confirmMoveIn(@Param('reportId') reportId: string, @Req() req: any) {
+    return this.leaseService.confirmMoveIn(reportId, req.user);
   }
 }

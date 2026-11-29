@@ -184,6 +184,7 @@ model LeaseContract {
   amendments LeaseAmendment[]
   meterReadings MeterReading[]
   invoices UtilityInvoice[]
+  moveInReport MoveInReport?
 
   @@unique([roomId, renterId, startDate])
   @@index([roomId, status])
@@ -456,6 +457,65 @@ model PriceEstimate {
 
   @@index([roomId, computedAt])
   @@map("price_estimates")
+}
+
+/// Tình trạng một khu vực khi nhận phòng (`FR-LEASE-002`).
+enum MoveInItemCondition {
+  GOOD
+  MINOR_WEAR
+  DAMAGED
+}
+
+/// Biên bản nhận phòng (`FR-LEASE-002`).
+///
+/// Vì sao: khi trả phòng, chủ nói "hỏng cái này" mà không có ảnh lúc nhận.
+/// `BR-LEASE-005`: biên bản + ảnh là **chứng từ bắt buộc** trước khi được trừ
+/// cọc vì hư hỏng — không có thì `BR-LEASE-003` không thi hành được.
+///
+/// Chỉ khi **cả hai bên** xác nhận (`completedAt`) mới dùng được làm căn cứ;
+/// biên bản một bên tự lập không đáng tin.
+model MoveInReport {
+  id      String @id @default(uuid())
+  leaseId String @unique
+
+  /// Chỉ số điện nước đầu kỳ, chép tại thời điểm nhận phòng.
+  electricityReading Decimal? @db.Decimal(18, 2)
+  waterReading       Decimal? @db.Decimal(18, 2)
+  note               String?
+
+  landlordConfirmedAt DateTime?
+  renterConfirmedAt   DateTime?
+  /// Có giá trị = cả hai bên đã xác nhận, biên bản dùng được làm căn cứ.
+  completedAt         DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  lease LeaseContract @relation(fields: [leaseId], references: [id], onDelete: Cascade)
+  items MoveInItem[]
+
+  @@map("move_in_reports")
+}
+
+/// Một dòng trong biên bản: một khu vực hoặc thiết bị (`FR-LEASE-002`).
+///
+/// Ghi "cả phòng tốt" bằng một câu là thứ **không đối chiếu được** khi tranh
+/// chấp — nên mỗi khu vực là một dòng có tình trạng và ảnh riêng.
+model MoveInItem {
+  id       String             @id @default(uuid())
+  reportId String
+  /// "Điều hoà", "Nhà vệ sinh", "Tường phòng ngủ"…
+  area     String
+  condition MoveInItemCondition
+  imageUrls String[]
+  note     String?
+
+  createdAt DateTime @default(now())
+
+  report MoveInReport @relation(fields: [reportId], references: [id], onDelete: Cascade)
+
+  @@index([reportId])
+  @@map("move_in_items")
 }
 
 /// Đơn vị đo của một lần ghi chỉ số.
