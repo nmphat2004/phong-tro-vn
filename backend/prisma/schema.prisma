@@ -98,6 +98,9 @@ model User {
   disputesResolved Dispute[] @relation("DisputesResolved")
   ticketsOpened    MaintenanceTicket[] @relation("TicketsOpened")
   savedSearches    SavedSearch[]
+  roommateProfile  RoommateProfile?
+  roommateInterestsSent     RoommateInterest[] @relation("RoommateInterestsFrom")
+  roommateInterestsReceived RoommateInterest[] @relation("RoommateInterestsTo")
   trustScores      LandlordTrustScore[] @relation("LandlordTrustScores")
   verificationCodes VerificationCode[]
   notifications Notification[]
@@ -729,6 +732,68 @@ model SavedSearch {
 
   @@index([userId, createdAt])
   @@map("saved_searches")
+}
+
+/// Giới tính cho ghép ở ghép (`FR-REC-007`) — **dữ liệu nhạy cảm**.
+enum RoommateGender {
+  MALE
+  FEMALE
+  OTHER
+}
+
+/// Nhịp sinh hoạt, dùng để ghép người cùng giờ giấc.
+enum RoommateSchedule {
+  EARLY_BIRD
+  NIGHT_OWL
+  FLEXIBLE
+}
+
+/// Hồ sơ tìm người ở ghép (`FR-REC-007`).
+///
+/// Vì sao tách khỏi `users`: `BR-DATA-010` — giới tính, giờ giấc, thú nuôi, hút
+/// thuốc là **dữ liệu nhạy cảm**, chỉ dùng để ghép, không trả ra API công khai.
+/// Tách bảng thì đọc `users` không kéo theo chúng.
+///
+/// `BR-REC-001`: `visible = false` thì không xuất hiện trong gợi ý của ai.
+model RoommateProfile {
+  id     String @id @default(uuid())
+  userId String @unique
+
+  gender   RoommateGender
+  schedule RoommateSchedule @default(FLEXIBLE)
+  hasPets  Boolean          @default(false)
+  smokes   Boolean          @default(false)
+
+  budgetMin Decimal @db.Decimal(18, 2)
+  budgetMax Decimal @db.Decimal(18, 2)
+  /// Quận muốn ở, dạng khoá đã chuẩn hoá (`quan-1`).
+  districts String[]
+
+  visible Boolean @default(true)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("roommate_profiles")
+}
+
+/// Một lần bày tỏ quan tâm (`FR-REC-007`).
+///
+/// `BR-REC-001`: chỉ khi **cả hai chiều** đều có bản ghi thì mới mở chat. Một
+/// chiều thì người được bày tỏ không biết gì — tránh quấy rối.
+model RoommateInterest {
+  id         String @id @default(uuid())
+  fromUserId String
+  toUserId   String
+  createdAt  DateTime @default(now())
+
+  fromUser User @relation("RoommateInterestsFrom", fields: [fromUserId], references: [id], onDelete: Cascade)
+  toUser   User @relation("RoommateInterestsTo", fields: [toUserId], references: [id], onDelete: Cascade)
+
+  @@unique([fromUserId, toUserId])
+  @@map("roommate_interests")
 }
 
 /// Đơn vị đo của một lần ghi chỉ số.

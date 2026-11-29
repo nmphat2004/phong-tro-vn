@@ -305,3 +305,61 @@ export const toggleSavedSearch = async (
 	});
 	return res.data;
 };
+
+/** Hồ sơ ở ghép của CHÍNH tôi (có dữ liệu nhạy cảm) — `FR-REC-007`. */
+export interface MyRoommateProfile {
+	id: string;
+	gender: 'MALE' | 'FEMALE' | 'OTHER';
+	schedule: 'EARLY_BIRD' | 'NIGHT_OWL' | 'FLEXIBLE';
+	hasPets: boolean;
+	smokes: boolean;
+	budgetMin: string;
+	budgetMax: string;
+	districts: string[];
+	visible: boolean;
+}
+
+/**
+ * Gợi ý người ở ghép — **KHÔNG chứa dữ liệu nhạy cảm** của người khác
+ * (`BR-DATA-010`).
+ */
+export interface RoommateSuggestion {
+	userId: string;
+	displayName: string;
+	avatarUrl: string | null;
+	matchScore: number;
+	reasons: string[];
+	sharedBudgetRange: { min: string; max: string } | null;
+	sharedDistricts: string[];
+}
+
+export const getMyRoommateProfile = async (): Promise<MyRoommateProfile | null> => {
+	const res = await api.get<MyRoommateProfile | null>('/roommates/profile');
+	return res.data;
+};
+
+export const upsertRoommateProfile = async (input: {
+	gender: string;
+	schedule: string;
+	hasPets: boolean;
+	smokes: boolean;
+	budgetMin: string;
+	budgetMax: string;
+	districts: string[];
+	visible?: boolean;
+}): Promise<MyRoommateProfile> => {
+	const res = await api.put<MyRoommateProfile>('/roommates/profile', input);
+	return res.data;
+};
+
+export const getRoommateSuggestions = async (): Promise<RoommateSuggestion[]> => {
+	const res = await api.get<RoommateSuggestion[]>('/roommates/suggestions');
+	return res.data;
+};
+
+export const expressRoommateInterest = async (
+	toUserId: string
+): Promise<{ sent: boolean; matched: boolean }> => {
+	const res = await api.post('/roommates/interest', { toUserId });
+	return res.data;
+};

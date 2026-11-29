@@ -53,7 +53,7 @@ Cột "Trạng thái" chú thích file đã có nhãn `// SCR:` đầu chưa; đ
 | SCR-MONEY-05 | Tất toán trả phòng | khối trên `/lease/[contractId]` | `(main)` | `lease` (`GET/POST /lease/:id/settlement`, `PUT /lease/settlements/:id/confirm`) | **đã có** (`FR-LEASE-005`): khối `SettlementBlock` — cọc, nợ, hư hỏng, số trả lại (không bao giờ âm), cảnh báo phần còn nợ, nút xác nhận của mỗi bên. Chưa có form **lập** tất toán trên web. |
 | SCR-LEASE-01 | Phiếu sửa chữa | khối trên `/lease/[contractId]` | `(main)` | `lease` (`GET/POST /lease/:id/tickets`, `PUT /lease/tickets/:id/status`, `GET /tickets/mine`) | **đã có** (`FR-LEASE-004`): khối `TicketList` — mở phiếu, cảnh báo hạn 24 giờ khi chọn mức khẩn, cờ quá hạn, nút theo vai. Chưa upload ảnh; chưa có `SCR-DASH-02`. |
 | SCR-DASH-02 | Hàng chờ phiếu sửa chữa của chủ | `/dashboard` | đề xuất đợt 3 (`FR-LEASE-004`) |
-| SCR-REC-03 | Ghép người ở ghép | `/roommates` | đề xuất đợt 4 (`FR-REC-007`) |
+| SCR-REC-03 | Ghép người ở ghép | `/roommates` | `(main)` | `recommendation` (`GET/PUT /roommates/profile`, `GET /roommates/suggestions`, `POST /roommates/interest`) | **đã có** (`FR-REC-007`): form hồ sơ, danh sách gợi ý kèm `%` phù hợp và lý do **chung** (không lộ dữ liệu nhạy cảm — `BR-DATA-010`), nút "Quan tâm". Chưa có lọc giới tính, chưa nối chat sau khi ghép. |
 | SCR-ROOM-09 | So sánh phòng | `/compare?ids=` | `(main)` | `rooms` (`GET /rooms/compare`) | **đã có** (`FR-REC-009`): bảng so giá/cọc/tổng tháng/diện tích/tầng/đánh giá/đi làm/tiện nghi; báo rõ phòng không còn (`BR-REC-005`). Chưa có nút chọn trên `/rooms`, chưa đánh dấu ô tốt nhất. |
 
 Mã `SCR-…` của màn đề xuất chỉ có hiệu lực khi tính năng vào code; đợt nào làm thì đổi thành màn thật trong bảng mục 1 cùng commit.
