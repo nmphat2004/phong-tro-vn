@@ -24,6 +24,7 @@ import {
 } from '@/lib/api/lease.api';
 import { LEASE_MESSAGES as M } from '@/lib/messages/lease';
 import { InvoiceList } from '@/components/room/invoice-list';
+import { TicketList } from '@/components/room/ticket-list';
 import { useAuthStore } from '@/stores/auth.store';
 
 /** Nhãn + màu badge theo trạng thái hợp đồng. */
@@ -221,6 +222,9 @@ export default function LeaseDetailPage() {
 
 			{/* Hoá đơn điện nước */}
 			<InvoiceList leaseId={contract.id} isLandlord={isLandlord} />
+
+			{/* REQ: FR-LEASE-004 — phiếu sửa chữa */}
+			<TicketList leaseId={contract.id} isLandlord={isLandlord} />
 
 			{/* Ký */}
 			<section className='p-5 rounded-2xl border border-border bg-card space-y-3'>

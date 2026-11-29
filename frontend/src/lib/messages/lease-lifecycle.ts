@@ -1,0 +1,56 @@
+/**
+ * Nhãn vòng đời thuê: phiếu sửa chữa, biên bản, tất toán
+ * (`FR-LEASE-002/004/005`) — `WEB-001`.
+ */
+export const LEASE_LIFECYCLE_MESSAGES = {
+	// Phiếu sửa chữa
+	ticketsTitle: 'Phiếu sửa chữa',
+	ticketsEmpty: 'Chưa có phiếu sửa chữa nào.',
+	ticketNew: 'Mở phiếu sửa chữa',
+	ticketTitle: 'Việc cần sửa',
+	ticketDescription: 'Mô tả chi tiết',
+	ticketSeverity: 'Mức độ',
+	severityLow: 'Không gấp',
+	severityNormal: 'Bình thường',
+	severityUrgent: 'Khẩn (điện, nước, khoá)',
+	ticketSubmit: 'Gửi phiếu',
+	ticketSubmitting: 'Đang gửi…',
+	ticketCreated: 'Đã gửi phiếu',
+	ticketError: 'Không gửi được phiếu',
+	ticketUrgentHint: 'Sự cố khẩn: chủ phòng phải phản hồi trong 24 giờ.',
+	ticketOverdue: 'Quá hạn',
+	ticketOverdueHours: 'giờ',
+	ticketAck: 'Nhận việc',
+	ticketStart: 'Bắt đầu sửa',
+	ticketDone: 'Đã sửa xong',
+	ticketDispute: 'Mở tranh chấp',
+	ticketStatusUpdated: 'Đã cập nhật trạng thái',
+	ticketStatusError: 'Không cập nhật được',
+	// Biên bản nhận phòng
+	moveInTitle: 'Biên bản nhận phòng',
+	moveInEmpty: 'Chưa có biên bản nhận phòng.',
+	moveInComplete: 'Cả hai bên đã xác nhận — dùng làm căn cứ khi trả phòng.',
+	moveInWaiting: 'Đang chờ bên còn lại xác nhận.',
+	moveInConfirm: 'Xác nhận biên bản',
+	moveInConfirmed: 'Đã xác nhận biên bản',
+	moveInArea: 'Khu vực / thiết bị',
+	moveInCondition: 'Tình trạng',
+	conditionGood: 'Tốt',
+	conditionMinorWear: 'Hao mòn',
+	conditionDamaged: 'Hư hỏng',
+	moveInNeedImage: 'Hư hỏng hoặc hao mòn cần ảnh làm bằng chứng.',
+	// Tất toán
+	settleTitle: 'Tất toán trả phòng',
+	settleEmpty: 'Chưa có bản tất toán.',
+	settleDeposit: 'Tiền cọc đang giữ',
+	settleUnpaid: 'Điện nước còn nợ',
+	settleDamages: 'Hư hỏng (trừ theo biên bản)',
+	settleDamageTotal: 'Tổng trừ hư hỏng',
+	settleRefund: 'Số trả lại cho người thuê',
+	settleOutstanding: 'Người thuê còn nợ lại',
+	settleConfirm: 'Xác nhận tất toán',
+	settleConfirmed: 'Cả hai bên đã chốt tất toán.',
+	settleWaiting: 'Đang chờ bên còn lại xác nhận.',
+	settleHint:
+		'Hai bên xác nhận thì hợp đồng đóng lại. Hệ thống không chuyển tiền.',
+} as const;
