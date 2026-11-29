@@ -1,16 +1,11 @@
+// SCR:ROOM-04
+// REQ: FR-ROOM-001 (đăng tin), FR-ROOM-011 (hạn mức tin theo mức xác minh),
+// FR-ROOM-012 (soạn bản nháp từ ảnh — máy đề xuất, người tự đăng),
+// BR-ROOM-013, BR-ROOM-014, BR-DATA-011, ADR-012
 'use client';
 import { Button } from '@/components/ui/button';
-import { Label } from '@/components/ui/label';
-import { Separator } from '@/components/ui/separator';
-import { Textarea } from '@/components/ui/textarea';
-import { Check } from 'lucide-react';
 import { useRouter } from 'next/navigation';
-import {
-	useEffect,
-	useLayoutEffect,
-	useId,
-	useState,
-} from 'react';
+import { useEffect, useLayoutEffect, useId, useState } from 'react';
 import { useForm, type Resolver } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { createRoom, getAmenities } from '@/lib/api/room.api';
@@ -30,6 +25,11 @@ import {
 import { StepImages } from './_components/step-images';
 import { StepPreview } from './_components/step-preview';
 import { StepBasics } from './_components/step-basics';
+import { StepDescription } from './_components/step-description';
+import { StepIndicator, type PostStep } from './_components/step-indicator';
+import { PostTipsPanel } from './_components/post-tips-panel';
+import { DraftFromImagesPanel } from './_components/draft-from-images-panel';
+import { ROOM_TYPES, AMENITIES_LIST } from '@/lib/catalog/room-form';
 
 const PostMapPreview = dynamic(
 	() => import('@/components/room/post-map-preview'),
@@ -38,8 +38,15 @@ const PostMapPreview = dynamic(
 		loading: () => (
 			<div className='h-[300px] w-full bg-secondary animate-pulse rounded-xl' />
 		),
-	},
+	}
 );
+
+const STEPS: PostStep[] = [
+	{ number: 1, title: 'Thông tin cơ bản' },
+	{ number: 2, title: 'Mô tả & Tiện nghi' },
+	{ number: 3, title: 'Hình ảnh' },
+	{ number: 4, title: 'Xem trước & Đăng' },
+];
 
 const PostRoomPage = () => {
 	const router = useRouter();
@@ -58,7 +65,7 @@ const PostRoomPage = () => {
 	const [priceEstimate, setPriceEstimate] = useState<any>(null);
 	const [isPriceLoading, setIsPriceLoading] = useState(false);
 	const [coords, setCoords] = useState<{ lat: number; lng: number } | null>(
-		null,
+		null
 	);
 	const [, setIsGeocoding] = useState(false);
 
@@ -70,11 +77,11 @@ const PostRoomPage = () => {
 			if (res.data) {
 				setCoords(res.data);
 				toast.success(
-					'Đã xác định vị trí! Bạn có thể kéo ghim để chỉnh sửa chính xác hơn.',
+					'Đã xác định vị trí! Bạn có thể kéo ghim để chỉnh sửa chính xác hơn.'
 				);
 			} else {
 				toast.error(
-					'Không tìm thấy vị trí chính xác. Vui lòng nhập địa chỉ chi tiết hơn.',
+					'Không tìm thấy vị trí chính xác. Vui lòng nhập địa chỉ chi tiết hơn.'
 				);
 			}
 		} catch (err) {
@@ -98,7 +105,6 @@ const PostRoomPage = () => {
 		watch,
 		formState: { errors },
 		setValue,
-		getValues,
 		trigger,
 	} = useForm<RoomFormData>({
 		resolver: zodResolver(roomSchema) as Resolver<RoomFormData>,
@@ -148,48 +154,6 @@ const PostRoomPage = () => {
 		}
 		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, [currentStep]);
-
-	const steps = [
-		{ number: 1, title: 'Thông tin cơ bản' },
-		{ number: 2, title: 'Mô tả & Tiện nghi' },
-		{ number: 3, title: 'Hình ảnh' },
-		{ number: 4, title: 'Xem trước & Đăng' },
-	];
-
-	const roomTypes = [
-		{ value: 'room', label: 'Phòng trọ', icon: '🏠' },
-		{ value: 'house', label: 'Nhà riêng', icon: '🏡' },
-		{ value: 'shared', label: 'Ký túc xá', icon: '🏫' },
-		{ value: 'apartment', label: 'Căn hộ chung cư', icon: '🏢' },
-		{ value: 'mini', label: 'Căn hộ mini', icon: '🏘️' },
-		{ value: 'service', label: 'Căn hộ dịch vụ', icon: '🏗️' },
-	];
-
-	const amenitiesList = [
-		{ value: 'Điều hòa', label: 'AirVent' },
-		{ value: 'Giữ xe', label: 'Car' },
-		{ value: 'Thang máy', label: 'Building2' },
-		{ value: 'An ninh', label: 'Shield' },
-		{ value: 'Kệ bếp', label: 'ChefHat' },
-		{ value: 'Máy giặt', label: 'WashingMachine' },
-		{ value: 'Đầy đủ nội thất', label: 'Sofa' },
-		{ value: 'Có gác', label: 'ArrowUp' },
-		{ value: 'Tủ lạnh', label: 'Refrigerator' },
-		{ value: 'Không chung chủ', label: 'UserX' },
-		{ value: 'Giờ giấc tự do', label: 'Clock' },
-	];
-
-	const toggleAmenity = (amenity: string) => {
-		const current = getValues('amenities') || [];
-		if (current.includes(amenity)) {
-			setValue(
-				'amenities',
-				current.filter((a) => a !== amenity),
-			);
-		} else {
-			setValue('amenities', [...current, amenity]);
-		}
-	};
 
 	const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
 		const files = e.target.files;
@@ -316,27 +280,7 @@ const PostRoomPage = () => {
 	return (
 		<div className='bg-background min-h-screen py-8'>
 			<div className='max-w-5xl mx-auto px-4'>
-				<div className='mb-8'>
-					<div className='flex items-center justify-between mb-4'>
-						{steps.map((step, index) => (
-							<div key={step.number} className='flex items-center flex-1 last:flex-none'>
-								<div className='flex flex-col items-center shrink-0'>
-									<div
-										className={`w-10 h-10 rounded-full flex items-center justify-center font-semibold text-sm ${currentStep >= step.number ? 'bg-primary text-white font-bold' : 'bg-secondary text-muted-foreground'}`}>
-										{currentStep > step.number ?
-											<Check className='w-5 h-5' />
-										:	step.number}
-									</div>
-									<span className='text-xs sm:text-sm mt-2 hidden sm:block text-center font-medium max-w-[120px]'>{step.title}</span>
-								</div>
-								{index < steps.length - 1 && (
-									<div
-										className={`flex-1 h-0.5 sm:h-1 mx-2 sm:mx-4 ${currentStep > step.number ? 'bg-primary' : 'bg-secondary'}`}></div>
-								)}
-							</div>
-						))}
-					</div>
-				</div>
+				<StepIndicator steps={STEPS} currentStep={currentStep} />
 
 				<form onSubmit={handleSubmit(onSubmit)}>
 					<div className='grid grid-cols-1 lg:grid-cols-3 gap-6'>
@@ -347,7 +291,7 @@ const PostRoomPage = () => {
 									errors={errors}
 									setValue={setValue}
 									formData={formData}
-									roomTypes={roomTypes}
+									roomTypes={ROOM_TYPES}
 									coords={coords}
 									onCoordsChange={setCoords}
 									onGeocode={handleGeocode}
@@ -355,73 +299,52 @@ const PostRoomPage = () => {
 								/>
 							)}
 							{currentStep === 2 && (
-								<div className='space-y-6'>
-									<h2 className='text-2xl font-bold'>Mô tả và Tiện nghi</h2>
-
-									<div>
-										<Label className='block mb-3 text-lg'>
-											Mô tả chi tiết *
-										</Label>
-										<Textarea
-											className='w-full px-4 py-3 rounded-lg border border-border bg-input-background min-h-[200px]'
-											placeholder='Mô tả chi tiết về phòng của bạn...'
-											{...register('description')}
-										/>
-										<div className='flex items-center justify-between mt-2'>
-											<p className='text-sm text-muted-foreground'>
-												{formData.description?.length || 0} ký tự
-											</p>
-											{errors.description && (
-												<p className='text-sm text-red-500'>
-													{errors.description.message}
-												</p>
-											)}
-										</div>
-									</div>
-
-									<div>
-										<Label className='block mb-2'>Tiện nghi</Label>
-										<div className='grid grid-cols-2 md:grid-cols-4 gap-3'>
-											{amenitiesList.map((amenity) => (
-												<Button
-													type='button'
-													variant='outline'
-													size='lg'
-													key={amenity.value}
-													onClick={() => toggleAmenity(amenity.value)}
-													className={`p-3 border rounded-lg transition-all ${formData.amenities?.includes(amenity.value) ? 'border-primary bg-primary/10 text-primary font-semibold dark:border-primary hover:bg-primary/20 hover:text-primary' : 'border-border hover:bg-secondary'}`}>
-													{amenity.value}
-												</Button>
-											))}
-										</div>
-									</div>
-
-									<div>
-										<Label className='block mb-2'>Quy định nhà</Label>
-										<Textarea
-											className='w-full px-4 py-3 rounded-lg border border-border bg-input-background min-h-[120px]'
-											placeholder='Ví dụ: Không nuôi thú cưng, không hút thuốc trong phòng...'
-											{...register('rules')}
-										/>
-									</div>
-								</div>
+								<StepDescription
+									register={register}
+									errors={errors}
+									setValue={setValue}
+									formData={formData}
+									amenitiesList={AMENITIES_LIST}
+								/>
 							)}
 
 							{currentStep === 3 && (
-								<StepImages
-									dndId={dndId}
-									images={uploadedImages}
-									onUpload={handleImageUpload}
-									onRemove={removeImage}
-									onReorder={setUploadedImages}
-								/>
+								<div className='space-y-6'>
+									{/* FR-ROOM-012: soạn bản nháp từ ảnh — máy đề xuất, người duyệt */}
+									<DraftFromImagesPanel
+										images={uploadedImages}
+										amenitiesList={AMENITIES_LIST}
+										filledFields={(
+											['title', 'description', 'roomType', 'area', 'amenities'] as const
+										).filter((key) => {
+											const value = formData[key];
+											if (Array.isArray(value)) return value.length > 0;
+											if (key === 'area' || key === 'roomType') return !!value;
+											return typeof value === 'string' && value.trim() !== '';
+										})}
+										onApply={(patch) => {
+											for (const [key, value] of Object.entries(patch)) {
+												setValue(key as keyof RoomFormData, value as never, {
+													shouldValidate: true,
+												});
+											}
+										}}
+									/>
+									<StepImages
+										dndId={dndId}
+										images={uploadedImages}
+										onUpload={handleImageUpload}
+										onRemove={removeImage}
+										onReorder={setUploadedImages}
+									/>
+								</div>
 							)}
 
 							{currentStep === 4 && (
 								<StepPreview
 									formData={formData}
-									roomTypes={roomTypes}
-									amenitiesList={amenitiesList}
+									roomTypes={ROOM_TYPES}
+									amenitiesList={AMENITIES_LIST}
 									coords={coords}
 									onCoordsChange={setCoords}
 									priceEstimate={priceEstimate}
@@ -432,7 +355,7 @@ const PostRoomPage = () => {
 							)}
 
 							<div className='flex items-center justify-between mt-8 pt-6 border-t border-border'>
-								{currentStep > 1 ?
+								{currentStep > 1 ? (
 									<Button
 										type='button'
 										variant='secondary'
@@ -440,9 +363,11 @@ const PostRoomPage = () => {
 										onClick={() => setCurrentStep(currentStep - 1)}>
 										Quay lại
 									</Button>
-								:	<div />}
+								) : (
+									<div />
+								)}
 
-								{currentStep < 4 ?
+								{currentStep < 4 ? (
 									<Button
 										key='next-btn'
 										type='button'
@@ -450,62 +375,20 @@ const PostRoomPage = () => {
 										onClick={handleNextStep}>
 										Tiếp tục
 									</Button>
-								:	<Button
+								) : (
+									<Button
 										key='submit-btn'
 										type='submit'
 										disabled={isLoading}
 										className='bg-accent hover:bg-accent/90'>
 										{isLoading ? 'Đang đăng...' : 'Đăng tin'}
 									</Button>
-								}
+								)}
 							</div>
 						</div>
 
 						<div className='lg:col-span-1'>
-							<div className='sticky top-24 bg-card border border-border rounded-xl p-6'>
-								<h3 className='mb-4'>💡 Mẹo đăng tin hiệu quả</h3>
-								<ul className='space-y-3 text-sm text-muted-foreground'>
-									{currentStep === 1 && (
-										<>
-											<li>✓ Điền đầy đủ thông tin địa chỉ</li>
-											<li>✓ Giá thuê phải chính xác</li>
-											<li>✓ Diện tích phòng thực tế</li>
-										</>
-									)}
-									{currentStep === 2 && (
-										<>
-											<li>✓ Mô tả chi tiết, rõ ràng</li>
-											<li>✓ Nêu rõ tiện ích xung quanh</li>
-											<li>✓ Quy định nhà rõ ràng</li>
-										</>
-									)}
-									{currentStep === 3 && (
-										<>
-											<li>✓ Tối thiểu 3 ảnh chất lượng</li>
-											<li>✓ Ảnh bìa nên là góc đẹp nhất</li>
-											<li>✓ Chụp nhiều góc khác nhau</li>
-										</>
-									)}
-									{currentStep === 4 && (
-										<>
-											<li>✓ Kiểm tra kỹ thông tin</li>
-											<li>✓ Đảm bảo số điện thoại chính xác</li>
-										</>
-									)}
-								</ul>
-
-								<Separator className='my-4' />
-
-								<div className='text-sm'>
-									<p className='mb-2 font-semibold'>Tin đăng mẫu:</p>
-									<div className='bg-secondary rounded-lg p-3'>
-										<p className='text-xs text-muted-foreground'>
-											&quot;Phòng trọ 25m² gần ĐH Bách Khoa, đầy đủ nội thất, an
-											ninh tốt. Giá 4.5tr/tháng.&quot;
-										</p>
-									</div>
-								</div>
-							</div>
+							<PostTipsPanel currentStep={currentStep} />
 						</div>
 					</div>
 				</form>

@@ -4,6 +4,21 @@ Mục mới nhất ở trên. Mẫu mục ở [update-rules.md](../../update-rul
 
 <!-- Thêm mục mới ngay dưới dòng này. -->
 
+### AI soạn bản nháp tin từ ảnh (lead)
+
+- Việc: `FR-ROOM-012` / `ENG-038` — việc backend **cuối cùng** của roadmap tính năng. `POST /rooms/draft-from-images` (multipart, ≤ 6 ảnh JPEG/PNG/WebP, 10 lượt/phút/tài khoản vì mỗi lượt là tiền thật) trả `{ fields, withheld, aiUsed, notice }`.
+  - **`ADR-012`: máy đề xuất, người duyệt** (`BR-ROOM-013`) — route **không tạo tin**, **không lưu ảnh** lên Cloudinary (ảnh nháp chưa phải ảnh tin đăng; giữ ảnh người dùng trên CDN trước khi họ đồng ý đăng là thu thập dữ liệu vô cớ). Mọi trường trả về mang `suggested: true` + `needsConfirmation: true`; chủ phòng sửa rồi tự bấm đăng.
+  - **`BR-ROOM-014`: AI không đoán giá, cọc, địa chỉ** — ba trường đó bị vứt khỏi kết quả và trả trong `withheld` kèm lý do để web nói rõ "bạn tự điền". Giá/số điện thoại lọt vào tiêu đề hay mô tả do AI viết cũng bị `stripForbiddenMentions()` xoá: giá trong mô tả là giá **không qua kiểm duyệt**, không nằm trong trường `price`.
+  - **`BR-DATA-011`** — `DRAFT_DATA_NOTICE` nói rõ ảnh sang Google Gemini và máy chỉ soạn nháp, do backend trả nên web và app dùng đúng một câu.
+  - Tiện nghi do AI nêu được ánh xạ về `Amenity.name` thật; tên bịa bị bỏ (không có `amenityId` để gắn). Diện tích ngoài dải 5–200 m² bị **bỏ** chứ không kẹp về biên — kẹp chỉ làm con số sai trông như thật.
+  - **Hạ cấp thay vì ném lỗi:** thiếu khoá AI, mô hình lỗi 429, hay trả chuỗi không đọc được đều cho bản nháp rỗng + `aiUsed: false`; soạn nháp hỏng không được chặn đường đăng tin (`BR-FRAUD-008` cùng tinh thần).
+  - `AiService` thêm `generateVision()` + `isAvailable()`, cache theo **nội dung ảnh** chứ không chỉ prompt (hai bộ ảnh khác nhau cùng prompt không được dùng chung cache). `RoomsModule` import `AnalyticsModule` để dùng đúng một `AiService`, không tạo client thứ hai xoay vòng key độc lập.
+- Mã: `FR-ROOM-012`, `ENG-038`; `BR-ROOM-013`, `BR-ROOM-014`, `BR-DATA-011`, `ADR-012`; `AC-ROOM-027…044`
+- File: `backend/src/rooms/rooms.draft.ts`, `backend/src/rooms/rooms.draft.service.ts`, `backend/src/analytics/ai.service.ts`, `backend/src/rooms/{rooms.controller.ts,rooms.module.ts}`, `backend/src/rooms/{rooms.draft.spec.ts,rooms.draft.service.spec.ts}`, `backend/src/analytics/ai.service.spec.ts`, `backend/test/room-draft.e2e-spec.ts`; web: `frontend/src/app/(main)/post/_components/draft-from-images-panel.tsx`, `frontend/src/lib/catalog/room-form.ts`
+- Kiểm: `npx tsc --noEmit -p tsconfig.json` đạt; `npx eslint src --max-warnings=0` đạt; `npm test` **52 suite / 632 test** đạt; `npm run test:e2e` **13 suite / 103 test** đạt; `npx nest build` đạt. Web: `npx tsc --noEmit` đạt, `npm run lint` 0 lỗi, `npm run build` đạt; đã mở `/post` bằng tài khoản chủ trọ thật trên `npm run dev` và thấy khối ở bước 3 (bấm "Soạn nháp" khi chưa có ảnh báo lỗi đúng).
+- Commit: `feat(rooms): AI soạn bản nháp tin từ ảnh, người tự đăng`
+- Còn lại: (1) chưa có nút soạn nháp ở `/post/[id]`; (2) test chạy trên ảnh giả nên chỉ kiểm được nhánh hạ cấp — chưa kiểm với ảnh phòng thật + khoá Gemini thật; (3) `DRAFT_DATA_NOTICE` mới hiện trong luồng web, chưa có trang chính sách riêng cho `BR-DATA-011`.
+
 ### API ghi chỉ số điện nước theo tháng (DeepSeek Harness)
 
 - Việc: `FR-LEASE-003` bản gọn. Bảng `meter_readings` (`roomId`, `kind` `ELECTRICITY|WATER`, `period` ngày 1 tháng, `previous`, `current`, `unitPrice`, `note`) với unique `(roomId, kind, period)` để nhập lại thì sửa chứ không tạo dòng thứ hai. Tiêu thụ = `current - previous`; thành tiền = tiêu thụ × `unitPrice` **đã chép lại** nên đổi đơn giá sau này không làm sai hoá đơn cũ (`BR-MONEY-004`). Tính trên Prisma `Decimal`, không qua `number` (`BR-MONEY-006`). `POST /rooms/:id/meter-readings` (chủ phòng, `LandlordGuard`) và `GET /rooms/:id/meter-readings` (chủ phòng + admin).

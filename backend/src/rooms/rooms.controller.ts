@@ -8,11 +8,22 @@ import {
   Put,
   Query,
   Req,
+  UploadedFiles,
   UseGuards,
+  UseInterceptors,
 } from '@nestjs/common';
+import { FilesInterceptor } from '@nestjs/platform-express';
 import { RoomsService } from './rooms.service';
 import { RoomCostService, type CostItemDto } from './rooms.cost.service';
-import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { MAX_DRAFT_IMAGES, RoomDraftService } from './rooms.draft.service';
+import {
+  ApiBearerAuth,
+  ApiBody,
+  ApiConsumes,
+  ApiOperation,
+  ApiTags,
+} from '@nestjs/swagger';
+import { Throttle } from '@nestjs/throttler';
 import {
   ChangeRoomStatusDto,
   CreateRoomDto,
@@ -30,6 +41,7 @@ export class RoomsController {
   constructor(
     private roomsService: RoomsService,
     private costService: RoomCostService,
+    private draftService: RoomDraftService,
   ) {}
 
   @Get()
@@ -79,6 +91,44 @@ export class RoomsController {
   @ApiOperation({ summary: 'Get all available amenities' })
   findAllAmenities() {
     return this.roomsService.findAllAmenities();
+  }
+
+  /**
+   * Soạn **bản nháp** tin đăng từ ảnh (`FR-ROOM-012`, `ENG-038`).
+   *
+   * `BR-ROOM-013` / `ADR-012`: máy chỉ đề xuất, chủ phòng sửa rồi tự bấm đăng —
+   * route này **không** tạo tin và **không** lưu ảnh.
+   *
+   * `BR-DATA-011`: ảnh được gửi sang Google Gemini, nên siết tần suất để một
+   * tài khoản không đốt hạn mức gọi mô hình của cả hệ thống.
+   */
+  @Post('draft-from-images')
+  @ApiOperation({
+    summary: 'Draft a listing from photos (AI, never publishes)',
+  })
+  @ApiBearerAuth()
+  @ApiConsumes('multipart/form-data')
+  @ApiBody({
+    schema: {
+      type: 'object',
+      properties: {
+        files: {
+          type: 'array',
+          items: { type: 'string', format: 'binary' },
+        },
+      },
+    },
+  })
+  @UseGuards(JwtGuard, LandlordGuard)
+  // API-008: mỗi lần soạn là một lượt gọi mô hình có phí
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  @UseInterceptors(
+    FilesInterceptor('files', MAX_DRAFT_IMAGES, {
+      limits: { fileSize: 5 * 1024 * 1024 },
+    }),
+  )
+  draftFromImages(@UploadedFiles() files: Express.Multer.File[]) {
+    return this.draftService.draftFromImages(files);
   }
 
   @Get(':id')

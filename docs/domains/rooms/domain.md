@@ -26,6 +26,7 @@ api:
   - GET /rooms/amenities
   - GET /rooms/:id
   - POST /rooms
+  - POST /rooms/draft-from-images
   - PUT /rooms/:id
   - DELETE /rooms/:id
   - POST /rooms/:id/report
@@ -67,6 +68,7 @@ phu_thuoc:
 | `FR-ROOM-008` | Báo tin xấu | hiện có | `rooms/rooms.report.ts` `reportRoom` |
 | `FR-ROOM-009` | Danh mục tiện nghi | hiện có | `rooms/rooms.service.ts` `findAllAmenities` |
 | `FR-ROOM-010` | Chuẩn hóa tên quận/phường khi lọc | hiện có | `rooms/rooms.district-map.ts` `normalizeSearchQuery`, `getDistrictSearchTerms` |
+| `FR-ROOM-012` | AI soạn **bản nháp** tin đăng từ ảnh (không tự đăng) | hiện có | `rooms/rooms.draft.service.ts` `draftFromImages`, lõi thuần ở `rooms/rooms.draft.ts` |
 | `FR-MONEY-001` | Tổng chi phí thuê/tháng | đề xuất | [features-roadmap.md](../../proposals/features-roadmap.md) đợt 2 |
 | `FR-PRICE-004` | Huy hiệu giá hợp lý trên trang phòng | đề xuất | [features-roadmap.md](../../proposals/features-roadmap.md) đợt 2 |
 | `FR-SEARCH-001` | Tìm theo thời gian đi làm | đề xuất | [features-roadmap.md](../../proposals/features-roadmap.md) đợt 4 |
@@ -246,11 +248,18 @@ Sự kiện Socket.io: không có.
 
 # 10. AI
 
-Module không tự gọi AI. Nó gọi `FakeListingService` (module `fraud`) — bộ luật điểm, không dùng mô hình ([ADR-012](../../architecture/decisions.md)).
+Module chỉ dùng AI cho **một** việc: soạn **bản nháp** tin đăng từ ảnh (`FR-ROOM-012`). Ngoài ra nó gọi `FakeListingService` (module `fraud`) — bộ luật điểm, không dùng mô hình ([ADR-012](../../architecture/decisions.md)).
 
 | Thành phần | Dùng cho | Đầu vào / đầu ra | Giới hạn an toàn | Mã BR / ADR |
 |---|---|---|---|---|
 | `FakeListingService` | Chấm tin đăng | phòng + chủ + ảnh trùng → điểm, trạng thái | điểm ≤ 100, `RENTED` không bị mở lại | `BR-FRAUD-001…005` |
+| `RoomDraftService` | Soạn bản nháp từ ảnh | ≤ 6 ảnh (JPEG/PNG/WebP) → `fields` gợi ý + `withheld` + `notice` | **không ghi CSDL**, không tự đăng, không đoán giá/địa chỉ, 10 lượt/phút/tài khoản | `BR-ROOM-013`, `BR-ROOM-014`, `BR-DATA-011` |
+
+Ba ràng buộc của `RoomDraftService`:
+
+- Gọi `AiService` của module `analytics` (không tự tạo client thứ hai — hai bản sao sẽ xoay vòng API key độc lập và không dùng chung cache ảnh).
+- Thiếu khoá AI, mô hình lỗi, hay trả chuỗi không đọc được: trả bản nháp **rỗng** kèm `aiUsed: false`, không ném `500`. AI hỏng không được chặn đường đăng tin (`BR-FRAUD-008` cùng tinh thần).
+- Ảnh nháp **không** tải lên Cloudinary: chúng chưa phải ảnh tin đăng. Chủ phòng xác nhận bản nháp rồi mới đi luồng `POST /upload/images` + `POST /rooms`.
 
 ---
 
@@ -300,6 +309,24 @@ Module không tự gọi AI. Nó gọi `FakeListingService` (module `fraud`) —
 | `AC-ROOM-004` | Tin `PENDING`/`HIDDEN`/`RENTED` không có trong `GET /rooms` | đơn vị | chưa |
 | `AC-ROOM-005` | Hai tin đồng thời cùng ảnh trùng chủ khác → tin sau bị gắn cờ | tích hợp | chưa |
 | `AC-ROOM-006` | `reportRoom` cùng người cùng phòng hai lần → lần hai bị chặn | đơn vị | chưa |
+| `AC-ROOM-027` | Mọi trường AI đề xuất đều gắn `suggested` + `needsConfirmation` | đơn vị | có |
+| `AC-ROOM-028` | Giá, cọc, địa chỉ do AI trả về bị vứt và nằm trong `withheld` kèm lý do | đơn vị | có |
+| `AC-ROOM-029` | Mức giá / số điện thoại lọt vào mô tả bị xoá khỏi bản nháp | đơn vị | có |
+| `AC-ROOM-030` | AI không trả về gì → bản nháp rỗng, `aiUsed = false` | đơn vị | có |
+| `AC-ROOM-031` | Bản nháp luôn kèm câu thông báo gửi ảnh ra ngoài | đơn vị | có |
+| `AC-ROOM-032` | `isAvailable()` phản ánh đúng có/không có khoá AI | đơn vị | có |
+| `AC-ROOM-033` | `generateVision` trả chuỗi rỗng khi chưa cấu hình khoá | đơn vị | có |
+| `AC-ROOM-034` | Đọc JSON của mô hình thành trường gợi ý kèm cờ xác nhận | đơn vị | có |
+| `AC-ROOM-035` | Soạn nháp không ghi vào CSDL, không tạo tin | đơn vị | có |
+| `AC-ROOM-036` | Chưa có khoá AI → bản nháp rỗng, không gọi mô hình | đơn vị | có |
+| `AC-ROOM-037` | Mô hình ném lỗi → bản nháp rỗng, không 500 | đơn vị | có |
+| `AC-ROOM-038` | Không ảnh hoặc quá 6 ảnh → 400 | đơn vị | có |
+| `AC-ROOM-039` | Định dạng ảnh không nhận → 400, không gửi mô hình | đơn vị | có |
+| `AC-ROOM-040` | Mô hình trả chuỗi không phải JSON → `aiUsed = false` | đơn vị | có |
+| `AC-ROOM-041` | `POST /rooms/draft-from-images` trả 201 và không tạo tin nào | tích hợp | có |
+| `AC-ROOM-042` | Phản hồi có `withheld` gồm giá, cọc, địa chỉ kèm lý do | tích hợp | có |
+| `AC-ROOM-043` | `notice` luôn nói rõ ảnh gửi Google và máy chỉ soạn nháp | tích hợp | có |
+| `AC-ROOM-044` | Mô hình lỗi: `aiUsed = false`, route không 500 | tích hợp | có |
 
 ---
 
@@ -314,4 +341,5 @@ Module không tự gọi AI. Nó gọi `FakeListingService` (module `fraud`) —
 | `FR-ROOM-006` | `BR-ROOM-004`, `BR-ROOM-010` | `AC-ROOM-002` | — | — |
 | `FR-ROOM-007` | `BR-ROOM-003`, `BR-ROOM-008` | — | — | — |
 | `FR-ROOM-008` | `BR-ROOM-009` | `AC-ROOM-006` | — | — |
+| `FR-ROOM-012` | `BR-ROOM-013`, `BR-ROOM-014`, `BR-DATA-011` | `AC-ROOM-027…044` | `ADR-012`, `LC-010` | — |
 | `FR-ROOM-005`, `FR-ROOM-009` | `BR-ROOM-002` | — | — | — |

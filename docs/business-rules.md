@@ -48,6 +48,8 @@ Sáu nguyên tắc dưới đây là khuôn áp cho mọi dòng. Gặp luồng m
 | `BR-ROOM-010` | Đăng lại hay sửa tin phải chấm lại gian lận; chủ có thể sửa để máy nâng `PENDING`/`HIDDEN` về `AVAILABLE` | `rooms`, `fraud` | `chưa code`; code: `rooms.write.ts` `createRoom`/`updateRoom` gọi `fakeListingService.analyzeRoom(id)` sau khi ghi |
 | `BR-ROOM-011` | Kết quả sắp xếp chỉ nhận `newest`, `price_asc`, `price_desc`, `rating`; giá trị khác rơi về `newest`; phân trang mặc định 10, `limit` 1–100, trang ≥ 1, tính `totalPages` | `rooms` | `chưa code`; code: `rooms.search.ts` `searchRooms` tra bảng `orderBy` và rơi về `createdAt desc`; DTO `SearchRoomDto` (`rooms/dto/room.dto.ts`) chỉ gắn `@IsString` cho `sortBy` (không `@IsIn`), có `@Min(1)` cho `page` và `@Min(1) @Max(100)` cho `limit` |
 | `BR-ROOM-012` | Giới hạn cứng số tin đang hiển thị (`AVAILABLE`): tối đa 10 tin với tài khoản đã xác minh (`isVerified = true`), 3 tin với tài khoản chưa xác minh; vượt ngưỡng trả `409` (`LC-009` đã chốt) | `rooms`, `users` | chưa code — triển khai ở `FR-ROOM-011` |
+| `BR-ROOM-013` | **Máy chỉ đề xuất, người duyệt** (`ADR-012`): mọi trường do AI điền trong bản nháp tin đăng phải mang nhãn "gợi ý" và cờ cần xác nhận; chủ phòng sửa rồi **tự bấm đăng**. Không có đường nào để AI tạo tin, không tự điền rồi lưu | `rooms` | đã code: `rooms.draft.ts` `toRoomDraft()` gắn `suggested: true` + `needsConfirmation: true` cho mọi trường; `RoomDraftService.draftFromImages()` **không gọi** `prisma.room.create/update`. E2E `AC-ROOM-041` kiểm số tin không đổi sau khi soạn nháp |
+| `BR-ROOM-014` | AI **không được đoán giá** (thuê, cọc, điện, nước) và **không được đoán địa chỉ**; giá/số điện thoại lọt vào tiêu đề hay mô tả do AI viết cũng bị xoá | `rooms` | đã code: `FORBIDDEN_DRAFT_FIELDS` (`price`/`address`/`deposit`) bị vứt khỏi kết quả và trả về trong `withheld` kèm lý do; `stripForbiddenMentions()` xoá giá/số điện thoại khỏi tiêu đề + mô tả; prompt có ràng buộc tương ứng. Test `AC-ROOM-028/029/042` |
 
 ## 3. Đánh giá
 
@@ -209,6 +211,7 @@ Nhóm này **chưa có code và chưa có bảng**. Mọi dòng đòi bảng m�
 | `BR-DATA-006` | Log không chứa mật khẩu, token, API key, số điện thoại, địa chỉ IP đầy đủ | mọi module | chưa code — `ai.service.ts` ghi 4 ký tự cuối của key (chấp nhận được); `chat.gateway.ts` còn `console.log` |
 | `BR-DATA-007` | Tài khoản đã xoá mềm (`isDeleted`) bị loại khỏi mọi danh sách công khai và không hiện trong kết quả tìm kiếm | `users`, `rooms`, `admin` | chưa code — `findAll` của phòng **không** lọc chủ đã bị khoá; `admin.service.ts` `getUsers` trả cả người đã xoá |
 | `BR-DATA-008` | Người dùng có quyền tải về và xóa/ẩn danh dữ liệu cá nhân (sau thời hạn lưu chứng từ khiếu nại), kèm chính sách quyền riêng tư công khai (`LC-010` đã chốt) | `users` | chưa code — hiện chỉ có xóa mềm tài khoản |
+| `BR-DATA-011` | Dữ liệu gửi ra dịch vụ ngoài (ảnh gửi Google Gemini để AI đọc) phải **nói rõ cho người dùng biết trước khi gửi**, trong chính sách và ngay tại chỗ bấm | `rooms`, `analytics` | đã code: `DRAFT_DATA_NOTICE` (`rooms.draft.ts`) do backend trả trong mọi phản hồi soạn nháp, nói rõ ảnh sang Google và máy chỉ soạn nháp; web hiện nguyên văn cạnh nút chọn ảnh. Test `AC-ROOM-031/043` |
 
 ## 12. Niềm tin và xác minh đã thuê
 

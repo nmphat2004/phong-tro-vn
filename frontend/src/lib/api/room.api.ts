@@ -38,6 +38,52 @@ export const createRoom = async (data: any) => {
 	return res.data;
 };
 
+/** Một trường AI đề xuất trong bản nháp (`FR-ROOM-012`). */
+export interface RoomDraftField {
+	field: 'title' | 'description' | 'type' | 'area' | 'amenities';
+	label: string;
+	value: string | number | string[];
+	/** `BR-ROOM-013`: luôn `true` — đây là gợi ý của máy, chưa phải sự thật. */
+	suggested: true;
+	/** `BR-ROOM-013`: luôn `true` — chủ phòng sửa/xác nhận rồi mới đăng. */
+	needsConfirmation: true;
+}
+
+/** Trường hệ thống **không** điền, kèm lý do (`BR-ROOM-014`). */
+export interface RoomDraftWithheld {
+	field: 'price' | 'address' | 'deposit';
+	label: string;
+	reason: string;
+}
+
+/** Bản nháp tin đăng từ ảnh — **không** phải tin đã tạo. */
+export interface RoomDraft {
+	fields: RoomDraftField[];
+	withheld: RoomDraftWithheld[];
+	/** `false` khi chưa cấu hình khoá AI hoặc mô hình không đọc được ảnh. */
+	aiUsed: boolean;
+	/** `BR-DATA-011`: câu nói ảnh được gửi ra ngoài — phải hiện nguyên văn. */
+	notice: string;
+}
+
+/**
+ * Nhờ máy soạn bản nháp từ ảnh (`FR-ROOM-012`).
+ *
+ * `BR-ROOM-013` / `ADR-012`: hàm này **không tạo tin** — BE trả bản nháp, chủ
+ * phòng sửa rồi mới gọi `createRoom`.
+ */
+export const draftRoomFromImages = async (
+	files: File[]
+): Promise<RoomDraft> => {
+	const form = new FormData();
+	for (const file of files) form.append('files', file);
+
+	const res = await api.post<RoomDraft>('/rooms/draft-from-images', form, {
+		headers: { 'Content-Type': 'multipart/form-data' },
+	});
+	return res.data;
+};
+
 export const getMyRoom = async () => {
 	const res = await api.get<Room[]>('/rooms/my-rooms');
 	return res.data;
