@@ -50,6 +50,9 @@ const FILTERS: { key: DisputeStatus | 'all'; label: string }[] = [
 	{ key: 'DISMISSED', label: M.filterDismissed },
 ];
 
+/** Số dòng mỗi trang — backend chặn trên 100. */
+const ITEMS_PER_PAGE = 20;
+
 /** Kết luận tối thiểu 20 ký tự — khớp ràng buộc backend (`BR-TRUST-008`). */
 const MIN_RESOLUTION = 20;
 
@@ -165,15 +168,21 @@ export default function AdminComplaintsPage() {
 	const [filter, setFilter] = useState<DisputeStatus | 'all'>('all');
 	const [onlyOverdue, setOnlyOverdue] = useState(false);
 	const [resolvingId, setResolvingId] = useState<string | null>(null);
+	const [page, setPage] = useState(1);
 
-	const { data: disputes = [], isLoading, isError } = useQuery({
-		queryKey: ['admin-disputes', filter, onlyOverdue],
+	const { data, isLoading, isError } = useQuery({
+		queryKey: ['admin-disputes', filter, onlyOverdue, page],
 		queryFn: () =>
 			getAdminDisputes({
 				...(filter === 'all' ? {} : { status: filter }),
 				onlyOverdue,
+				page,
+				limit: ITEMS_PER_PAGE,
 			}),
 	});
+
+	const disputes = data?.data ?? [];
+	const meta = data?.meta;
 
 	const reviewMutation = useMutation({
 		mutationFn: (id: string) => startDisputeReview(id),
@@ -205,7 +214,12 @@ export default function AdminComplaintsPage() {
 						key={item.key}
 						size='sm'
 						variant={filter === item.key ? 'default' : 'outline'}
-						onClick={() => setFilter(item.key)}>
+						onClick={() => {
+							setFilter(item.key);
+							// Đổi bộ lọc thì số trang đổi theo — giữ trang cũ sẽ ra
+							// trang trống hoặc nhảy cóc
+							setPage(1);
+						}}>
 						{item.label}
 					</Button>
 				))}
@@ -214,7 +228,10 @@ export default function AdminComplaintsPage() {
 					<Input
 						type='checkbox'
 						checked={onlyOverdue}
-						onChange={(event) => setOnlyOverdue(event.target.checked)}
+						onChange={(event) => {
+							setOnlyOverdue(event.target.checked);
+							setPage(1);
+						}}
 						className='w-4 h-4'
 					/>
 					{M.onlyOverdue}
@@ -368,6 +385,30 @@ export default function AdminComplaintsPage() {
 						</li>
 					))}
 				</ul>
+			)}
+
+			{/* Phân trang: bảng khiếu nại không tự xoá (`BR-TRUST-009`) nên chỉ
+			    phình ra; không phân trang thì mỗi lần mở là tải cả bảng. */}
+			{meta && meta.totalPages > 1 && (
+				<div className='flex items-center justify-center gap-2 pt-2'>
+					<Button
+						variant='outline'
+						size='sm'
+						disabled={page <= 1}
+						onClick={() => setPage((value) => Math.max(1, value - 1))}>
+						Trước
+					</Button>
+					<span className='text-sm text-muted-foreground px-2'>
+						Trang {meta.page} / {meta.totalPages} · {meta.total} khiếu nại
+					</span>
+					<Button
+						variant='outline'
+						size='sm'
+						disabled={page >= meta.totalPages}
+						onClick={() => setPage((value) => value + 1)}>
+						Tiếp
+					</Button>
+				</div>
 			)}
 		</div>
 	);

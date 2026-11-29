@@ -37,6 +37,8 @@ export class DisputesService {
     return listAdminDisputes(this.prisma, actor, {
       status: query.status,
       onlyOverdue: query.onlyOverdue,
+      page: query.page,
+      limit: query.limit,
     });
   }
 

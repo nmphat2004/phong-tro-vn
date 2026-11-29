@@ -72,15 +72,30 @@ export const openDispute = async (input: {
 /** Mô tả tối thiểu — khớp `MinLength(30)` của backend. */
 export const MIN_DISPUTE_DESCRIPTION = 30;
 
-/** Hàng chờ khiếu nại của admin (`GET /admin/disputes`), quá hạn lên đầu. */
+/** Kết quả có phân trang của hàng chờ admin. */
+export interface PaginatedDisputes {
+	data: Dispute[];
+	meta: { total: number; page: number; limit: number; totalPages: number };
+}
+
+/**
+ * Hàng chờ khiếu nại của admin (`GET /admin/disputes`).
+ *
+ * Phân trang ở backend: bảng khiếu nại không tự xoá (`BR-TRUST-009`) nên nó chỉ
+ * phình ra, và tải cả bảng mỗi lần mở trang là không chấp nhận được.
+ */
 export const getAdminDisputes = async (filter?: {
 	status?: DisputeStatus;
 	onlyOverdue?: boolean;
-}): Promise<Dispute[]> => {
-	const res = await api.get<Dispute[]>('/admin/disputes', {
+	page?: number;
+	limit?: number;
+}): Promise<PaginatedDisputes> => {
+	const res = await api.get<PaginatedDisputes>('/admin/disputes', {
 		params: {
 			...(filter?.status ? { status: filter.status } : {}),
 			...(filter?.onlyOverdue ? { onlyOverdue: true } : {}),
+			...(filter?.page ? { page: filter.page } : {}),
+			...(filter?.limit ? { limit: filter.limit } : {}),
 		},
 	});
 	return res.data;

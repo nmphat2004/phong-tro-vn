@@ -4,6 +4,19 @@ Mục mới nhất ở trên. Mẫu mục ở [update-rules.md](../../update-rul
 
 <!-- Thêm mục mới ngay dưới đây. -->
 
+### Phân trang hàng chờ khiếu nại của admin
+
+- Việc: `listAdminDisputes` lấy **toàn bộ** khiếu nại rồi mới lọc/sắp xếp trong bộ nhớ. Bảng khiếu nại không tự xoá (`BR-TRUST-009`) nên nó chỉ phình ra, và mỗi lần admin mở trang là một lần tải cả bảng.
+  - `page`/`limit` vào `AdminDisputeQueryDto` (`@IsInt`, `@Min(1)`, `@Max(100)` — nhận `limit=101` trả `400`).
+  - Điều kiện "quá hạn" (`status` còn mở **và** `dueAt < now`) **biểu diễn được bằng CSDL**, nên lọc và `count` đều làm ở đó rồi mới phân trang. Quan trọng: nếu lọc `overdue` trong bộ nhớ như trước thì số dòng mỗi trang sẽ **sai** — trang 1 có thể trả 3 dòng dù `limit` là 20.
+  - Trả `{ data, meta: { total, page, limit, totalPages } }` thay vì mảng trần. Đây là **đổi hợp đồng API**; E2E cũ đọc `Array.isArray(queue.body)` nên đỏ — đã sửa và thêm hai ca cho phân trang (`AC-DISPUTE-011/012`).
+  - Web: `getAdminDisputes` trả `PaginatedDisputes`, trang có nút Trước/Tiếp và tổng số. Đổi bộ lọc thì **reset về trang 1** — giữ trang cũ sau khi đổi bộ lọc sẽ ra trang trống hoặc nhảy cóc.
+- Mã: `FR-TRUST-001`, `BR-TRUST-007`, `BR-TRUST-009`; `AC-DISPUTE-011/012`; `SCR-ADMIN-06`
+- File: `backend/src/disputes/{disputes.rules.ts,disputes.service.ts,dto/dispute.dto.ts}`, `backend/test/disputes.e2e-spec.ts`, `frontend/src/lib/api/dispute.api.ts`, `frontend/src/app/(admin)/admin/complaints/page.tsx`
+- Kiểm: `npx tsc --noEmit` đạt (hai app); `npx eslint src --max-warnings=0` đạt; `npm run lint` 0 lỗi; `npm test` **692 test** đạt; `npm run test:e2e` backend **113/113** đạt; `npm run test:e2e` web **17/17** đạt; build hai app đạt. Đã mở `/admin/complaints` trên `npm run dev` bằng tài khoản admin thật: trang đọc được dữ liệu phân trang, không hiện lỗi tải.
+- Commit: `feat(admin): phân trang hàng chờ khiếu nại`
+- Còn lại: chưa có sắp xếp tuỳ chọn (chỉ theo hạn xử lý tăng dần) và chưa lọc theo khoảng ngày.
+
 ### Báo động nội bộ khi khiếu nại quá hạn 48 giờ (`BR-TRUST-007`)
 
 - Việc: quá hạn trước đây chỉ là cờ `overdue` trong hàng chờ `/admin/complaints` — admin phải **tự mở trang** mới thấy. Cam kết 48 giờ với người dùng mà việc trễ chỉ hiện khi có người tình cờ vào xem thì cam kết đó vô nghĩa.

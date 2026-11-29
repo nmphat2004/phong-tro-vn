@@ -28,7 +28,7 @@ Cột "Trạng thái" chú thích file đã có nhãn `// SCR:` đầu chưa; đ
 | SCR-ADMIN-03 | Quản lý tin đăng | `/admin/rooms` | `(admin)` | `admin` (`GET /admin/rooms`, `PUT /admin/rooms/:id/status`, `GET /admin/rooms/:id/fraud`, `DELETE /admin/rooms/:id`) | 366 dòng, lớn nhất trong `(admin)` |
 | SCR-ADMIN-04 | Kiểm duyệt đánh giá | `/admin/reviews` | `(admin)` | `admin` (`GET /admin/reviews`, `GET /admin/reviews/:id/fraud`, `PUT /admin/reviews/:id/status`, `DELETE`) | |
 | SCR-ADMIN-05 | Xử lý báo cáo | `/admin/reports` | `(admin)` | `admin` (`GET /admin/reports`, `PUT /admin/reports/:id/status`, `PUT /admin/rooms/:id/status`) | |
-| SCR-ADMIN-06 | Hàng chờ khiếu nại + SLA | `/admin/complaints` | `(admin)` | `disputes` (`GET /admin/disputes`, `PUT /admin/disputes/:id/review`, `PUT /admin/disputes/:id/resolve`) | **đã có** (`FR-TRUST-001`): lọc theo trạng thái + "chỉ việc quá hạn", cờ quá hạn **do backend tính** kèm số giờ (`BR-TRUST-007`), nhật ký `dispute_events`, form kết luận bắt buộc lý do ≥ 20 ký tự + căn cứ (`BR-TRUST-008`), không có nút xoá (`BR-TRUST-009`). Có mục menu "Khiếu nại". |
+| SCR-ADMIN-06 | Hàng chờ khiếu nại + SLA | `/admin/complaints` | `(admin)` | `disputes` (`GET /admin/disputes`, `PUT /admin/disputes/:id/review`, `PUT /admin/disputes/:id/resolve`) | **đã có** (`FR-TRUST-001`): lọc theo trạng thái + "chỉ việc quá hạn", cờ quá hạn **do backend tính** kèm số giờ (`BR-TRUST-007`), nhật ký `dispute_events`, form kết luận bắt buộc lý do ≥ 20 ký tự + căn cứ (`BR-TRUST-008`), không có nút xoá (`BR-TRUST-009`), **phân trang 20 dòng/trang** (backend lọc `overdue` bằng CSDL nên số dòng mỗi trang đúng). Có mục menu "Khiếu nại". |
 
 ## 2. Layout, màn thiếu và màn đề xuất
 

@@ -155,42 +155,76 @@ export async function listMyDisputes(
  *
  * `BR-TRUST-007`: quá hạn xếp lên đầu để không bị bỏ quên — cam kết 48 giờ mà
  * không ai thấy việc trễ thì cam kết vô nghĩa.
+ *
+ * **Phân trang ở tầng CSDL, không lọc rồi cắt trong bộ nhớ.** Trước đây hàm này
+ * lấy **toàn bộ** khiếu nại rồi mới lọc/sắp xếp; bảng khiếu nại không tự xoá
+ * (`BR-TRUST-009`) nên nó chỉ phình ra, và mỗi lần mở trang admin là một lần tải
+ * cả bảng.
+ *
+ * Điều kiện "quá hạn" (`status` còn mở **và** `dueAt < now`) diễn đạt được bằng
+ * CSDL nên lọc và đếm đều làm ở đó; `overdueInfo()` vẫn tính lại trên từng dòng
+ * để trả `hoursUntilDue` cho web.
  */
 export async function listAdminDisputes(
   prisma: PrismaService,
   actor: DisputeActor,
-  filter: { status?: DisputeStatus; onlyOverdue?: boolean } = {},
+  filter: {
+    status?: DisputeStatus;
+    onlyOverdue?: boolean;
+    page?: number;
+    limit?: number;
+  } = {},
 ) {
   if (!can(actor, CAPABILITIES.REVIEW_MODERATE)) {
     throw new ForbiddenException('Chỉ admin xem được hàng chờ khiếu nại');
   }
 
-  const where: Prisma.DisputeWhereInput = filter.status
-    ? { status: filter.status }
-    : {};
+  const page = Math.max(1, filter.page ?? 1);
+  const limit = Math.min(100, Math.max(1, filter.limit ?? 20));
+  const now = new Date();
 
-  const disputes = await prisma.dispute.findMany({
-    where,
-    include: {
-      room: { select: { id: true, title: true } },
-      openedBy: { select: { id: true, fullName: true, email: true } },
-      against: { select: { id: true, fullName: true, email: true } },
-      events: { orderBy: { createdAt: 'desc' }, take: 10 },
+  // "Quá hạn" = còn mở và đã qua hạn. Biểu diễn được bằng CSDL nên lọc được
+  // trước khi phân trang — nếu lọc trong bộ nhớ thì số dòng mỗi trang sẽ sai.
+  const overdueWhere: Prisma.DisputeWhereInput = {
+    status: { in: ['OPEN', 'IN_REVIEW'] },
+    dueAt: { lt: now },
+  };
+
+  const where: Prisma.DisputeWhereInput = filter.onlyOverdue
+    ? overdueWhere
+    : filter.status
+      ? { status: filter.status }
+      : {};
+
+  const [total, disputes] = await Promise.all([
+    prisma.dispute.count({ where }),
+    prisma.dispute.findMany({
+      where,
+      include: {
+        room: { select: { id: true, title: true } },
+        openedBy: { select: { id: true, fullName: true, email: true } },
+        against: { select: { id: true, fullName: true, email: true } },
+        events: { orderBy: { createdAt: 'desc' }, take: 10 },
+      },
+      // Quá hạn trước (hạn cũ nhất lên đầu), rồi tới hạn gần nhất
+      orderBy: { dueAt: 'asc' },
+      skip: (page - 1) * limit,
+      take: limit,
+    }),
+  ]);
+
+  return {
+    data: disputes.map((dispute) => ({
+      ...dispute,
+      ...overdueInfo(dispute, now),
+    })),
+    meta: {
+      total,
+      page,
+      limit,
+      totalPages: Math.max(1, Math.ceil(total / limit)),
     },
-    orderBy: { dueAt: 'asc' },
-  });
-
-  const withOverdue = disputes.map((dispute) => ({
-    ...dispute,
-    ...overdueInfo(dispute),
-  }));
-
-  const rows = filter.onlyOverdue
-    ? withOverdue.filter((dispute) => dispute.overdue)
-    : withOverdue;
-
-  // Quá hạn luôn lên đầu
-  return rows.sort((a, b) => Number(b.overdue) - Number(a.overdue));
+  };
 }
 
 /**

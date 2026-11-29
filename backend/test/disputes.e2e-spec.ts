@@ -217,13 +217,47 @@ describe('Khiếu nại (FR-TRUST-001, e2e)', () => {
         .get('/admin/disputes')
         .set('Authorization', `Bearer ${adminToken}`)
         .expect(200);
-      expect(Array.isArray(queue.body)).toBe(true);
+      // Đã phân trang: hàng chờ trả `{ data, meta }`, không phải mảng trần
+      expect(Array.isArray(queue.body.data)).toBe(true);
+      expect(typeof queue.body.meta.total).toBe('number');
+      expect(queue.body.meta.page).toBe(1);
 
       const reviewed = await request(http)
         .put(`/admin/disputes/${disputeId}/review`)
         .set('Authorization', `Bearer ${adminToken}`)
         .expect(200);
       expect(reviewed.body.status).toBe('IN_REVIEW');
+    }, 30_000);
+
+    // Phân trang ở CSDL, không lọc rồi cắt trong bộ nhớ
+    it('AC-DISPUTE-011 (e2e): hàng chờ phân trang được và tôn trọng limit', async () => {
+      if (!adminToken) {
+        expect(true).toBe(true);
+        return;
+      }
+
+      const firstPage = await request(http)
+        .get('/admin/disputes')
+        .query({ page: 1, limit: 1 })
+        .set('Authorization', `Bearer ${adminToken}`)
+        .expect(200);
+
+      expect((firstPage.body.data as unknown[]).length).toBeLessThanOrEqual(1);
+      expect(firstPage.body.meta.limit).toBe(1);
+      expect(firstPage.body.meta.totalPages).toBeGreaterThanOrEqual(1);
+    }, 30_000);
+
+    it('AC-DISPUTE-012 (e2e): limit vượt 100 bị từ chối', async () => {
+      if (!adminToken) {
+        expect(true).toBe(true);
+        return;
+      }
+
+      await request(http)
+        .get('/admin/disputes')
+        .query({ limit: 101 })
+        .set('Authorization', `Bearer ${adminToken}`)
+        .expect(400);
     }, 30_000);
 
     // REQ: BR-TRUST-008 (kết luận + căn cứ bắt buộc)

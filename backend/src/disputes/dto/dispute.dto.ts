@@ -5,10 +5,13 @@ import {
   ArrayMaxSize,
   IsArray,
   IsEnum,
+  IsInt,
   IsNotEmpty,
   IsOptional,
   IsString,
   IsUUID,
+  Max,
+  Min,
   MinLength,
 } from 'class-validator';
 
@@ -79,4 +82,25 @@ export class AdminDisputeQueryDto {
   @IsOptional()
   @Type(() => Boolean)
   onlyOverdue?: boolean;
+
+  // Phân trang: bảng khiếu nại chỉ phình theo thời gian, không tự xoá
+  // (`BR-TRUST-009`), nên phải có cách giới hạn số dòng trả về.
+  @ApiProperty({ required: false, example: 1, description: 'Trang, từ 1' })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  page?: number;
+
+  @ApiProperty({
+    required: false,
+    example: 20,
+    description: 'Số dòng mỗi trang',
+  })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(100)
+  limit?: number;
 }
