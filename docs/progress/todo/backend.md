@@ -24,6 +24,32 @@ Cột "Điều kiện" nói khi nào được bắt đầu. Cột "Liên quan" d
 | ENG-016 | ~~Không lưu kết quả chấm gian lận~~ — đã có bảng `fraud_scores` + `FraudScoreService`; admin đọc bản mới nhất bằng một truy vấn thay vì chấm lại toàn bộ ([done/backend/fraud.md](../done/backend/fraud.md)). Còn lại: job dọn dòng cũ và job đối soát định kỳ (`API-003`) | Khi bảng phình | [data-model.md](../../architecture/data-model.md) |
 | ENG-017 | ~~Trọng số và ngưỡng viết cứng ở hai service~~ — đã gom vào `src/fraud/fraud.config.ts`, và ngưỡng quyết định (flag/reject) đọc được từ `FRAUD_FLAG_SCORE`/`FRAUD_REJECT_SCORE` không cần deploy lại ([done/backend/fraud.md](../done/backend/fraud.md)). Còn lại: trọng số từng luật vẫn là hằng số | Khi cần chỉnh trọng số không deploy | `fake-listing.service.ts`, `fake-review.service.ts` |
 
+## 1b. Tính năng theo lộ trình (`FR-`)
+
+Mười tám tính năng trong [features-roadmap.md](../../proposals/features-roadmap.md) chưa có dòng code. Thứ tự dưới đây theo mục "Thứ tự làm" của roadmap; cột "Điều kiện" là điều kiện chặn thật, không phải gợi ý.
+
+| Mã | Việc | Điều kiện | Liên quan |
+|---|---|---|---|
+| ENG-020 | **`FR-TRUST-002`** Sổ xác minh "đã thuê": hôm nay `reviews.service.ts` luôn gán `rentalVerified: true` khi có hội thoại, nên nhãn "đã thuê" không có nghĩa. Cần ba mức theo `LC-007`: (1) đã nhắn tin, (2) chủ phòng xác nhận đã cho thuê, (3) hai bên xác nhận — chỉ mức 2–3 được gắn huy hiệu (`BR-TRUST-001…003`) | `LC-007` đã chốt | `reviews.service.ts`, `BR-REVIEW-002` |
+| ENG-021 | **`FR-TRUST-001`** Khiếu nại và cam kết thời gian xử lý: người dùng gửi khiếu nại (không phải báo cáo tin), hệ thống ghi mốc hạn xử lý, admin đóng khiếu nại. Cần mã `BR-ADMIN-005` | `LC-010`, `LC-011` đã chốt; sau `ENG-020` | `admin` module |
+| ENG-022 | **`FR-TRUST-003`** Uy tín chủ phòng: điểm tổng hợp từ số tin đã cho thuê (mức 2–3 của `ENG-020`), số đánh giá, thời gian phản hồi, số khiếu nại đã xử lý. **Chặn bởi `ENG-020` + `ENG-021`** — không có dữ liệu "đã thuê thật" thì điểm vô nghĩa | Sau `ENG-020`, `ENG-021` | `docs/domains/users/` |
+| ENG-023 | **`FR-ROOM-011`** Giới hạn số tin theo mức xác minh (`BR-ROOM-012`): đếm tin đang hoạt động của chủ phòng, chặn tạo tin mới khi vượt hạn mức của mức xác minh hiện tại | `LC-009` đã chốt; sau `ENG-020` (cần biết mức xác minh) | `rooms.write.ts` |
+| ENG-024 | **`FR-UPLOAD-007`** Kiểm ảnh EXIF (toạ độ chụp so với địa chỉ tin) và phát hiện ảnh trùng giữa các tin (đã có một phần trong `fake-listing.service.ts`, cần tách thành kiểm ảnh thật + lưu kết quả) | `ENG-001` đã xong | `upload`, `fraud` |
+| ENG-025 | **`FR-MONEY-001` (phần còn lại)** Bảng `room_cost_items` (`roomId`, `kind`, `amount`, `unit`, `note`) + enum `CostKind` (`RENT`, `ELECTRICITY`, `WATER`, `INTERNET`, `PARKING`, `MANAGEMENT`, `GARBAGE`, `OTHER`) + `GET /rooms/:id/cost-breakdown`. Hiện web chỉ cộng thuê + cọc, nên người thuê **chưa biết tổng chi phí thật** — đúng bài toán của spec | `packages/money` đã có | `docs/proposals/features-roadmap.md` mục 2.1 |
+| ENG-026 | **`FR-PRICE-004`** Huy hiệu giá hợp lý: bảng `price_estimates` lưu kết quả ước lượng để không tính lại mỗi lần xem; gắn nhãn "thấp hơn/hợp lý/cao hơn vùng" kèm `n=` và ngày tính. `BR-PRICE-009` (phải kèm số mẫu), `BR-PRICE-010` (dưới 5 mẫu thì không hiện nhãn) | `LC-012` đã chốt | `analytics/price-estimator.service.ts` |
+| ENG-027 | **`FR-MONEY-002`** Cảnh báo giảm giá: khi chủ phòng hạ giá tin, tạo thông báo cho người đã lưu tin. Cần lỗi "bật/tắt thông báo theo loại" đang hỏng | Lỗi tuỳ chọn thông báo (xem mục 3) | `notifications` |
+| ENG-028 | **`FR-LEASE-002`** Biên bản nhận phòng: bảng `handover_records` (`leaseId`, ảnh tình trạng từng phòng/thiết bị, chỉ số đầu kỳ, tình trạng ghi chú, mốc hai bên xác nhận). `BR-LEASE-005`: **chứng từ bắt buộc** trước khi được trừ cọc vì hư hỏng — không có biên bản thì `ENG-029` không được trừ | Sau `FR-LEASE-001…003` (đã xong) | `docs/domains/` |
+| ENG-029 | **`FR-LEASE-004`** Phiếu sửa chữa: bảng `repair_requests` (`leaseId`, `description`, `images`, `status`, mốc hai bên xác nhận), API cho người thuê gửi và chủ phòng cập nhật | Sau `ENG-028` | `docs/domains/chat/` |
+| ENG-030 | **`FR-LEASE-005`** Tất toán trả phòng: số trả lại = cọc − điện/nước còn nợ − hư hỏng có biên bản (`BR-LEASE-003`); số còn nợ không vượt quá cọc. **Chặn bởi `ENG-028`** vì thiệt hại phải có chứng từ (`BR-LEASE-005`) | Sau `ENG-028` | `lease` module |
+| ENG-031 | **`FR-MONEY-003`** Chuẩn điện nước theo quận: gom đơn giá điện/nước đã ẩn danh theo quận, công bố trung vị khi `n ≥ 30` (`BR-MONEY-011`), không công bố theo phòng (`BR-DATA-009`) | Sau `ENG-025`, `ENG-028` (cần dữ liệu hoá đơn) | `analytics` |
+| ENG-032 | **`FR-SEARCH-001`** Ước lượng thời gian đi làm: tính từ toạ độ tin tới điểm đích, có cache theo cặp toạ độ | `LC-003` đã chốt (`ADR-010`) | `analytics` |
+| ENG-033 | **`FR-SEARCH-002`** Gần trường: khoảng cách tới danh sách trường đại học, lọc và sắp xếp theo khoảng cách | `ENG-032` (dùng chung phần tính khoảng cách) | `rooms.search.ts` |
+| ENG-034 | **`FR-REC-009`** So sánh 4 phòng: chọn tối đa 4 tin, bảng so sánh giá/diện tích/tiện nghi/khoảng cách | `ENG-032` | `SCR-ROOM-02` |
+| ENG-035 | **`FR-REC-008`** Lưu tìm kiếm và cảnh báo phòng mới: bảng `saved_searches` (điều kiện lọc dạng JSONB), job so khớp tin mới rồi tạo thông báo | `ENG-027` (cần thông báo theo loại chạy đúng) | `recommendation` |
+| ENG-036 | **`FR-REC-007`** Ghép người ở ghép: khai nhu cầu ở ghép, gợi ý cặp theo ngân sách/khu vực/giới tính. **Chặn bởi `ENG-020`** (cần biết ai đã thuê thật) và `ENG-022` (uy tín) | Sau `ENG-020`, `ENG-022` | `docs/domains/rooms/` |
+| ENG-037 | **`FR-REVIEW-011`** Hỏi đáp trên đánh giá: bảng `review_questions` + `review_answers`, chỉ chủ phòng của phòng đó trả lời được, một câu hỏi một trả lời | `ENG-001` đã xong | `reviews` module |
+| ENG-038 | **`FR-ROOM-012`** AI soạn tin từ ảnh: gửi ảnh, `AiService` (đã có `@google/generative-ai`) sinh tiêu đề + mô tả nháp, người dùng sửa trước khi đăng. **Không tự đăng** | `LC-010` đã chốt; `ENG-012` (thiếu khoá AI làm sập backend) phải sửa trước | `ai.service.ts` |
+
 ## 2. Dữ liệu và CSDL (`API`)
 
 | Mã | Việc | Điều kiện | Liên quan |
