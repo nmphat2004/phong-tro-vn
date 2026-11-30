@@ -239,7 +239,14 @@ export async function confirmSettlement(
   const settlement = await prisma.leaseSettlement.findUnique({
     where: { id: settlementId },
     include: {
-      lease: { select: { id: true, landlordId: true, renterId: true } },
+      lease: {
+        select: {
+          id: true,
+          roomId: true,
+          landlordId: true,
+          renterId: true,
+        },
+      },
     },
   });
   if (!settlement) throw new NotFoundException('Settlement not found');
@@ -289,12 +296,26 @@ export async function confirmSettlement(
     include: { lease: { select: { deposit: true } } },
   });
 
-  // Đủ hai bên xác nhận thì đóng hợp đồng và ẩn tin (spec: "chốt thì đóng hợp
-  // đồng, ẩn tin")
+  /**
+   * Đủ hai bên xác nhận thì đóng hợp đồng **và ẩn tin** (`ENG-030`).
+   *
+   * **Vì sao phải ẩn tin:** trước đây comment ghi "ẩn tin" nhưng code **chỉ đóng
+   * hợp đồng**. Hệ quả: phòng đã trả vẫn nằm trong danh sách tìm kiếm với
+   * trạng thái sẵn có, nên người thuê mới gọi hỏi một phòng không còn — và chủ
+   * phòng phải tự vào sửa trạng thái, việc mà hệ thống biết chắc phải làm.
+   *
+   * Chỉ đổi tin còn `RENTED` sang `AVAILABLE`: nếu chủ phòng đã tự đặt `HIDDEN`
+   * (đang sửa tin) thì **không ghi đè** — họ có ý định riêng.
+   */
   if (complete) {
     await prisma.leaseContract.update({
       where: { id: settlement.lease.id },
       data: { status: 'ENDED' },
+    });
+
+    await prisma.room.updateMany({
+      where: { id: settlement.lease.roomId, status: 'RENTED' },
+      data: { status: 'AVAILABLE' },
     });
   }
 

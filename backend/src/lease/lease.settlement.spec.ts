@@ -60,6 +60,8 @@ describe('lease.settlement (FR-LEASE-005)', () => {
         delete: jest.fn().mockResolvedValue({}),
       },
       dispute: { count: jest.fn().mockResolvedValue(0) },
+      // `ENG-030`: chốt tất toán thì ẩn tin (đang `RENTED` → `AVAILABLE`)
+      room: { updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
       ...overrides,
     } as unknown as PrismaService;
   }
@@ -249,6 +251,7 @@ describe('lease.settlement (FR-LEASE-005)', () => {
             status: 'DRAFT',
             lease: {
               id: 'lease1',
+              roomId: 'room1',
               landlordId: 'owner1',
               renterId: 'renter1',
             },
@@ -300,6 +303,55 @@ describe('lease.settlement (FR-LEASE-005)', () => {
         where: { id: 'lease1' },
         data: { status: 'ENDED' },
       });
+    });
+
+    /**
+     * `ENG-030`: comment cũ ghi "ẩn tin" nhưng code **chỉ đóng hợp đồng**. Phòng
+     * đã trả vẫn nằm trong danh sách tìm kiếm với trạng thái sẵn có, nên người
+     * thuê mới gọi hỏi một phòng không còn.
+     */
+    it('AC-SETTLE-020: chốt tất toán thì ẩn tin đang RENTED', async () => {
+      const prisma = prismaWithSettlement({
+        landlordConfirmedAt: new Date('2027-12-01'),
+      });
+
+      await confirmSettlement(prisma, 'st1', renter);
+
+      const roomUpdate = (
+        prisma as unknown as { room: { updateMany: jest.Mock } }
+      ).room.updateMany;
+      expect(roomUpdate).toHaveBeenCalledWith({
+        where: { id: 'room1', status: 'RENTED' },
+        data: { status: 'AVAILABLE' },
+      });
+    });
+
+    // Không ghi đè lựa chọn riêng của chủ phòng
+    it('AC-SETTLE-021: chỉ ẩn tin đang RENTED, không đụng HIDDEN', async () => {
+      const prisma = prismaWithSettlement({
+        landlordConfirmedAt: new Date('2027-12-01'),
+      });
+
+      await confirmSettlement(prisma, 'st1', renter);
+
+      const roomUpdate = (
+        prisma as unknown as { room: { updateMany: jest.Mock } }
+      ).room.updateMany;
+      // Điều kiện `status: 'RENTED'` trong `where` chính là điều bảo vệ này
+      const where = roomUpdate.mock.calls[0][0].where as { status: string };
+      expect(where.status).toBe('RENTED');
+    });
+
+    // Một bên xác nhận thì CHƯA ẩn tin
+    it('AC-SETTLE-022: chưa đủ hai bên thì chưa ẩn tin', async () => {
+      const prisma = prismaWithSettlement();
+
+      await confirmSettlement(prisma, 'st1', renter);
+
+      const roomUpdate = (
+        prisma as unknown as { room: { updateMany: jest.Mock } }
+      ).room.updateMany;
+      expect(roomUpdate).not.toHaveBeenCalled();
     });
 
     // REQ: BR-LEASE-013 (còn khiếu nại mở thì chưa chốt được)

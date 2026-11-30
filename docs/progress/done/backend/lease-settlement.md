@@ -4,6 +4,18 @@ Mục mới nhất ở trên. Mẫu mục ở [update-rules.md](../../update-rul
 
 <!-- Thêm mục mới ngay dưới đây. -->
 
+### Chốt tất toán thì ẩn tin (`ENG-030`)
+
+- Việc: comment trong `confirmSettlement` ghi "chốt thì đóng hợp đồng **và ẩn tin**", nhưng code **chỉ đóng hợp đồng**. Hệ quả: phòng đã trả vẫn nằm trong danh sách tìm kiếm với trạng thái sẵn có, nên người thuê mới gọi hỏi một phòng không còn — và chủ phòng phải tự vào sửa trạng thái, việc mà hệ thống biết chắc phải làm.
+  - Đủ hai bên xác nhận thì `room.updateMany({ where: { id, status: 'RENTED' }, data: { status: 'AVAILABLE' } })`.
+  - **Chỉ ẩn tin đang `RENTED`**: nếu chủ phòng đã tự đặt `HIDDEN` (đang sửa tin) thì không ghi đè — họ có ý định riêng. Điều kiện `status: 'RENTED'` trong `where` chính là điều bảo vệ này, nên có test riêng cho nó.
+  - Phải thêm `roomId` vào `select` của `leaseSettlement.findUnique` — trước đó không lấy nên `lease.roomId` là `undefined`.
+- Mã: `ENG-030`, `FR-LEASE-005`; `AC-SETTLE-020/021/022`
+- File: `backend/src/lease/{lease.settlement.ts,lease.settlement.spec.ts}`
+- Kiểm: `npx tsc --noEmit` đạt; `npx eslint src --max-warnings=0` đạt; `npm test` **748 test** đạt; `npx nest build` đạt. Test cũ `AC-SETTLE-006` đỏ vì mock thiếu `room.updateMany` — đúng là hành vi mới, đã thêm mock.
+- Commit: `fix(lease): chốt tất toán thì ẩn tin đang cho thuê`
+- Còn lại: chưa thông báo cho người đã lưu tin biết phòng đã cho thuê xong
+
 ### Tất toán trả phòng, chặn trừ vô căn cứ (DeepSeek Harness)
 
 - Việc: `FR-LEASE-005` / `ENG-030`. **Bài toán thật:** lúc trả phòng hai bên cãi nhau về cọc, không có bản tính nào cả hai đồng ý. Đã thêm bảng `lease_settlements` (`depositHeld`, `unpaidUtilities`, `damages` JSONB, `damageTotal`, `refundAmount`, `status`, hai mốc xác nhận) + `GET/POST /lease/:id/settlement`, `PUT /lease/settlements/:id/confirm`.

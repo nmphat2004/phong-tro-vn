@@ -54,7 +54,10 @@ export function isOverQuota(used: number, limit: number): boolean {
 export function quotaMessage(quota: RoomQuota): string {
   const guide = quota.isVerified
     ? 'Hãy ẩn hoặc đánh dấu đã cho thuê bớt tin cũ để đăng tin mới.'
-    : 'Xác minh số điện thoại để nâng hạn mức lên 10 tin, hoặc ẩn bớt tin cũ.';
+    : // `ENG-023`: phải nói ĐÚNG kênh xác minh. Trước đây câu này ghi "xác minh
+      // số điện thoại", nhưng hệ thống chỉ xác minh **email** — người dùng đi
+      // tìm ô nhập số điện thoại mà không có, rồi bỏ cuộc với hạn mức 3 tin.
+      'Xác minh email trong trang cá nhân (tab "Xác minh") để nâng hạn mức lên 10 tin, hoặc ẩn bớt tin cũ.';
 
   return (
     `Bạn đang có ${quota.used}/${quota.limit} tin hiển thị (hạn mức cho tài khoản ` +

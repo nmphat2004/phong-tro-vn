@@ -4,6 +4,18 @@ Mục mới nhất ở trên. Mẫu mục ở [update-rules.md](../../update-rul
 
 <!-- Thêm mục mới ngay dưới đây. -->
 
+### Câu hướng dẫn nêu SAI kênh xác minh (`ENG-023`)
+
+- Việc: `quotaMessage()` hướng dẫn "Xác minh **số điện thoại** để nâng hạn mức lên 10 tin", nhưng hệ thống **chỉ xác minh email** (`ENG-039`). Người dùng bị chặn ở 3 tin đi tìm ô nhập số điện thoại mà không có ở đâu cả, rồi bỏ cuộc — hạn mức thành lý do để họ rời nền tảng.
+  - Sửa thành: `Xác minh email trong trang cá nhân (tab "Xác minh") để nâng hạn mức lên 10 tin, hoặc ẩn bớt tin cũ.` — có cả **đường dẫn cụ thể** để bấm vào đâu.
+  - **Test cũ khẳng định đúng câu sai** (`rejects.toThrow(/Xác minh số điện thoại/)`), nên sửa test chính là sửa lỗi. Thêm `not.toThrow(/số điện thoại/)` để nó không quay lại.
+  - Web đã ghi đúng ("Xác minh email") từ trước — chỉ backend sai, tức hai bên nói hai câu khác nhau cho cùng một tình huống.
+- Mã: `ENG-023`, `BR-ROOM-012`; `AC-QUOTA-020`
+- File: `backend/src/rooms/{rooms.quota.ts,rooms.quota.spec.ts}`
+- Kiểm: `npx tsc --noEmit` đạt; `npx eslint src --max-warnings=0` đạt; `npm test` **748 test** đạt; `npx nest build` đạt
+- Commit: `fix(lease): chốt tất toán thì ẩn tin đang cho thuê`
+- Còn lại: nếu chốt làm SMS (`LC-009`) thì thêm kênh thật, không chỉ đổi câu chữ
+
 ### Giới hạn cứng số tin theo mức xác minh (DeepSeek Harness)
 
 - Việc: `FR-ROOM-011` / `ENG-023`. Trước đây `fake-listing.service.ts` chỉ **trừ điểm** khi chủ đăng dồn dập — tức là **vẫn cho đăng**, trong khi giao diện ghi "Đăng tin miễn phí" không giới hạn. Người dùng hiểu sai rồi bị gắn cờ gian lận mà không biết vì sao. Nay có **giới hạn cứng** `BR-ROOM-012`: 3 tin đang hiển thị với tài khoản chưa xác minh, 10 tin với tài khoản đã xác minh; vượt thì `409` kèm hướng dẫn tăng hạn mức. Kiểm trong `createRoom` trước khi tạo; `GET /rooms/quota` trả `{ used, limit, remaining, isVerified, verificationLevel }` cho màn `/post`.

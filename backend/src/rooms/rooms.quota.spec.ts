@@ -155,8 +155,17 @@ describe('rooms.quota (FR-ROOM-011)', () => {
         /3\/3/,
       );
 
+      /**
+       * `ENG-023`: câu này từng ghi "xác minh **số điện thoại**", nhưng hệ thống
+       * chỉ xác minh **email**. Người dùng đi tìm ô nhập số điện thoại mà không
+       * có, rồi bỏ cuộc với hạn mức 3 tin. Test cũ khẳng định đúng câu sai ấy —
+       * nên sửa test này chính là sửa lỗi.
+       */
       await expect(assertCanCreateRoom(prisma, 'owner1')).rejects.toThrow(
-        /Xác minh số điện thoại/,
+        /Xác minh email/,
+      );
+      await expect(assertCanCreateRoom(prisma, 'owner1')).rejects.not.toThrow(
+        /số điện thoại/,
       );
     });
 
@@ -195,7 +204,9 @@ describe('rooms.quota (FR-ROOM-011)', () => {
 
       expect(message).toContain('3/3');
       expect(message).toContain('chưa xác minh');
-      expect(message).toContain('Xác minh số điện thoại');
+      // `ENG-023`: kênh xác minh thật là EMAIL, không phải số điện thoại
+      expect(message).toContain('Xác minh email');
+      expect(message).not.toContain('số điện thoại');
     });
 
     it('tài khoản đã xác minh được hướng dẫn ẩn bớt tin cũ', () => {
