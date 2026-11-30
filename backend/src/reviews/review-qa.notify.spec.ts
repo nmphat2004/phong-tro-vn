@@ -22,6 +22,8 @@ describe('Duyệt hỏi đáp báo cho người viết (ENG-037)', () => {
           reviewId: 'r1',
           content: 'Phòng này cách âm thế nào ạ?',
           status: 'APPROVED',
+          // `ENG-037`: cần roomId để thông báo trỏ đúng tin
+          review: { roomId: 'room-1' },
         }),
       },
       reviewAnswer: {
@@ -30,6 +32,7 @@ describe('Duyệt hỏi đáp báo cho người viết (ENG-037)', () => {
           authorId: 'owner1',
           content: 'Cách âm khá tốt, mình ở tầng 3 không nghe gì.',
           status: 'APPROVED',
+          question: { id: 'q1', reviewId: 'r1', review: { roomId: 'room-1' } },
         }),
       },
       notification: {
@@ -71,6 +74,7 @@ describe('Duyệt hỏi đáp báo cho người viết (ENG-037)', () => {
       reviewId: 'r1',
       content: 'Số điện thoại chủ là gì?',
       status: 'REJECTED',
+      review: { roomId: 'room-1' },
     });
 
     await moderateQuestion(prisma, 'q1', admin, 'REJECTED');
@@ -130,5 +134,39 @@ describe('Duyệt hỏi đáp báo cho người viết (ENG-037)', () => {
       prisma as unknown as { notification: { create: jest.Mock } }
     ).notification.create;
     expect(create).not.toHaveBeenCalled();
+  });
+
+  /**
+   * `ENG-037`: link phải dẫn tới **đúng chỗ**.
+   *
+   * Trước đây là `/rooms?review=<id>` — `/rooms` **không** đọc `?review=`, nên
+   * bấm vào chỉ ra danh sách tin: người dùng không thấy câu của mình đâu và
+   * tưởng thông báo sai.
+   */
+  it('AC-QA-045: link trỏ tới trang chi tiết tin, không phải danh sách', async () => {
+    const prisma = makePrisma();
+
+    await moderateQuestion(prisma, 'q1', admin, 'APPROVED');
+
+    const create = (
+      prisma as unknown as { notification: { create: jest.Mock } }
+    ).notification.create;
+    const data = create.mock.calls[0][0].data as { link: string };
+    expect(data.link).toBe('/rooms/room-1#review-r1');
+    // Không được quay lại dạng cũ
+    expect(data.link).not.toBe('/rooms?review=r1');
+  });
+
+  // Câu trả lời cũng phải trỏ đúng tin của đánh giá (trước đây gửi null)
+  it('AC-QA-046: duyệt câu trả lời cũng trỏ đúng tin', async () => {
+    const prisma = makePrisma();
+
+    await moderateAnswer(prisma, 'a1', admin, 'APPROVED');
+
+    const create = (
+      prisma as unknown as { notification: { create: jest.Mock } }
+    ).notification.create;
+    const data = create.mock.calls[0][0].data as { link: string };
+    expect(data.link).toBe('/rooms/room-1#review-r1');
   });
 });

@@ -301,6 +301,8 @@ describe('review-qa (FR-REVIEW-011)', () => {
             authorId: 'u1',
             reviewId: 'r1',
             content: 'Cách âm thế nào ạ?',
+            // `ENG-037`: cần roomId để thông báo trỏ đúng tin
+            review: { roomId: 'room-1' },
           }),
         },
         notification: { create: jest.fn().mockResolvedValue({}) },

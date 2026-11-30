@@ -96,15 +96,29 @@ export class ReviewQaController {
     enum: ['PENDING', 'APPROVED', 'REJECTED'],
   })
   @ApiQuery({ name: 'page', required: false, example: 1 })
+  @ApiQuery({
+    name: 'roomId',
+    required: false,
+    description: 'Chỉ xem hỏi đáp của một tin',
+  })
+  @ApiQuery({
+    name: 'district',
+    required: false,
+    description: 'Chỉ xem hỏi đáp của tin trong quận (khớp một phần địa chỉ)',
+  })
   queue(
     @Req() req: any,
     @Query('status') status?: 'PENDING' | 'APPROVED' | 'REJECTED',
     @Query('page') page?: string,
+    @Query('roomId') roomId?: string,
+    @Query('district') district?: string,
   ) {
     const parsed = Number(page);
     return listQaForAdmin(this.prisma, req.user, {
       status,
       page: Number.isFinite(parsed) && parsed > 0 ? parsed : 1,
+      roomId: roomId || undefined,
+      district: district || undefined,
     });
   }
 }

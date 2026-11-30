@@ -108,11 +108,17 @@ export interface QaQueuePage {
 export const getQaQueue = async (filter?: {
 	status?: 'PENDING' | 'APPROVED' | 'REJECTED';
 	page?: number;
+	/** `ENG-037`: chỉ xem hỏi đáp của một tin cụ thể. */
+	roomId?: string;
+	/** `ENG-037`: chỉ xem hỏi đáp của tin trong quận. */
+	district?: string;
 }): Promise<QaQueuePage> => {
 	const res = await api.get<QaQueuePage>('/reviews/queue', {
 		params: {
 			...(filter?.status ? { status: filter.status } : {}),
 			...(filter?.page ? { page: filter.page } : {}),
+			...(filter?.roomId ? { roomId: filter.roomId } : {}),
+			...(filter?.district ? { district: filter.district } : {}),
 		},
 	});
 	return res.data;

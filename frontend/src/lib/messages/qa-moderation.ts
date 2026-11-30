@@ -19,4 +19,5 @@ export const QA_MODERATION_MESSAGES = {
 	rejectSuccess: 'Đã từ chối',
 	actionFailed: 'Không cập nhật được',
 	noReviewComment: 'Đánh giá không có nhận xét',
+	districtPlaceholder: 'Lọc theo quận, vd: Quận 1',
 } as const;

@@ -302,6 +302,15 @@ export async function moderateQuestion(
       moderatedAt: new Date(),
       moderatedById: actor.id ?? null,
     },
+    // `ENG-037`: cần `roomId` để thông báo trỏ tới **đúng tin**. Trước đây link
+    // là `/rooms?review=<id>` — route `/rooms` không đọc `?review=`, nên người
+    // dùng bấm vào chỉ thấy danh sách tin, không thấy câu của mình.
+    select: {
+      authorId: true,
+      reviewId: true,
+      content: true,
+      review: { select: { roomId: true } },
+    },
   });
 
   await notifyQaAuthor(prisma, {
@@ -309,6 +318,7 @@ export async function moderateQuestion(
     kind: 'QUESTION',
     status,
     reviewId: updated.reviewId,
+    roomId: updated.review.roomId,
     excerpt: updated.content,
   });
 
@@ -333,13 +343,26 @@ export async function moderateAnswer(
       moderatedAt: new Date(),
       moderatedById: actor.id ?? null,
     },
+    // `ENG-037`: `roomId` để thông báo trỏ tới đúng tin của đánh giá
+    select: {
+      authorId: true,
+      content: true,
+      question: {
+        select: {
+          id: true,
+          reviewId: true,
+          review: { select: { roomId: true } },
+        },
+      },
+    },
   });
 
   await notifyQaAuthor(prisma, {
     userId: updated.authorId,
     kind: 'ANSWER',
     status,
-    reviewId: null,
+    reviewId: updated.question.reviewId,
+    roomId: updated.question.review.roomId,
     excerpt: updated.content,
   });
 
@@ -363,6 +386,8 @@ async function notifyQaAuthor(
     kind: 'QUESTION' | 'ANSWER';
     status: 'APPROVED' | 'REJECTED';
     reviewId: string | null;
+    /** Tin của đánh giá — để trỏ tới **đúng** chỗ chứa câu hỏi. */
+    roomId: string | null;
     excerpt: string;
   },
 ) {
@@ -372,6 +397,16 @@ async function notifyQaAuthor(
     input.excerpt.length > EXCERPT_LENGTH
       ? `${input.excerpt.slice(0, EXCERPT_LENGTH)}…`
       : input.excerpt;
+
+  /**
+   * `ENG-037`: trỏ tới **trang chi tiết tin** kèm `#review-<id>` để nhảy đúng
+   * đánh giá. Trước đây link là `/rooms?review=<id>` — `/rooms` **không** đọc
+   * `?review=`, nên bấm vào chỉ ra danh sách tin: người dùng không thấy câu của
+   * mình đâu, tưởng thông báo sai.
+   */
+  const link = input.roomId
+    ? `/rooms/${input.roomId}${input.reviewId ? `#review-${input.reviewId}` : ''}`
+    : '/profile';
 
   try {
     await prisma.notification.create({
@@ -384,8 +419,7 @@ async function notifyQaAuthor(
         content: approved
           ? `${what} "${short}" đã hiện công khai dưới đánh giá.`
           : `${what} "${short}" không được đăng vì vi phạm quy định nội dung.`,
-        // Về trang đánh giá của phòng để họ thấy nội dung (hoặc thấy nó không có)
-        link: input.reviewId ? `/rooms?review=${input.reviewId}` : '/profile',
+        link,
       },
     });
   } catch {

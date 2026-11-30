@@ -4,6 +4,20 @@ Mục mới nhất ở trên. Mẫu mục ở [update-rules.md](../../update-rul
 
 <!-- Thêm mục mới ngay dưới đây. -->
 
+### Sửa link thông báo hỏi đáp và thêm lọc hàng duyệt (`ENG-037`)
+
+- Việc 1 — **link thông báo trỏ sai chỗ**: `notifyQaAuthor` đặt `link: /rooms?review=<id>`, nhưng route `/rooms` **không đọc** `?review=`. Người dùng bấm thông báo "câu hỏi của bạn đã được đăng" thì ra danh sách tin, **không thấy câu của mình đâu** — tưởng thông báo sai hoặc câu đã bị xoá.
+  - Nay link là `/rooms/<roomId>#review-<reviewId>`: đúng tin, nhảy tới đúng đánh giá. Cần thêm `select: { review: { select: { roomId } } }` vào `update()` vì trước đó không lấy `roomId`.
+  - Câu trả lời trước đây truyền `reviewId: null` nên chỉ về `/profile`; nay lấy `question.review.roomId` để trỏ đúng chỗ.
+- Việc 2 — **lọc hàng duyệt theo tin/quận**: admin thường xử lý theo **một tin cụ thể** (nhiều báo cáo về cùng một chủ phòng) hoặc theo khu vực, chứ không duyệt rải rác toàn hệ thống.
+  - `GET /reviews/queue?roomId=…&district=…`. Điều kiện đặt trong `where.review.room` để lọc ở **tầng CSDL** — lọc trong bộ nhớ thì số dòng mỗi trang sai (cùng lý do đã gặp ở hàng khiếu nại).
+  - Màn `/admin/qa` có ô nhập quận bên cạnh các nút trạng thái.
+- Mã: `ENG-037`, `BR-ADMIN-007`; `AC-QA-045/046`, `AC-QA-026/027/028`
+- File: `backend/src/reviews/{review-qa.ts,review-qa.admin.ts,review-qa.controller.ts,review-qa.notify.spec.ts,review-qa.admin.spec.ts,review-qa.spec.ts}`, `frontend/src/{app/(admin)/admin/qa/page.tsx,lib/api/review.api.ts,lib/messages/qa-moderation.ts}`
+- Kiểm: `npx tsc --noEmit` đạt (hai app); `npx eslint src --max-warnings=0` đạt; `npm test` **765 test** đạt; `npx nest build` đạt; `npm run lint` web 0 lỗi; `npm run build` web đạt
+- Commit: `fix(reviews): link thông báo hỏi đáp trỏ đúng tin, thêm lọc hàng duyệt`
+- Còn lại: chưa có lọc theo khoảng ngày; chưa có nút "duyệt tất cả" cho hàng đã lọc
+
 ### Báo người viết khi câu hỏi/đáp được duyệt (`ENG-037`)
 
 - Việc: `moderateQuestion`/`moderateAnswer` chỉ đổi `status`. Người hỏi không biết câu mình đã hiện công khai hay bị từ chối — họ tưởng bị bỏ qua, hoặc tưởng đã hiện mà thực ra không. Đúng lỗi đã sửa cho khiếu nại (`DISPUTE_RESOLVED`).

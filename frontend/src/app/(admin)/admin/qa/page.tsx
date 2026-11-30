@@ -8,6 +8,7 @@ import { toast } from 'sonner';
 import { Check, HelpCircle, Loader2, MessageSquare, X } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { formatDateTime } from '@/lib/time-format';
 import {
@@ -39,10 +40,16 @@ export default function AdminQaModerationPage() {
 	const [status, setStatus] = useState<'PENDING' | 'APPROVED' | 'REJECTED'>(
 		'PENDING'
 	);
+	/** `ENG-037`: lọc theo quận — admin thường xử lý theo khu vực. */
+	const [district, setDistrict] = useState('');
 
 	const { data, isLoading, isError } = useQuery({
-		queryKey: ['qa-queue', status],
-		queryFn: () => getQaQueue({ status }),
+		queryKey: ['qa-queue', status, district],
+		queryFn: () =>
+			getQaQueue({
+				status,
+				...(district.trim() ? { district: district.trim() } : {}),
+			}),
 	});
 
 	const mutation = useMutation({
@@ -86,6 +93,14 @@ export default function AdminQaModerationPage() {
 						{item.label}
 					</Button>
 				))}
+
+				{/* ENG-037: lọc theo quận — admin thường xử lý theo khu vực */}
+				<Input
+					value={district}
+					onChange={(event) => setDistrict(event.target.value)}
+					placeholder={M.districtPlaceholder}
+					className='w-48 h-8 text-sm'
+				/>
 			</div>
 
 			{isLoading ? (

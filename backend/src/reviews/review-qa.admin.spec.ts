@@ -126,4 +126,50 @@ describe('listQaForAdmin (BR-ADMIN-007)', () => {
     // Không trùng dòng giữa hai trang
     expect(page1.data[0].id).not.toBe(page2.data[0].id);
   });
+
+  /**
+   * `ENG-037`: admin thường xử lý theo **một tin cụ thể** (nhiều báo cáo về
+   * cùng chủ phòng), chứ không duyệt rải rác toàn hệ thống.
+   */
+  it('AC-QA-026: lọc theo tin đặt điều kiện ở tầng CSDL', async () => {
+    const prisma = makePrisma([], []);
+
+    await listQaForAdmin(prisma, admin, { roomId: 'room-9' });
+
+    const findMany = (
+      prisma as unknown as { reviewQuestion: { findMany: jest.Mock } }
+    ).reviewQuestion.findMany;
+    const where = findMany.mock.calls[0][0].where as {
+      review: { room: { id?: string } };
+    };
+    // Điều kiện nằm trong `where`, nên lọc trước khi lấy — không lấy hết rồi lọc
+    expect(where.review.room.id).toBe('room-9');
+  });
+
+  it('AC-QA-027: lọc theo quận khớp một phần địa chỉ', async () => {
+    const prisma = makePrisma([], []);
+
+    await listQaForAdmin(prisma, admin, { district: 'Quận 1' });
+
+    const findMany = (
+      prisma as unknown as { reviewAnswer: { findMany: jest.Mock } }
+    ).reviewAnswer.findMany;
+    const where = findMany.mock.calls[0][0].where as {
+      review: { room: { address: { contains: string } } };
+    };
+    expect(where.review.room.address.contains).toBe('Quận 1');
+  });
+
+  // Không lọc gì thì `where` không có điều kiện thừa
+  it('AC-QA-028: không lọc thì không thêm điều kiện tin', async () => {
+    const prisma = makePrisma([], []);
+
+    await listQaForAdmin(prisma, admin);
+
+    const findMany = (
+      prisma as unknown as { reviewQuestion: { findMany: jest.Mock } }
+    ).reviewQuestion.findMany;
+    const where = findMany.mock.calls[0][0].where as Record<string, unknown>;
+    expect(where.review).toBeUndefined();
+  });
 });

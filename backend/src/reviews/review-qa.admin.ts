@@ -43,7 +43,19 @@ export interface QaQueueItem {
 export async function listQaForAdmin(
   prisma: PrismaService,
   actor: MeterActor,
-  filter: { status?: 'PENDING' | 'APPROVED' | 'REJECTED'; page?: number } = {},
+  filter: {
+    status?: 'PENDING' | 'APPROVED' | 'REJECTED';
+    page?: number;
+    /**
+     * Lọc theo **tin** (`ENG-037`).
+     *
+     * Admin thường xử lý theo một tin cụ thể (đang có nhiều báo cáo về cùng một
+     * chủ phòng) chứ không duyệt rải rác toàn hệ thống.
+     */
+    roomId?: string;
+    /** Lọc theo quận, tách từ địa chỉ tin — cùng cách với `utility-benchmark`. */
+    district?: string;
+  } = {},
 ) {
   if (!can(actor, CAPABILITIES.REVIEW_MODERATE)) {
     throw new ForbiddenException('Chỉ admin xem được hàng duyệt hỏi đáp');
@@ -52,9 +64,29 @@ export async function listQaForAdmin(
   const status = filter.status ?? 'PENDING';
   const page = Math.max(1, filter.page ?? 1);
 
+  // Điều kiện lọc đặt ở `review.room` để lọc được ở **tầng CSDL**, không lọc sau
+  const reviewWhere =
+    filter.roomId || filter.district
+      ? {
+          review: {
+            room: {
+              ...(filter.roomId ? { id: filter.roomId } : {}),
+              ...(filter.district
+                ? {
+                    address: {
+                      contains: filter.district,
+                      mode: 'insensitive' as const,
+                    },
+                  }
+                : {}),
+            },
+          },
+        }
+      : {};
+
   const [questions, answers] = await Promise.all([
     prisma.reviewQuestion.findMany({
-      where: { status },
+      where: { status, ...reviewWhere },
       include: {
         author: { select: { id: true, fullName: true, avatarUrl: true } },
         review: {
@@ -69,7 +101,7 @@ export async function listQaForAdmin(
       take: QA_PAGE_SIZE * page,
     }),
     prisma.reviewAnswer.findMany({
-      where: { status },
+      where: { status, ...reviewWhere },
       include: {
         author: { select: { id: true, fullName: true, avatarUrl: true } },
         question: {
