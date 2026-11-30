@@ -32,4 +32,6 @@ export const COMPARE_MESSAGES = {
 	clearCompare: 'Bỏ hết',
 	/** Nói rõ trần 4 — nếu không người dùng bấm phòng thứ 5 và không hiểu vì sao. */
 	selectHint: 'Chọn tối đa 4 phòng để so sánh cạnh nhau.',
+	/** ENG-034: nhãn ô tốt nhất của dòng. */
+	bestMark: 'tốt nhất',
 } as const;

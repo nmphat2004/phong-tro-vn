@@ -100,6 +100,43 @@ export default function ComparePage() {
 function CompareTable({ data }: { data: CompareResult }) {
 	const rooms = data.rooms;
 
+	/**
+	 * `ENG-034`: đánh dấu **ô tốt nhất** mỗi dòng — nhưng chỉ ở dòng có chiều tốt
+	 * rõ ràng (giá rẻ hơn, diện tích lớn hơn, điểm cao hơn).
+	 *
+	 * **Vì sao chỉ những dòng đó:** "tiền cọc thấp nhất" hay "tầng nào tốt nhất"
+	 * không có câu trả lời chung — tầng 1 tiện đi lại, tầng cao yên tĩnh hơn.
+	 * Đánh dấu ở những dòng đó là nói dối rằng máy biết cái nào tốt cho **bạn**.
+	 *
+	 * Trả về `null` khi mọi giá trị bằng nhau (không có ai tốt hơn) hoặc khi
+	 * không có số để so — tránh tô sáng một ô vô nghĩa.
+	 */
+	const bestIndex = (
+		values: (number | null)[],
+		direction: 'min' | 'max'
+	): number | null => {
+		const numeric = values.filter((value): value is number => value !== null);
+		if (numeric.length < 2) return null;
+		const best =
+			direction === 'min' ? Math.min(...numeric) : Math.max(...numeric);
+		// Mọi giá trị bằng nhau thì không có "tốt nhất"
+		if (numeric.every((value) => value === best)) return null;
+		return values.findIndex((value) => value === best);
+	};
+
+	const cheapest = bestIndex(
+		rooms.map((room) => Number(room.price)),
+		'min'
+	);
+	const biggest = bestIndex(
+		rooms.map((room) => room.area ?? null),
+		'max'
+	);
+	const bestRated = bestIndex(
+		rooms.map((room) => (room.reviewCount > 0 ? room.avgRating : null)),
+		'max'
+	);
+
 	return (
 		<div className='overflow-x-auto'>
 			<table className='w-full border-collapse text-sm'>
@@ -126,8 +163,8 @@ function CompareTable({ data }: { data: CompareResult }) {
 				</thead>
 				<tbody>
 					<Row label={M.rowPrice}>
-						{rooms.map((room) => (
-							<Cell key={room.roomId} strong>
+						{rooms.map((room, index) => (
+							<Cell key={room.roomId} strong best={index === cheapest}>
 								{formatMoney(room.price)}
 							</Cell>
 						))}
@@ -147,8 +184,8 @@ function CompareTable({ data }: { data: CompareResult }) {
 						))}
 					</Row>
 					<Row label={M.rowArea}>
-						{rooms.map((room) => (
-							<Cell key={room.roomId}>
+						{rooms.map((room, index) => (
+							<Cell key={room.roomId} best={index === biggest}>
 								{room.area ? `${room.area} m²` : M.notAvailable}
 							</Cell>
 						))}
@@ -163,8 +200,8 @@ function CompareTable({ data }: { data: CompareResult }) {
 						))}
 					</Row>
 					<Row label={M.rowRating}>
-						{rooms.map((room) => (
-							<Cell key={room.roomId}>
+						{rooms.map((room, index) => (
+							<Cell key={room.roomId} best={index === bestRated}>
 								{room.reviewCount > 0
 									? `${room.avgRating.toFixed(1)} (${room.reviewCount} ${M.reviewSuffix})`
 									: M.notAvailable}
@@ -212,16 +249,33 @@ function Row({
 	);
 }
 
+/**
+ * Một ô trong bảng.
+ *
+ * `best` (`ENG-034`): tô nhẹ ô tốt nhất của dòng. Cố ý **nhạt** — đây là gợi ý
+ * để mắt dừng lại, không phải kết luận. Dùng `bg` + `text` theo token để vẫn đọc
+ * được ở chế độ tối.
+ */
 function Cell({
 	children,
 	strong,
+	best,
 }: {
 	children: React.ReactNode;
 	strong?: boolean;
+	best?: boolean;
 }) {
 	return (
-		<td className={`p-2 align-top ${strong ? 'font-semibold' : ''}`}>
+		<td
+			className={`p-2 align-top ${strong ? 'font-semibold' : ''} ${
+				best ? 'bg-primary/5 text-primary font-semibold' : ''
+			}`}>
 			{children}
+			{best && (
+				<span className='ml-1 text-[10px] font-normal text-primary'>
+					{M.bestMark}
+				</span>
+			)}
 		</td>
 	);
 }
