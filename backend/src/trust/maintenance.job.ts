@@ -10,6 +10,8 @@ import {
   pruneFraudScores,
   reconcileRoomRatings,
 } from '../common/data-reconcile';
+import { aggregateUtilityBenchmarks } from '../analytics/utility-benchmark.aggregate';
+import { UtilityBenchmarkService } from '../analytics/utility-benchmark.service';
 
 /**
  * Job đêm tính lại điểm uy tín và ước lượng giá (`FR-TRUST-003`, `FR-PRICE-004`).
@@ -34,6 +36,8 @@ export class MaintenanceJob {
     private priceEstimateService: PriceEstimateService,
     private savedSearchService: SavedSearchService,
     private notifications: NotificationsService,
+    // `ENG-031`: tổng hợp chuẩn điện nước theo quận từ chỉ số điện nước thật
+    private benchmarkService: UtilityBenchmarkService,
   ) {}
 
   /**
@@ -55,6 +59,7 @@ export class MaintenanceJob {
     await this.runSavedSearchAlerts();
     await this.runOverdueDisputeAlerts();
     await this.runDataReconcile();
+    await this.runUtilityBenchmarkAggregate();
     this.logger.log('Xong job đêm');
   }
 
@@ -73,6 +78,21 @@ export class MaintenanceJob {
     const pruned = await pruneFraudScores(this.prisma);
     const ratings = await reconcileRoomRatings(this.prisma);
     return { pruned: pruned.deleted, ...ratings };
+  }
+
+  /**
+   * Tổng hợp chuẩn đơn giá điện/nước theo quận (`ENG-031`).
+   *
+   * Bảng `utility_benchmarks` là **dẫn xuất** và trước đây không có gì ghi vào.
+   * Hệ quả: màn `/prices/[district]` và dòng so sánh trong khối chi phí luôn hiện
+   * "chưa đủ dữ liệu" — tính năng có API, có giao diện, mà không có số.
+   */
+  async runUtilityBenchmarkAggregate(): Promise<{
+    saved: number;
+    skipped: number;
+    failed: number;
+  }> {
+    return aggregateUtilityBenchmarks(this.prisma, this.benchmarkService);
   }
 
   /**

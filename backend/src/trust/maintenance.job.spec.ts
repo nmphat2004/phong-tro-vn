@@ -2,6 +2,7 @@ import { PrismaService } from 'src/prisma/prisma.service';
 import { PriceEstimateService } from '../analytics/price-estimate.service';
 import { SavedSearchService } from '../recommendation/saved-search.service';
 import { NotificationsService } from '../notifications/notifications.service';
+import { UtilityBenchmarkService } from '../analytics/utility-benchmark.service';
 import { TrustService } from './trust.service';
 import { MaintenanceJob } from './maintenance.job';
 
@@ -24,6 +25,13 @@ function makeNotifications(): NotificationsService {
   return {
     create: jest.fn().mockResolvedValue({}),
   } as unknown as NotificationsService;
+}
+
+/** Mock UtilityBenchmarkService — `ENG-031` tổng hợp chuẩn điện nước. */
+function makeBenchmark(): UtilityBenchmarkService {
+  return {
+    rebuild: jest.fn().mockResolvedValue({ saved: false }),
+  } as unknown as UtilityBenchmarkService;
 }
 
 describe('MaintenanceJob', () => {
@@ -59,6 +67,7 @@ describe('MaintenanceJob', () => {
         price,
         makeSavedSearch(),
         makeNotifications(),
+        makeBenchmark(),
       ),
       trust,
       price,
