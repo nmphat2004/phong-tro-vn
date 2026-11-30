@@ -1,10 +1,51 @@
-FROM node:18-alpine
+# Dockerfile cho backend (Render / Docker).
+#
+# BUILD CONTEXT PHẢI LÀ **GỐC REPO**, không phải `backend/`.
+#
+# Vì sao: `backend/package.json` khai `@phongtro/shared-types` và `@phongtro/money`
+# bằng `file:../packages/...` (`ENG-008`, `ADR-006`). Nếu context chỉ là `backend/`
+# thì `../packages` không tồn tại, `npm ci` không cài được hai gói đó và
+# `nest build` báo:
+#   TS2307: Cannot find module '@phongtro/money'
+#   TS2307: Cannot find module '@phongtro/shared-types'
+# Đó đúng lỗi đã làm deploy Render fail.
+#
+# Trên Render: **Root Directory = (để trống, gốc repo)**, **Dockerfile Path =
+# backend/dockerfile**.
+#
+# THỨ TỰ CÁC BƯỚC RẤT QUAN TRỌNG — đã đo bằng Docker thật:
+# `COPY backend ./` phải chạy TRƯỚC `node tools/build-packages.js`. Làm ngược lại
+# (build gói rồi mới COPY backend) thì `dist` của gói **biến mất**: `.dockerignore`
+# của repo có `dist`, nên lớp COPY ghi đè `node_modules/@phongtro/*` và bỏ mất
+# `dist` vừa build. Đã kiểm: "TRUOC COPY: CO DIST" → "SAU COPY: KHONG CO".
+#
+# Node 22: Node 18 đã hết hỗ trợ (EOL 2025-04) và NestJS 11 cần >= 20.
+FROM node:22-alpine
+
 RUN apk add --no-cache openssl
+
 WORKDIR /app
-COPY package*.json ./
-RUN npm ci
-COPY . .
+
+# 1) Nguồn gói dùng chung + script build
+COPY packages ./packages
+COPY tools/build-packages.js ./tools/build-packages.js
+
+# 2) Toàn bộ backend (manifest + src). Bước này phải TRƯỚC bước build gói — xem
+#    ghi chú ở đầu file.
+COPY backend ./backend
+
+# 3) Cài phụ thuộc backend. `--ignore-scripts` vì `@phongtro/*` là `file:` chưa có
+#    `dist` ở thời điểm này; script này không cần prepare hook của gói.
+WORKDIR /app/backend
+RUN npm ci --ignore-scripts
+
+# 4) Build gói dùng chung, rồi build backend
+WORKDIR /app
+RUN node tools/build-packages.js
+
+WORKDIR /app/backend
 RUN npx prisma generate
 RUN npm run build
+
 EXPOSE 8080
 CMD ["node", "dist/main"]
