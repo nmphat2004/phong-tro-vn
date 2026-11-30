@@ -18,6 +18,9 @@ import { LeaseModule } from './lease/lease.module';
 import { DisputesModule } from './disputes/disputes.module';
 import { TrustModule } from './trust/trust.module';
 import { ScheduleModule } from '@nestjs/schedule';
+import { ThrottlerStorage } from '@nestjs/throttler';
+import { RedisModule, REDIS_CLIENT } from './common/redis.module';
+import { RedisThrottlerStorage } from './common/redis-throttler.storage';
 
 @Module({
   imports: [
@@ -49,10 +52,20 @@ import { ScheduleModule } from '@nestjs/schedule';
     LeaseModule,
     DisputesModule,
     TrustModule,
+    // API-008 + ENG-040: Redis tuỳ chọn — xem `common/redis.module.ts`
+    RedisModule,
   ],
   providers: [
     // REQ: API-008 (giới hạn tần suất toàn cục)
     { provide: APP_GUARD, useClass: ThrottlerGuard },
+    // API-008: bộ đếm chia sẻ giữa các instance khi có `REDIS_URL`
+    {
+      provide: ThrottlerStorage,
+      inject: [REDIS_CLIENT],
+      useFactory: (
+        client: ConstructorParameters<typeof RedisThrottlerStorage>[0],
+      ) => new RedisThrottlerStorage(client),
+    },
   ],
 })
 export class AppModule {}

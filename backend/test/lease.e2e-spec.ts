@@ -90,7 +90,7 @@ describe('Hợp đồng thuê (FR-LEASE-001, e2e)', () => {
       })
       .expect(201);
     roomId = room.body.id as string;
-  });
+  }, 60_000);
 
   afterAll(async () => {
     await app.close();

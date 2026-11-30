@@ -84,7 +84,7 @@ Trạng thái: **Đang dùng** = có trong code hoặc cấu hình; **Khai nhưn
 | `eslint`, `typescript-eslint`, `eslint-config-prettier`, `eslint-plugin-prettier` | `^9.18.0`, `^8.20.0`, `^10.0.1`, `^5.2.2` | 9.39.4, 8.57.0, 10.1.8, — | Lint backend; nhiều file tắt luật bằng `eslint-disable` | Đang dùng |
 | `prettier` | `^3.4.2` | 3.8.1 | Định dạng | Đang dùng |
 | `ts-node` | `^10.9.2` | 10.9.2 | Chạy `prisma/seed.ts` | Đang dùng |
-| Redis client (`redis`, `ioredis`) | — | — | — | **Không có trong code** (xem mục 5) |
+| `ioredis` | `5.4.1` (ghim chính xác) | 5.4.1 | Client Redis cho rate limit và cache trạng thái tài khoản | Đang dùng — **tuỳ chọn**, chỉ hoạt động khi có `REDIS_URL` (`API-008`, `ENG-040`) |
 | `@sendgrid/mail` | — | — | — | **Không có**; gửi thư bằng `nodemailer` qua Gmail |
 
 ## 4. Dữ liệu và hạ tầng local
@@ -93,7 +93,7 @@ Trạng thái: **Đang dùng** = có trong code hoặc cấu hình; **Khai nhưn
 |---|---|---|---|---|
 | PostgreSQL | `postgres:15-alpine` | tag 15 | `docker-compose.yml`, dịch vụ `postgres`, cổng `5432`, volume `postgres_data` | Đang dùng |
 | Prisma Migrate | 5.22.0 | 5.22.0 | `backend/prisma/migrations/` — 13 thư mục (`ENG-002`/`API-001` đồng bộ 7 thư mục tại M1, bổ sung 6 migration sau đó), đã khớp `schema.prisma` | Đang dùng |
-| Redis | — | — | Đã chốt bỏ khỏi stack (`LC-004`, `ADR-017`); `docker-compose.yml` chỉ dựng `postgres` | Không dùng (đã chốt ở [pending/tech.md](progress/pending/tech.md)) |
+| Redis | `redis:7-alpine` | 7 | Bộ đếm rate limit + cache trạng thái tài khoản dùng chung giữa các instance | **Tuỳ chọn** (`API-008`, `ENG-040`): `docker compose up -d redis` + `REDIS_URL`. Không dựng thì backend tự rơi về bộ nhớ trong tiến trình. Chỉ cần khi chạy **nhiều hơn một** instance |
 
 `docker-compose.yml` chỉ dựng một dịch vụ `postgres`; backend và frontend chạy bằng `npm` trên máy. Mật khẩu CSDL đọc từ `${POSTGRES_PASSWORD}` (mẫu ở `backend/.env.example`) — `ENG-006` đã xong; mật khẩu cũ `2004` vẫn nằm trong lịch sử git nên phải xoay.
 

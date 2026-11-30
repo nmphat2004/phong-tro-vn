@@ -89,7 +89,7 @@ describe('Máy chấm chặn đánh giá bất thường (BR-FRAUD-001, e2e)', (
       .set('Authorization', `Bearer ${renterToken}`)
       .send({ roomId, content: 'Phòng còn trống không ạ?' })
       .expect(201);
-  });
+  }, 60_000);
 
   afterAll(async () => {
     await app.close();

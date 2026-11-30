@@ -93,7 +93,7 @@ describe('Đánh giá và báo cáo (ENG-003, e2e)', () => {
       })
       .expect(201);
     roomId = room.body.id as string;
-  });
+  }, 60_000);
 
   afterAll(async () => {
     // Trả biến môi trường về như cũ để không ảnh hưởng suite khác

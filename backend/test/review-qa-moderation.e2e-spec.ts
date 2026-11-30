@@ -120,7 +120,7 @@ describe('Duyệt hỏi đáp đánh giá (BR-ADMIN-007, e2e)', () => {
       .send({ email: `qa.admin.${stamp}@example.com`, password })
       .expect(200);
     adminToken = adminLogin.body.accessToken as string;
-  }, 120_000);
+  }, 60_000);
 
   afterAll(async () => {
     await app.close();

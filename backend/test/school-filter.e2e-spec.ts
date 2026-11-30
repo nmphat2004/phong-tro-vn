@@ -99,7 +99,7 @@ describe('Lọc tin gần trường (FR-SEARCH-002, e2e)', () => {
       })
       .expect(201);
     farRoomId = far.body.id as string;
-  }, 90_000);
+  }, 60_000);
 
   afterAll(async () => {
     await prisma.poiSchool.deleteMany({ where: { osmId: school.osmId } });

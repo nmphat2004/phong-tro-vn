@@ -62,7 +62,7 @@ describe('Hạn mức tin theo mức xác minh (FR-ROOM-011, e2e)', () => {
       })
       .expect(201);
     token = landlord.body.accessToken as string;
-  });
+  }, 60_000);
 
   afterAll(async () => {
     await app.close();

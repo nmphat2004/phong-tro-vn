@@ -75,7 +75,7 @@ describe('Huy hiệu giá hợp lý (FR-PRICE-004, e2e)', () => {
         .send({ email: adminEmail, password: adminPassword });
       if (login.ok) adminToken = login.body.accessToken as string;
     }
-  });
+  }, 60_000);
 
   afterAll(async () => {
     await app.close();

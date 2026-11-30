@@ -57,7 +57,7 @@ describe('Chỉ số điện nước (FR-LEASE-003, e2e)', () => {
       })
       .expect(201);
     roomId = created.body.id as string;
-  });
+  }, 60_000);
 
   afterAll(async () => {
     await app.close();

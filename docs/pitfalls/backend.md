@@ -37,6 +37,12 @@ Cách ghi dòng mới, ý nghĩa cột "Thi hành" và "Gặp lại": [README.md
 |---|---|---|---|---|---|---|
 | PIT-111 | `ValidationPipe` toàn cục bật `transformOptions: { enableImplicitConversion: true }`, nên mọi trường có khai kiểu `number`/`boolean` được tự chuyển từ chuỗi, kể cả khi thiếu `@Type` | Bỏ `@Type` ở một trường sẽ **không** báo lỗi kiểu như tưởng; `"abc"` ra `NaN` và `@IsNumber()` chặn được, nhưng `""` ra `0` (không ai kiểm) | Loại bỏ `@IsOptional()` kèm `Number("")=0`: dùng `@Transform(({value}) => value === '' ? undefined : value)` trước `@IsOptional`; hoặc tắt `enableImplicitConversion` và khai `@Type` tường minh mọi trường | `backend/src/main.ts:10-16` | ghi | 0 |
 
+## Dependency injection và module
+
+| Mã | Lỗi | Hậu quả | Cách tránh | Nguồn | Thi hành | Gặp lại |
+|---|---|---|---|---|---|---|
+| PIT-112 | `RedisModule` khai provider `REDIS_CLIENT` nhưng **không** `@Global()`, còn `JwtStrategy` inject nó với `@Optional()`. Module `RedisModule` chỉ được import ở `AppModule` nên `AuthModule` **không** thấy provider. | `REDIS_CLIENT` thành `null` **mà không có lỗi nào**: Redis chạy, backend kết nối được, khoá `throttle:*` xuất hiện (vì `AppModule` thấy provider), nhưng cache trạng thái tài khoản vẫn nằm trong bộ nhớ. Nhìn log thấy "RedisModule dependencies initialized" nên rất dễ tưởng đã xong. | Provider dùng chung cho nhiều module phải `@Global()`, **hoặc** import module đó ở từng module cần. `@Optional()` che mất lỗi thiếu provider — chỉ dùng khi thật sự có đường chạy không cần nó, và phải **kiểm bằng chứng** (khoá xuất hiện trong Redis) chứ không chỉ thấy app khởi động được. | `backend/src/common/redis.module.ts`; `backend/src/auth/strategies/jwt.strategy.ts` | máy: `AC-AUTH-050…054`; kiểm thật bằng `redis-cli KEYS "account-state:*"` | 1 |
+
 ## Chưa xác minh
 
 - Mức ảnh hưởng thật của PIT-103 (socket chưa xác thực vẫn gọi handler): ghi theo đọc code, chưa chạy thử. Rủi ro thấp vì `handleConnection` ngắt ngay khi thiếu token.

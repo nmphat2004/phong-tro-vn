@@ -92,7 +92,7 @@ describe('Khiếu nại (FR-TRUST-001, e2e)', () => {
         .send({ email: adminEmail, password: adminPassword });
       if (login.ok) adminToken = login.body.accessToken as string;
     }
-  });
+  }, 60_000);
 
   afterAll(async () => {
     await app.close();

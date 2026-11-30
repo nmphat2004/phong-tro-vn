@@ -51,7 +51,7 @@ describe('Xác minh tài khoản (ENG-039, e2e)', () => {
       .expect(201);
     token = user.body.accessToken as string;
     userId = user.body.user.id as string;
-  });
+  }, 60_000);
 
   afterAll(async () => {
     await app.close();

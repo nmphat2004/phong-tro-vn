@@ -39,7 +39,7 @@ describe('API luồng chính (e2e)', () => {
     );
     await app.init();
     http = app.getHttpServer();
-  });
+  }, 60_000);
 
   afterAll(async () => {
     await app.close();

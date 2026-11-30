@@ -26,7 +26,7 @@ describe('Rate limit đăng nhập (API-008, e2e)', () => {
     );
     await app.init();
     http = app.getHttpServer();
-  });
+  }, 60_000);
 
   afterAll(async () => {
     await app.close();

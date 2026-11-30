@@ -107,4 +107,82 @@ describe('JwtStrategy.validate (ENG-040)', () => {
       strategy.validate({ email: 'a@b.c', role: 'RENTER' }),
     ).resolves.toEqual({ id: undefined, email: 'a@b.c', role: 'RENTER' });
   });
+
+  /**
+   * `API-008`/`ENG-040` phần Redis: cache trạng thái tài khoản dùng **chung**
+   * giữa các instance.
+   */
+  describe('có Redis (API-008, ENG-040)', () => {
+    function makeRedis(overrides: Record<string, unknown> = {}) {
+      return {
+        status: 'ready',
+        get: jest.fn().mockResolvedValue(null),
+        set: jest.fn().mockResolvedValue('OK'),
+        del: jest.fn().mockResolvedValue(1),
+        ...overrides,
+      } as never;
+    }
+
+    it('AC-AUTH-050: Redis nói tài khoản còn hiệu lực thì không hỏi CSDL', async () => {
+      const prisma = makePrisma({ isDeleted: false, bannedAt: null });
+      const redis = makeRedis({ get: jest.fn().mockResolvedValue('active') });
+      const strategy = new JwtStrategy(config, prisma, redis);
+
+      const user = await strategy.validate(payload);
+
+      expect(user).toEqual({ id: 'u1', email: 'a@b.c', role: 'RENTER' });
+      const findUnique = (
+        prisma as unknown as { user: { findUnique: jest.Mock } }
+      ).user.findUnique;
+      expect(findUnique).not.toHaveBeenCalled();
+    });
+
+    // Khoá tài khoản ở MỘT instance phải có hiệu lực ở mọi instance
+    it('AC-AUTH-051: Redis nói tài khoản bị chặn thì từ chối token', async () => {
+      const prisma = makePrisma({ isDeleted: false, bannedAt: null });
+      const redis = makeRedis({ get: jest.fn().mockResolvedValue('banned') });
+      const strategy = new JwtStrategy(config, prisma, redis);
+
+      await expect(strategy.validate(payload)).resolves.toBeNull();
+    });
+
+    it('AC-AUTH-052: lần đầu thì hỏi CSDL rồi ghi cache vào Redis', async () => {
+      const prisma = makePrisma({ isDeleted: false, bannedAt: null });
+      const redis = makeRedis({ get: jest.fn().mockResolvedValue(null) });
+      const strategy = new JwtStrategy(config, prisma, redis);
+
+      await strategy.validate(payload);
+
+      const set = (redis as unknown as { set: jest.Mock }).set;
+      expect(set).toHaveBeenCalledTimes(1);
+      expect(set.mock.calls[0][0]).toBe('account-state:u1');
+      expect(set.mock.calls[0][1]).toBe('active');
+    });
+
+    // Coi "Redis lỗi" là "bị khoá" sẽ đá mọi người dùng ra khi Redis sập
+    it('AC-AUTH-053: Redis lỗi thì rơi về CSDL, KHÔNG đá người dùng ra', async () => {
+      const prisma = makePrisma({ isDeleted: false, bannedAt: null });
+      const redis = makeRedis({
+        get: jest.fn().mockRejectedValue(new Error('ECONNREFUSED')),
+      });
+      const strategy = new JwtStrategy(config, prisma, redis);
+
+      await expect(strategy.validate(payload)).resolves.toEqual({
+        id: 'u1',
+        email: 'a@b.c',
+        role: 'RENTER',
+      });
+    });
+
+    it('AC-AUTH-054: invalidate xoá cache ở Redis, không chỉ trong bộ nhớ', () => {
+      const prisma = makePrisma({ isDeleted: false, bannedAt: null });
+      const redis = makeRedis();
+      const strategy = new JwtStrategy(config, prisma, redis);
+
+      strategy.invalidate('u1');
+
+      const del = (redis as unknown as { del: jest.Mock }).del;
+      expect(del).toHaveBeenCalledWith('account-state:u1');
+    });
+  });
 });

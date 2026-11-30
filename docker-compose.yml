@@ -14,5 +14,31 @@ services:
     volumes:
       - postgres_data:/var/lib/postgresql/data
 
+  # API-008 + ENG-040: bộ đếm rate limit và cache trạng thái tài khoản dùng chung
+  # giữa các instance. TUỲ CHỌN — không dựng Redis thì backend tự rơi về bộ nhớ
+  # trong tiến trình (xem `backend/src/common/redis.module.ts`).
+  #
+  # Chỉ cần service này khi chạy **nhiều hơn một** instance backend. Một instance
+  # thì bộ nhớ là đủ và đúng.
+  #
+  # Cách bật: docker compose up -d redis
+  #   rồi thêm REDIS_URL=redis://127.0.0.1:6379 vào backend/.env
+  #
+  # Không đặt mật khẩu: cổng chỉ mở trên 127.0.0.1 và Redis không chứa dữ liệu
+  # nghiệp vụ (chỉ bộ đếm + cờ trạng thái tài khoản có TTL 60 giây). Nếu deploy
+  # ra ngoài máy này thì PHẢI bật `--requirepass` và đổi URL thành redis://:pass@…
+  redis:
+    image: redis:7-alpine
+    container_name: phong_tro_vn_redis
+    restart: unless-stopped
+    command: ['redis-server', '--save', '', '--appendonly', 'no']
+    ports:
+      - '127.0.0.1:6379:6379'
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
 volumes:
   postgres_data:

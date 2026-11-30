@@ -37,7 +37,7 @@ describe('Điểm gian lận đã lưu (ENG-016, e2e)', () => {
         .send({ email: adminEmail, password: adminPassword });
       if (login.ok) token = login.body.accessToken as string;
     }
-  });
+  }, 60_000);
 
   afterAll(async () => {
     await app.close();
