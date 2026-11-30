@@ -247,4 +247,29 @@ describe('MaintenanceJob', () => {
       process.env.DISABLE_CRON = previous;
     });
   });
+
+  /**
+   * `ENG-016` + `API-003`: job đêm phải dọn `fraud_scores` cũ và đối soát
+   * `avgRating`. Thiếu hai việc này thì dữ liệu dẫn xuất lệch **vĩnh viễn** mà
+   * không ai biết.
+   */
+  describe('runDataReconcile', () => {
+    it('AC-API-039: job đêm gọi cả dọn và đối soát', async () => {
+      const prisma = makePrisma({
+        fraudScore: { deleteMany: jest.fn().mockResolvedValue({ count: 3 }) },
+        room: {
+          findMany: jest.fn().mockResolvedValue([]),
+          // `recalculateRoomRating` gọi update — mock đủ
+          update: jest.fn().mockResolvedValue({}),
+        },
+      });
+      const { job } = makeJob(prisma);
+
+      const result = await job.runDataReconcile();
+
+      expect(result.pruned).toBe(3);
+      expect(result.checked).toBe(0);
+      expect(result.fixed).toBe(0);
+    });
+  });
 });

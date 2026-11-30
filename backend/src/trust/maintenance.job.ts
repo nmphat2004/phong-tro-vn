@@ -6,6 +6,10 @@ import { PriceEstimateService } from '../analytics/price-estimate.service';
 import { SavedSearchService } from '../recommendation/saved-search.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { alertOverdueDisputes } from '../disputes/disputes.overdue';
+import {
+  pruneFraudScores,
+  reconcileRoomRatings,
+} from '../common/data-reconcile';
 
 /**
  * Job đêm tính lại điểm uy tín và ước lượng giá (`FR-TRUST-003`, `FR-PRICE-004`).
@@ -50,7 +54,25 @@ export class MaintenanceJob {
     await this.recomputeStalePriceEstimates();
     await this.runSavedSearchAlerts();
     await this.runOverdueDisputeAlerts();
+    await this.runDataReconcile();
     this.logger.log('Xong job đêm');
+  }
+
+  /**
+   * Dọn `fraud_scores` cũ và đối soát `avgRating` (`ENG-016`, `API-003`).
+   *
+   * Hai con số **chép lại** từ dữ liệu khác đều có ngày lệch. Không có job đối
+   * soát thì cái lệch không bao giờ được phát hiện — người dùng thấy điểm sai mà
+   * không ai biết là sai.
+   */
+  async runDataReconcile(): Promise<{
+    pruned: number;
+    checked: number;
+    fixed: number;
+  }> {
+    const pruned = await pruneFraudScores(this.prisma);
+    const ratings = await reconcileRoomRatings(this.prisma);
+    return { pruned: pruned.deleted, ...ratings };
   }
 
   /**

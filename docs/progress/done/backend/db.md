@@ -4,6 +4,22 @@ Mục mới nhất ở trên. Mẫu mục ở [update-rules.md](../../update-rul
 
 <!-- Thêm mục mới ngay dưới đây. -->
 
+### Job đêm dọn `fraud_scores` và đối soát `avgRating` (`ENG-016`, `API-003`)
+
+- Việc: hai con số **chép lại** từ dữ liệu khác đều có ngày lệch, và không ai phát hiện:
+  - `fraud_scores`: mỗi lần tin được tạo/sửa là một dòng mới, nhưng admin chỉ đọc **bản mới nhất**. Phần còn lại chỉ tốn chỗ và làm chậm index.
+  - `Room.avgRating`/`reviewCount`: nguồn sự thật là các dòng `reviews`. `recalculateRoomRating()` giữ đồng bộ khi có đánh giá thêm/sửa/xoá, nhưng nếu một đường code quên gọi (hoặc giao dịch đứt giữa chừng) thì con số sai **vĩnh viễn** — trang danh sách sắp xếp theo `avgRating` xếp sai mà không ai biết.
+- Làm gì (`common/data-reconcile.ts`, chạy trong `MaintenanceJob.runDataReconcile`):
+  - `pruneFraudScores()`: xoá dòng cũ hơn **180 ngày**. Cùng lý do `LC-010` nhưng ngắn hơn: bằng chứng chấm gian lận chỉ cần tới lúc kết luận vụ việc, và khiếu nại đã có bản ghi riêng.
+  - `reconcileRoomRatings()`: **so cả số đếm và trung bình**, không chỉ số đếm — chỉ so số đếm thì bỏ sót trường hợp một đánh giá bị sửa điểm (`rating` đổi, số dòng không đổi).
+  - **Điều kiện đếm phải khớp `recalculateRoomRating`**: chỉ `isVerified: true`. Bản đầu tôi đếm tất cả, nên job sẽ "phát hiện lệch" ở mọi tin có đánh giá chưa xác thực rồi ghi lại đúng giá trị cũ — chạy mãi mà không sửa được gì, tệ hơn là không có job.
+  - Dung sai `0.0001` khi so `avgRating` để sai số dấu phẩy động không làm job ghi lại mọi tin mỗi đêm.
+- Mã: `ENG-016`, `API-003`; `AC-API-030…039`
+- File: `backend/src/common/{data-reconcile.ts,data-reconcile.spec.ts}`, `backend/src/trust/{maintenance.job.ts,maintenance.job.spec.ts}`
+- Kiểm: `npx tsc --noEmit` đạt; `npx eslint src --max-warnings=0` đạt; `npm test` **731 test** đạt; `npx nest build` đạt
+- Commit: `feat(db): job đêm dọn fraud_scores và đối soát avgRating`
+- Còn lại: job xử lý tối đa 500 tin mỗi đêm (`limit`), nên lần chạy đầu trên bảng lớn cần vài đêm; chưa có bảng ghi lịch sử đối soát (chỉ log)
+
 ### Thêm `Room.waterChargeType`, chấm dứt cột tiền nước lưỡng tính (DeepSeek Harness)
 
 - Việc: `Room.waterCost` từ trước chứa hai đơn vị khác nhau (có chủ ghi `đ/m³`, có chủ ghi `đ/tháng`) nên **không phần mềm nào cộng đúng** (`BR-MONEY-004`/`005`). Thêm enum `WaterChargeType` (`PER_M3` | `PER_MONTH`) + cột `waterChargeType` mặc định `PER_M3`; migration backfill 61 phòng theo phân bố dữ liệu thật: 8 phòng `waterCost = 100.000` → `PER_MONTH` (100k/m³ vô lý, là phí tháng), 3 phòng 15.000–25.000 giữ `PER_M3`, 54 phòng `0` giữ `PER_M3`. DTO `CreateRoomDto`/`UpdateRoomDto` nhận `@IsEnum(WaterChargeType)`; form đăng/sửa tin có ô chọn "đồng / m³" hoặc "đồng / tháng"; khối tổng trên `/rooms/[id]` chỉ cộng tiền nước khi là `PER_MONTH`, và hiển thị đơn giá `/m³` khi là `PER_M3`.
