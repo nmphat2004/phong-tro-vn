@@ -14,6 +14,7 @@ import {
   ApiBearerAuth,
   ApiOperation,
   ApiProperty,
+  ApiQuery,
   ApiTags,
 } from '@nestjs/swagger';
 import { RoommateGender, RoommateSchedule } from '@prisma/client';
@@ -23,9 +24,11 @@ import {
   IsArray,
   IsBoolean,
   IsEnum,
+  IsNotEmpty,
   IsOptional,
   IsString,
   Matches,
+  MaxLength,
 } from 'class-validator';
 import { JwtGuard } from '../auth/guards/jwt.guard';
 import { PrismaService } from 'src/prisma/prisma.service';
@@ -37,6 +40,13 @@ import {
   upsertProfile,
 } from './roommate';
 import { blockUser, listMyBlocks, unblockUser } from './roommate-block';
+import {
+  listRoommateConversations,
+  listRoommateMessages,
+  MAX_ROOMMATE_MESSAGE_LENGTH,
+  openRoommateConversation,
+  sendRoommateMessage,
+} from './roommate-chat';
 
 export class UpsertRoommateProfileDto {
   @ApiProperty({ enum: ['MALE', 'FEMALE', 'OTHER'] })
@@ -83,6 +93,15 @@ export class InterestDto {
   @ApiProperty()
   @IsString()
   toUserId: string;
+}
+
+/** Tin nhắn trong cuộc trò chuyện ở ghép (`ENG-036`). */
+export class SendRoommateMessageDto {
+  @ApiProperty({ example: 'Chào bạn, mình cũng đang tìm phòng Quận 1.' })
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(MAX_ROOMMATE_MESSAGE_LENGTH)
+  content: string;
 }
 
 export class BlockUserDto {
@@ -163,6 +182,45 @@ export class RoommateController {
   @ApiOperation({ summary: 'Match status with another user' })
   matchStatus(@Param('otherId') otherId: string, @Req() req: any) {
     return getMatchStatus(this.prisma, req.user.id, otherId);
+  }
+
+  /**
+   * Mở cuộc trò chuyện với người đã ghép (`ENG-036`).
+   *
+   * Idempotent: gọi lại trả cuộc đã có, không tạo cuộc thứ hai — `pairKey` có
+   * UNIQUE lo việc đó ở tầng CSDL.
+   */
+  @Post('conversations')
+  @ApiOperation({ summary: 'Open a chat with a matched roommate' })
+  openConversation(@Req() req: any, @Body() dto: InterestDto) {
+    return openRoommateConversation(this.prisma, req.user.id, dto.toUserId);
+  }
+
+  @Get('conversations')
+  @ApiOperation({ summary: 'My roommate conversations' })
+  conversations(@Req() req: any) {
+    return listRoommateConversations(this.prisma, req.user.id);
+  }
+
+  @Get('conversations/:id/messages')
+  @ApiOperation({ summary: 'Messages in a roommate conversation' })
+  @ApiQuery({ name: 'cursor', required: false })
+  messages(
+    @Req() req: any,
+    @Param('id') id: string,
+    @Query('cursor') cursor?: string,
+  ) {
+    return listRoommateMessages(this.prisma, req.user.id, id, { cursor });
+  }
+
+  @Post('conversations/:id/messages')
+  @ApiOperation({ summary: 'Send a message in a roommate conversation' })
+  send(
+    @Req() req: any,
+    @Param('id') id: string,
+    @Body() dto: SendRoommateMessageDto,
+  ) {
+    return sendRoommateMessage(this.prisma, req.user.id, id, dto.content);
   }
 
   // REQ: BR-REC-002 (chặn người dùng — gợi ý ẩn cả hai chiều chặn)

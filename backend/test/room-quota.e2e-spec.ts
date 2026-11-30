@@ -112,7 +112,9 @@ describe('Hạn mức tin theo mức xác minh (FR-ROOM-011, e2e)', () => {
 
     // Câu lỗi phải nêu số đang dùng và cách tăng hạn mức
     expect(String(blocked.body.message)).toContain('3/3');
-    expect(String(blocked.body.message)).toContain('Xác minh số điện thoại');
+    // `ENG-023`: kênh xác minh thật là EMAIL, không phải số điện thoại
+    expect(String(blocked.body.message)).toContain('Xác minh email');
+    expect(String(blocked.body.message)).not.toContain('số điện thoại');
   }, 30_000);
 
   // Tin đã cho thuê KHÔNG chiếm chỗ — chủ lâu năm không bị chặn oan

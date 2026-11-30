@@ -458,6 +458,13 @@ export interface RoommateSuggestion {
 	reasons: string[];
 	sharedBudgetRange: { min: string; max: string } | null;
 	sharedDistricts: string[];
+	/**
+	 * Đã ghép (cả hai cùng quan tâm) — `ENG-036`.
+	 *
+	 * Chỉ người đã ghép mới mở được chat (`BR-REC-001`), nên nút "Nhắn tin" phải
+	 * dựa vào cờ này thay vì đoán.
+	 */
+	matched: boolean;
 }
 
 export const getMyRoommateProfile = async (): Promise<MyRoommateProfile | null> => {
@@ -525,4 +532,70 @@ export const blockRoommate = async (
 
 export const unblockRoommate = async (blockedId: string): Promise<void> => {
 	await api.delete(`/roommates/blocks/${blockedId}`);
+};
+
+/** Cuộc trò chuyện ở ghép (`ENG-036`). */
+export interface RoommateConversation {
+	id: string;
+	otherUserId: string;
+	createdAt: string;
+	lastMessage: {
+		content: string;
+		sentAt: string;
+		senderId: string;
+	} | null;
+}
+
+export interface RoommateMessage {
+	id: string;
+	senderId: string;
+	content: string;
+	sentAt: string;
+}
+
+/**
+ * Mở cuộc trò chuyện với người đã ghép (`ENG-036`).
+ *
+ * Idempotent ở backend: gọi lại trả cuộc đã có. Trước đây `expressInterest` trả
+ * `matched: true` nhưng **không có cách nào** để hai người nói chuyện — bước
+ * cuối của tính năng ghép ở ghép không tồn tại.
+ */
+export const openRoommateConversation = async (
+	otherUserId: string
+): Promise<{ id: string }> => {
+	const res = await api.post<{ id: string }>('/roommates/conversations', {
+		toUserId: otherUserId,
+	});
+	return res.data;
+};
+
+export const getRoommateConversations = async (): Promise<
+	RoommateConversation[]
+> => {
+	const res = await api.get<RoommateConversation[]>('/roommates/conversations');
+	return res.data;
+};
+
+export const getRoommateMessages = async (
+	conversationId: string,
+	cursor?: string
+): Promise<{ data: RoommateMessage[]; nextCursor: string | null }> => {
+	const res = await api.get<{
+		data: RoommateMessage[];
+		nextCursor: string | null;
+	}>(`/roommates/conversations/${conversationId}/messages`, {
+		params: cursor ? { cursor } : {},
+	});
+	return res.data;
+};
+
+export const sendRoommateMessage = async (
+	conversationId: string,
+	content: string
+): Promise<RoommateMessage> => {
+	const res = await api.post<RoommateMessage>(
+		`/roommates/conversations/${conversationId}/messages`,
+		{ content }
+	);
+	return res.data;
 };

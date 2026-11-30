@@ -120,6 +120,10 @@ model User {
   roommateProfile           RoommateProfile?
   roommateInterestsSent     RoommateInterest[]      @relation("RoommateInterestsFrom")
   roommateInterestsReceived RoommateInterest[]      @relation("RoommateInterestsTo")
+  /// `ENG-036`: trò chuyện sau khi ghép ở ghép (bảng riêng, xem `RoommateConversation`)
+  roommateConversationsA    RoommateConversation[]  @relation("RoommateConversationA")
+  roommateConversationsB    RoommateConversation[]  @relation("RoommateConversationB")
+  roommateMessages          RoommateMessage[]       @relation("RoommateMessages")
   reviewQuestions           ReviewQuestion[]        @relation("ReviewQuestions")
   reviewAnswers             ReviewAnswer[]          @relation("ReviewAnswers")
   trustScores               LandlordTrustScore[]    @relation("LandlordTrustScores")
@@ -841,6 +845,49 @@ model RoommateInterest {
 
   @@unique([fromUserId, toUserId])
   @@map("roommate_interests")
+}
+
+/// Cuộc trò chuyện giữa hai người **đã ghép ở ghép** (`ENG-036`, `FR-REC-007`).
+///
+/// Vì sao bảng riêng thay vì dùng `Conversation`: bảng đó **bắt buộc** có
+/// `roomId` vì nó là "người thuê hỏi về một tin". Hai người ghép ở ghép thì
+/// **không có tin nào** làm chủ đề — nhét họ vào một phòng bất kỳ là nói sai
+/// nghiệp vụ, và làm `roomId` nullable thì mọi chỗ đang đọc `conversation.room`
+/// phải xử lý thêm một trường hợp không có thật.
+///
+/// `pairKey` là hai `userId` đã sắp xếp nối bằng `:`, để **một cặp chỉ có một
+/// cuộc** dù ai mở trước — không có `pairKey` thì hai người có thể tạo hai cuộc
+/// song song và mỗi người chỉ thấy một nửa câu chuyện.
+model RoommateConversation {
+  id        String   @id @default(uuid())
+  /// Hai người, sắp xếp tăng dần theo `id` rồi nối `:` — xem `pairKeyOf()`.
+  pairKey   String   @unique
+  userAId   String
+  userBId   String
+  createdAt DateTime @default(now())
+
+  userA    User              @relation("RoommateConversationA", fields: [userAId], references: [id], onDelete: Cascade)
+  userB    User              @relation("RoommateConversationB", fields: [userBId], references: [id], onDelete: Cascade)
+  messages RoommateMessage[]
+
+  @@index([userAId])
+  @@index([userBId])
+  @@map("roommate_conversations")
+}
+
+/// Tin nhắn trong cuộc trò chuyện ở ghép.
+model RoommateMessage {
+  id             String   @id @default(uuid())
+  conversationId String
+  senderId       String
+  content        String
+  sentAt         DateTime @default(now())
+
+  conversation RoommateConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  sender       User                 @relation("RoommateMessages", fields: [senderId], references: [id], onDelete: Cascade)
+
+  @@index([conversationId, sentAt])
+  @@map("roommate_messages")
 }
 
 /// Trạng thái kiểm duyệt câu hỏi/đáp (`FR-REVIEW-011`).

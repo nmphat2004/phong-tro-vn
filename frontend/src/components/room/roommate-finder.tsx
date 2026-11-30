@@ -5,7 +5,7 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { Ban, Heart, Loader2, Lock, UserCheck } from 'lucide-react';
+import { Ban, MessageCircle, Heart, Loader2, Lock, UserCheck } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -15,12 +15,14 @@ import {
 	expressRoommateInterest,
 	getMyRoommateBlocks,
 	getMyRoommateProfile,
+	openRoommateConversation,
 	getRoommateSuggestions,
 	unblockRoommate,
 	upsertRoommateProfile,
 	type RoommateSuggestion,
 } from '@/lib/api/room.api';
 import { ROOMMATE_MESSAGES as M } from '@/lib/messages/roommate';
+import { RoommateChatPanel } from './roommate-chat-panel';
 
 const SCHEDULE_LABELS = {
 	EARLY_BIRD: M.earlyBird,
@@ -44,6 +46,15 @@ const GENDER_LABELS = {
 export function RoommateFinder() {
 	const queryClient = useQueryClient();
 	const [editing, setEditing] = useState(false);
+	/**
+	 * Cuộc trò chuyện đang mở (`ENG-036`). `null` = chưa mở.
+	 *
+	 * Giữ trong state thay vì đẩy sang `/chat`: màn đó chỉ hiểu `?roomId=`
+	 * (chat theo tin), nên đẩy sang sẽ ra màn trống.
+	 */
+	const [activeConversation, setActiveConversation] = useState<string | null>(
+		null
+	);
 	// Lọc giới tính (`FR-REC-007`) — mặc định TẮT: áp đặt "phải cùng giới" là
 	// quyết định thay người dùng, nên chỉ lọc khi họ chủ động chọn.
 	const [sameGenderOnly, setSameGenderOnly] = useState(false);
@@ -79,6 +90,23 @@ export function RoommateFinder() {
 			toast.success(M.blocked);
 		},
 		onError: () => toast.error(M.blockFailed),
+	});
+
+	/**
+	 * `ENG-036`: mở cuộc trò chuyện với người đã ghép.
+	 *
+	 * Trước đây `expressInterest()` trả `matched: true` và comment ghi "giờ mới
+	 * được mở chat" — nhưng **không có gì mở chat**. Hai người ghép được vẫn
+	 * không nói chuyện được trong hệ thống.
+	 */
+	const chatMutation = useMutation({
+		mutationFn: (userId: string) => openRoommateConversation(userId),
+		onSuccess: (conversation) => {
+			// Ở lại /roommates và mở khung chat ngay dưới danh sách: /chat chỉ
+			// hiểu ?roomId= (chat theo tin), nên đẩy sang đó sẽ ra màn trống.
+			setActiveConversation(conversation.id);
+		},
+		onError: () => toast.error(M.chatFailed),
 	});
 
 	const handleBlock = (userId: string) => {
@@ -140,6 +168,7 @@ export function RoommateFinder() {
 										interestMutation.mutate(suggestion.userId)
 									}
 									onBlock={() => handleBlock(suggestion.userId)}
+						chat={() => chatMutation.mutate(suggestion.userId)}
 									busy={interestMutation.isPending || blockMutation.isPending}
 								/>
 							))}
@@ -151,6 +180,15 @@ export function RoommateFinder() {
 			{/* REQ: BR-REC-002 — bỏ chặn được. Không có khối này thì chặn là
 			    vĩnh viễn: người dùng bấm nhầm không có đường lấy lại. */}
 			{profile && <BlockedList />}
+
+			{/* REQ: ENG-036 — khung chat với người đã ghép. Chỉ hiện sau khi bấm
+			    "Nhắn tin" để không chiếm chỗ khi chưa cần. */}
+			{activeConversation && (
+				<RoommateChatPanel
+					conversationId={activeConversation}
+					onClose={() => setActiveConversation(null)}
+				/>
+			)}
 		</div>
 	);
 }
@@ -364,11 +402,14 @@ function SuggestionRow({
 	suggestion,
 	onInterest,
 	onBlock,
+	chat,
 	busy,
 }: {
 	suggestion: RoommateSuggestion;
 	onInterest: () => void;
 	onBlock: () => void;
+	/** `ENG-036`: mở chat — chỉ truyền khi đã ghép. */
+	chat?: () => void;
 	busy: boolean;
 }) {
 	const alreadyInterested = suggestion.reasons.some((reason) =>
@@ -417,6 +458,15 @@ function SuggestionRow({
 					</>
 				)}
 			</Button>
+
+			{/* REQ: ENG-036 — chỉ người ĐÃ GHÉP mới thấy nút nhắn tin: hiện cho
+			    người chưa ghép là hứa một việc sẽ bị từ chối (403) */}
+			{chat && suggestion.matched && (
+				<Button size='sm' variant='outline' disabled={busy} onClick={chat}>
+					<MessageCircle className='w-3.5 h-3.5 mr-1.5' />
+					{M.chat}
+				</Button>
+			)}
 
 			{/* REQ: BR-REC-002 — chặn người quấy rối. Gợi ý ẩn cả hai chiều, nên
 			    đây là cách duy nhất để ngừng thấy một người cụ thể. */}

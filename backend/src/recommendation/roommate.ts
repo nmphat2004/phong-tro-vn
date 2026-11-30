@@ -65,6 +65,14 @@ export interface RoommateSuggestion {
   sharedBudgetRange: { min: string; max: string } | null;
   /** Quận chung. */
   sharedDistricts: string[];
+  /**
+   * Đã **ghép** chưa (cả hai cùng quan tâm) — `ENG-036`.
+   *
+   * Web cần cờ này để biết khi nào hiện nút "Nhắn tin": chỉ người đã ghép mới
+   * mở được cuộc trò chuyện (`BR-REC-001`), nên hiện nút cho người chưa ghép là
+   * hứa một việc sẽ bị từ chối.
+   */
+  matched: boolean;
 }
 
 /**
@@ -213,6 +221,8 @@ export function toSuggestion(input: {
   reasons: string[];
   sharedDistricts: string[];
   sharedBudget: { min: string; max: string } | null;
+  /** `ENG-036`: đã ghép (cả hai cùng quan tâm) chưa. */
+  matched?: boolean;
 }): RoommateSuggestion {
   return {
     userId: input.userId,
@@ -222,6 +232,7 @@ export function toSuggestion(input: {
     reasons: input.reasons,
     sharedDistricts: input.sharedDistricts,
     sharedBudgetRange: input.sharedBudget,
+    matched: input.matched ?? false,
   };
 }
 
@@ -306,6 +317,19 @@ export async function listSuggestions(
   });
   const sentTo = new Set(sent.map((item) => item.toUserId));
 
+  /**
+   * `ENG-036`: người đã quan tâm **lại** tôi — ghép được khi có cả hai chiều.
+   *
+   * Cần để web biết khi nào hiện nút "Nhắn tin": chỉ người đã ghép mới mở được
+   * cuộc trò chuyện (`BR-REC-001`), nên hiện nút cho người chưa ghép là hứa một
+   * việc sẽ bị từ chối.
+   */
+  const receivedRows = await prisma.roommateInterest.findMany({
+    where: { toUserId: userId },
+    select: { fromUserId: true },
+  });
+  const receivedFrom = new Set(receivedRows.map((item) => item.fromUserId));
+
   const blockedIds = await blockedUserIds(prisma, userId);
 
   const candidates = await prisma.roommateProfile.findMany({
@@ -353,6 +377,9 @@ export async function listSuggestions(
         reasons: matchReasons(mine, candidate),
         sharedDistricts: shared,
         sharedBudget,
+        // Ghép = tôi đã quan tâm VÀ người đó cũng đã quan tâm tôi
+        matched:
+          sentTo.has(candidate.user.id) && receivedFrom.has(candidate.user.id),
       });
     })
     .filter((suggestion) => suggestion.matchScore >= MIN_MATCH_SCORE)

@@ -53,4 +53,8 @@ export const ROOMMATE_MESSAGES = {
 	sameGenderOnly: 'Chỉ gợi ý người cùng giới với tôi',
 	sameGenderHint:
 		'Bật nếu bạn chỉ muốn ở ghép với người cùng giới. Mặc định hiện mọi giới.',
+	// `ENG-036`: mở chat sau khi ghép
+	chat: 'Nhắn tin',
+	openingChat: 'Đang mở…',
+	chatFailed: 'Không mở được cuộc trò chuyện',
 } as const;
