@@ -41,3 +41,5 @@ postgres_data/
 # OS
 Thumbs.db
 .DS_Store
+# Test unit cua web (WEB-003): output tam cua tsc
+frontend/.test-out/

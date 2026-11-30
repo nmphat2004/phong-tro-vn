@@ -47,12 +47,27 @@ jobs:
           node-version: '22.18.0'
           cache: 'npm'
           cache-dependency-path: frontend/package-lock.json
+      # Gói `packages/*` là `file:` dependency — phải build TRƯỚC khi web dùng,
+      # vì `file:` **copy** `dist/` lúc cài. Thiếu bước này thì web đọc `dist` cũ
+      # (hoặc không có) và `tsc` báo "không tìm thấy kiểu".
+      #
+      # Gói chưa khai `typescript` (xem packages/AGENTS.md) nên dùng tsc của
+      # backend: `npx tsc` trong thư mục gói sẽ ra "This is not the tsc command
+      # you are looking for" và build im lặng không xảy ra.
+      - name: Build gói dùng chung
+        working-directory: .
+        run: |
+          ./backend/node_modules/.bin/tsc -p packages/shared-types/tsconfig.json
+          ./backend/node_modules/.bin/tsc -p packages/money/tsconfig.json
       - run: npm ci
+      - run: npm run typecheck
+      # WEB-007: can() quyết định ẩn/hiện lối vào khu quản trị; sai một chiều thì
+      # người thuê thấy menu quản trị (bấm vào 403) hoặc admin không thấy đường vào.
+      - run: npm run test:unit
       - run: npm run lint
       - run: npm run build
 
   # WEB-003: E2E web chạy thật trên Postgres + backend + dev server.
-  # Trước đây phải chạy tay trên máy có CSDL Supabase, nên không ai chạy.
   e2e:
     runs-on: ubuntu-latest
     services:
@@ -76,7 +91,11 @@ jobs:
       JWT_SECRET: ci-secret-khong-dung-that
       JWT_REFRESH_SECRET: ci-refresh-khong-dung-that
       PORT: '8080'
+      # `PIT-213`: `FRONTEND_URL` (backend cấu hình CORS) và `E2E_BASE_URL`
+      # (Playwright) PHẢI trùng nhau. Lệch `localhost` với `127.0.0.1` làm mọi ca
+      # E2E gọi API đều hỏng vì CORS dù code đúng — đã gặp thật khi chạy trên máy.
       FRONTEND_URL: http://127.0.0.1:3000
+      E2E_BASE_URL: http://127.0.0.1:3000
       E2E_API_URL: http://127.0.0.1:8080
       E2E_LANDLORD_EMAIL: e2e.landlord@example.com
       E2E_LANDLORD_PASSWORD: matkhau123
@@ -96,6 +115,11 @@ jobs:
           npx prisma migrate deploy
           npx prisma db seed || echo "seed cần ADMIN_EMAIL/ADMIN_PASSWORD, bỏ qua"
 
+      - name: Build gói dùng chung
+        run: |
+          ./backend/node_modules/.bin/tsc -p packages/shared-types/tsconfig.json
+          ./backend/node_modules/.bin/tsc -p packages/money/tsconfig.json
+
       - name: Cài frontend và Playwright
         working-directory: frontend
         run: |
@@ -109,11 +133,17 @@ jobs:
       - name: Tạo tài khoản chủ trọ cho E2E
         working-directory: backend
         run: |
-          node dist/main.js &
+          # `nohup` + `disown`: mỗi step của GitHub Actions là một shell riêng, nên
+          # tiến trình nền phải được tách khỏi shell thì step sau mới còn thấy nó.
+          nohup node dist/main.js > "$RUNNER_TEMP/backend.log" 2>&1 &
+          disown
           for i in $(seq 1 30); do
             curl -sf http://127.0.0.1:8080/rooms/amenities > /dev/null && break
             sleep 2
           done
+          # In log nếu backend không lên — không có log thì debug E2E rất khó
+          curl -sf http://127.0.0.1:8080/rooms/amenities > /dev/null \
+            || { echo "Backend không lên:"; cat "$RUNNER_TEMP/backend.log"; exit 1; }
           curl -sf -X POST http://127.0.0.1:8080/auth/register \
             -H 'Content-Type: application/json' \
             -d '{"fullName":"Chu Tro E2E","email":"e2e.landlord@example.com","password":"matkhau123","role":"LANDLORD"}' \
@@ -133,4 +163,3 @@ jobs:
           name: playwright-report
           path: frontend/playwright-report/
           retention-days: 7
-

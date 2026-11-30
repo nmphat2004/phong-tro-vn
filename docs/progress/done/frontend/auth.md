@@ -4,6 +4,21 @@ Mục mới nhất ở trên. Mẫu mục ở [update-rules.md](../../update-rul
 
 <!-- Thêm mục mới ngay dưới đây. -->
 
+### Test `can()` ba vai trò và sửa ba lỗi cấu hình CI (`WEB-007`, `WEB-003`)
+
+- Việc 1 — **`can()` chưa có test nào**: nó quyết định ẩn/hiện lối vào khu quản trị ở `(main)/layout.tsx`, `(admin)/layout.tsx`, `header.tsx`. Sai một chiều thì hoặc người thuê thấy menu quản trị (bấm vào 403, tưởng hệ thống lỗi), hoặc admin không thấy đường vào. Không ai phát hiện bằng cách đọc code.
+  - `src/lib/auth/capabilities.test.ts`: **17 ca** `AC-WEB-001…017` — ba vai trò, `capabilities` thật **thắng** `role`, `null` không có quyền gì, vai trò lạ **không** rơi vào admin, `canAny`.
+  - Chạy bằng `npm run test:unit` (biên dịch bằng `tsc` rồi `node`, chưa cần thêm test runner — web vẫn chưa có). Đã nối vào CI.
+- Việc 2 — **ba lỗi cấu hình trong job CI** (tìm ra khi đọc lại file, không phải khi chạy — máy này không có Actions runner):
+  1. Job `frontend` **không build `packages/*`** trước khi web `npm ci`. `file:` dependency **copy** `dist/` lúc cài, nên `tsc` sẽ báo thiếu kiểu (`RoomResponse` không tồn tại) dù mã nguồn gói đúng.
+  2. Lệnh build gói dùng `npx tsc` — gói **chưa khai `typescript`** (`packages/AGENTS.md` ghi rõ), nên `npx` chỉ in "This is not the tsc command you are looking for" và **build im lặng không xảy ra**. Đổi sang `./backend/node_modules/.bin/tsc`.
+  3. `FRONTEND_URL` (CORS) và `E2E_BASE_URL` (Playwright) từng lệch `localhost` / `127.0.0.1` → `PIT-213`; nay đặt cả hai `127.0.0.1:3000`. Backend nền đổi sang `nohup … & disown` vì mỗi step Actions là một shell riêng, và thêm bước **in log** khi backend không lên.
+- Mã: `WEB-007`, `WEB-003`, `ADR-011`; `AC-WEB-001…017`; `PIT-213`
+- File: `frontend/src/lib/auth/capabilities.test.ts`, `frontend/package.json` (`test:unit`), `.github/workflows/ci.yml`, `.gitignore` (`frontend/.test-out/`)
+- Kiểm: `npm run typecheck` đạt; `npm run test:unit` **17/17** đạt; `npm run lint` 0 lỗi; `npm run build` đạt. Xác nhận lệnh build gói của CI chạy đúng trên máy (`./backend/node_modules/.bin/tsc -p packages/…`). Kiểm nội dung YAML bằng `node` (không mojibake, đủ 4 job, có `test:unit`/`typecheck`/`E2E_BASE_URL`).
+- Commit: `test(web): kiểm can() ba vai trò, sửa ba lỗi cấu hình CI`
+- Còn lại: **chưa chạy thử trên GitHub Actions thật** — máy này không có runner, nên ba lỗi trên được tìm bằng đọc file chứ chưa có bằng chứng job xanh trên CI
+
 ### Tách nhãn `components/profiles/*` ra `lib/messages/profile.ts` (nốt `WEB-001` bước 1)
 
 - Việc: bốn tab còn lại của `/profile` vẫn viết cứng **34 chuỗi** tiếng Việt trong component: `personal` (12), `security` (11), `notification` (9), `saved-rooms` (2).

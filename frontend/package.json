@@ -8,6 +8,7 @@
     "start": "next start",
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
+    "test:unit": "tsc src/lib/auth/capabilities.test.ts --module commonjs --target es2020 --outDir .test-out --skipLibCheck && node .test-out/capabilities.test.js",
     "test:e2e": "playwright test"
   },
   "dependencies": {
