@@ -4,8 +4,7 @@
 // REQ: FR-ROOM-003, FR-REC-008 (lưu bộ lọc), FR-SEARCH-001 (thời gian đi làm),
 // FR-SEARCH-002 (gần trường), WEB-002, WEB-008
 import SeasonalWidget from '@/components/analytics/seasonal-widget';
-import { SaveSearchBlock } from '@/components/room/save-search-block';
-import { CommuteFilterBlock } from './_components/commute-filter-block';
+import { RoomFilterExtras } from './_components/room-filter-extras';
 import { RoomsResultList } from './_components/rooms-result-list';
 import { useCompareSelection } from '@/hooks/use-compare-selection';
 import { Button } from '@/components/ui/button';
@@ -298,6 +297,17 @@ const RoomsContent = () => {
    */
   const compareSelection = useCompareSelection();
 
+  /**
+   * Trường đã chọn để lọc (`ENG-033`).
+   *
+   * Giữ cả `{osmId, name}` chứ không chỉ `osmId`: muốn hiện "Gần trường: X" và
+   * nút bỏ lọc thì phải có tên. `osmId` một mình không đọc được với người dùng.
+   */
+  const [selectedSchool, setSelectedSchool] = useState<{
+    osmId: string;
+    name: string;
+  } | null>(nearSchoolId ? { osmId: nearSchoolId, name: '' } : null);
+
   return (
     <div className="min-h-screen bg-background">
       <div className="mx-auto max-w-7xl px-4 py-6">
@@ -346,25 +356,27 @@ const RoomsContent = () => {
           onToggleAmenity={toggleAmenity}
         />
 
-        {/* REQ: FR-REC-008 — lưu bộ lọc hiện tại, job đêm báo phòng mới MỘT
-            lần/ngày (BR-REC-003). Chỉ hiện với người đã đăng nhập. */}
-        <div className="mb-4">
-          <SaveSearchBlock filters={currentFilters} enabled={Boolean(user)} />
-        </div>
-
-        {/* REQ: FR-SEARCH-001 — lọc tin trong X phút đi làm từ nơi làm */}
-        <div className="mb-4">
-          <CommuteFilterBlock
-            value={commute}
-            onChange={(next) => {
-              setCommute(next);
-              setPage(1);
-            }}
-          />
-        </div>
+        {/* REQ: FR-REC-008, FR-SEARCH-001, FR-SEARCH-002/ENG-033 — ba khối lọc
+            bổ sung, tách ra `_components/` khi trang vượt trần 500 dòng (`WEB-002`) */}
+        <RoomFilterExtras
+          filters={currentFilters}
+          canSaveSearch={Boolean(user)}
+          commute={commute}
+          onCommuteChange={(next) => {
+            setCommute(next);
+            setPage(1);
+          }}
+          selectedSchool={selectedSchool}
+          onSchoolChange={(school) => {
+            setSelectedSchool(school);
+            setNearSchoolId(school?.osmId ?? '');
+            updateUrl({ nearSchoolId: school?.osmId ?? '' });
+            setPage(1);
+          }}
+        />
 
       {/* REQ: FR-SEARCH-002 — lọc theo trường, đến từ link ở khối trường gần */}
-      {nearSchoolId && (
+      {nearSchoolId && !selectedSchool && (
         <div className='mb-3 flex flex-wrap items-center gap-2 rounded-xl border border-primary/30 bg-primary/5 px-3 py-2'>
           <span className='text-sm'>Đang lọc phòng gần trường đã chọn</span>
           <Button
