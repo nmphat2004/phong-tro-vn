@@ -19,6 +19,7 @@ Số hiệu `ENG-` và `LC-` **chỉ cấp hai nơi**: [docs/progress/todo/](pro
 | [README.md](../README.md) | Giới thiệu sản phẩm, cách chạy local. Lệch với code ở vài chỗ — xem [tech-stack.md](tech-stack.md) mục 7 | Lần đầu chạy dự án | có |
 | [architecture/system-overview.md](architecture/system-overview.md) | Bức tranh chung: 2 app, 11 module, luồng yêu cầu, ranh giới | Tìm hiểu kiến trúc | có |
 | [architecture/data-model.md](architecture/data-model.md) | 14 model Prisma, trạng thái phòng, bất biến, lệch schema ↔ migration | Chạm CSDL | có |
+| [architecture/runtime-hosting.md](architecture/runtime-hosting.md) | Free tier ngủ 15 phút, @Cron không chạy, /health + /internal/cron/daily, hạn mức 750 giờ | Cấu hình ping/cron, job đêm không chạy | có |
 | [tech-stack.md](tech-stack.md) | Công nghệ, phiên bản thật, lệch với README | Thêm hay đổi phụ thuộc | có |
 
 ## Luật

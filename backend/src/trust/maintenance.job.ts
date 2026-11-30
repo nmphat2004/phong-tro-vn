@@ -41,10 +41,14 @@ export class MaintenanceJob {
   ) {}
 
   /**
-   * Chạy 02:00 mỗi ngày (giờ máy chủ).
+   * Chạy 02:00 UTC = **09:00 giờ Việt Nam** mỗi ngày (giờ máy chủ).
    *
-   * Giờ đêm vì đây là việc nền nặng — không tranh tài nguyên với người dùng
-   * đang dùng web.
+   * `CronExpression.EVERY_DAY_AT_2AM` không đặt `timeZone` nên chạy theo giờ máy
+   * chủ; container mặc định UTC. Điều này quan trọng khi đặt khung giờ ping giữ
+   * service thức: nếu khung thức không phủ 09:00 VN thì job **không chạy**.
+   *
+   * `DISABLE_CRON=true` chỉ tắt **lịch tự chạy** này, không tắt khả năng chạy job
+   * — xem `runNightlyBody()` và `POST /internal/cron/daily`.
    */
   @Cron(CronExpression.EVERY_DAY_AT_2AM)
   async runNightly(): Promise<void> {
@@ -52,7 +56,21 @@ export class MaintenanceJob {
       this.logger.log('Bỏ qua job đêm (DISABLE_CRON=true)');
       return;
     }
+    await this.runNightlyBody();
+  }
 
+  /**
+   * Phần thân của job — **không** kiểm `DISABLE_CRON`.
+   *
+   * Tách ra vì `DISABLE_CRON=true` có nghĩa là "đừng tự chạy theo lịch", **không**
+   * có nghĩa là "không bao giờ được chạy". Nếu để guard trong thân job thì
+   * `POST /internal/cron/daily` — đường chạy **tay** khi nghi job lỡ — cũng bị
+   * chặn, tức là mất đúng cái lưới an toàn mà ta cần.
+   *
+   * Đây là lỗi tôi tự tạo khi thêm endpoint cron: đề xuất đặt `DISABLE_CRON=true`
+   * trên nền tảng ngủ, mà endpoint lại gọi chính hàm bị guard đó chặn.
+   */
+  async runNightlyBody(): Promise<void> {
     this.logger.log('Bắt đầu job đêm: điểm uy tín + ước lượng giá');
     await this.recomputeAllTrustScores();
     await this.recomputeStalePriceEstimates();

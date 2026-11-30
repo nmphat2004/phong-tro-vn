@@ -21,6 +21,8 @@ import { ScheduleModule } from '@nestjs/schedule';
 import { ThrottlerStorage } from '@nestjs/throttler';
 import { RedisModule, REDIS_CLIENT } from './common/redis.module';
 import { RedisThrottlerStorage } from './common/redis-throttler.storage';
+import { HealthController } from './common/health.controller';
+import { CronController } from './common/cron.controller';
 
 @Module({
   imports: [
@@ -54,6 +56,12 @@ import { RedisThrottlerStorage } from './common/redis-throttler.storage';
     TrustModule,
     // API-008 + ENG-040: Redis tuỳ chọn — xem `common/redis.module.ts`
     RedisModule,
+  ],
+  controllers: [
+    // ENG-042: `/health` để cron ngoài ping (không chạm CSDL)
+    HealthController,
+    // ENG-042: `/internal/cron/daily` để cron ngoài chạy job (có CRON_SECRET)
+    CronController,
   ],
   providers: [
     // REQ: API-008 (giới hạn tần suất toàn cục)

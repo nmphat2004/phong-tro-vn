@@ -3,6 +3,7 @@ import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { App } from 'supertest/types';
 import { AppModule } from '../src/app.module';
+import { PrismaService } from '../src/prisma/prisma.service';
 
 /**
  * FR-TRUST-003 qua HTTP thật: tính điểm uy tín rồi đọc lại.
@@ -17,6 +18,8 @@ describe('Điểm uy tín chủ phòng (FR-TRUST-003, e2e)', () => {
 
   let landlordId: string;
   let landlordToken: string;
+  let adminToken: string;
+  let prisma: PrismaService;
   let roomId: string;
 
   const stamp = Date.now();
@@ -33,6 +36,7 @@ describe('Điểm uy tín chủ phòng (FR-TRUST-003, e2e)', () => {
     );
     await app.init();
     http = app.getHttpServer();
+    prisma = app.get(PrismaService);
 
     const landlord = await request(http)
       .post('/auth/register')
@@ -67,6 +71,30 @@ describe('Điểm uy tín chủ phòng (FR-TRUST-003, e2e)', () => {
       })
       .expect(201);
     roomId = room.body.id as string;
+
+    /**
+     * `ENG-042`: `/trust/recompute/:id` trước đây dùng `@UseGuards()` **rỗng** —
+     * ai cũng gọi được, mỗi lần gọi là một lần server chạy mô hình tính điểm.
+     * Nay yêu cầu đăng nhập + năng lực kiểm duyệt, nên test phải có admin.
+     */
+    const admin = await request(http)
+      .post('/auth/register')
+      .send({
+        fullName: 'Admin Trust',
+        email: `trust.admin.${stamp}@example.com`,
+        password,
+        role: 'RENTER',
+      })
+      .expect(201);
+    await prisma.user.update({
+      where: { id: admin.body.user.id as string },
+      data: { role: 'ADMIN', capabilities: ['review.moderate', 'room.moderate'] },
+    });
+    const adminLogin = await request(http)
+      .post('/auth/login')
+      .send({ email: `trust.admin.${stamp}@example.com`, password })
+      .expect(200);
+    adminToken = adminLogin.body.accessToken as string;
   }, 60_000);
 
   afterAll(async () => {
@@ -92,6 +120,7 @@ describe('Điểm uy tín chủ phòng (FR-TRUST-003, e2e)', () => {
   it('AC-TRUST-020 (e2e): tính điểm khi chưa đủ mẫu vẫn KHÔNG trả số', async () => {
     const computed = await request(http)
       .get(`/trust/recompute/${landlordId}`)
+      .set('Authorization', `Bearer ${adminToken}`)
       .expect(200);
 
     // Bản ghi có được lưu, và biết là thiếu dữ liệu
@@ -111,11 +140,15 @@ describe('Điểm uy tín chủ phòng (FR-TRUST-003, e2e)', () => {
 
   // REQ: BR-TRUST-004 (công thức công khai, có lý do từng thành phần)
   it('AC-TRUST-021 (e2e): bản ghi điểm có lý do từng thành phần', async () => {
-    await request(http).get(`/trust/recompute/${landlordId}`).expect(200);
+    await request(http)
+      .get(`/trust/recompute/${landlordId}`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .expect(200);
 
     // Đọc trực tiếp bản ghi qua recompute (bản mới nhất) để thấy components
     const recomputed = await request(http)
       .get(`/trust/recompute/${landlordId}`)
+      .set('Authorization', `Bearer ${adminToken}`)
       .expect(200);
 
     const components = recomputed.body.components as {
@@ -163,4 +196,20 @@ describe('Điểm uy tín chủ phòng (FR-TRUST-003, e2e)', () => {
 
     expect(before.body.sampleSize).toBe(0);
   });
+  /**
+   * ENG-042 — lỗ bảo mật đã sửa: endpoint này từng dùng `@UseGuards()` **rỗng**
+   * nên ai cũng gọi được, và mỗi lần gọi là một lần server chạy mô hình tính điểm
+   * (đọc đánh giá, tin nhắn, phiếu sửa chữa rồi ghi bảng). Đó là đòn từ chối dịch
+   * vụ miễn phí: chỉ cần một vòng lặp.
+   */
+  it('AC-TRUST-030 (e2e): người dùng thường KHÔNG tính lại được điểm (403)', async () => {
+    await request(http)
+      .get(`/trust/recompute/${landlordId}`)
+      .set('Authorization', `Bearer ${landlordToken}`)
+      .expect(403);
+  }, 30_000);
+
+  it('AC-TRUST-031 (e2e): chưa đăng nhập thì 401', async () => {
+    await request(http).get(`/trust/recompute/${landlordId}`).expect(401);
+  }, 30_000);
 });
