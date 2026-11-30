@@ -22,22 +22,23 @@ const Footer = () => {
 						<h4 className='mb-3 text-sm font-semibold text-foreground uppercase tracking-wider'>Về chúng tôi</h4>
 						<ul className='space-y-1.5 text-xs sm:text-sm text-muted-foreground'>
 							<li>
-								<Link href='#' className='hover:text-primary transition-colors'>
-									Giới thiệu
+								<Link href='/rooms' className='hover:text-primary transition-colors'>
+									Tìm phòng
 								</Link>
 							</li>
 							<li>
-								<Link href='#' className='hover:text-primary transition-colors'>
-									Liên hệ
+								<Link href='/roommates' className='hover:text-primary transition-colors'>
+									Tìm người ở ghép
 								</Link>
 							</li>
 							<li>
-								<Link href='#' className='hover:text-primary transition-colors'>
-									Quy chế hoạt động
+								<Link href='/prices/Quận 1' className='hover:text-primary transition-colors'>
+									Mặt bằng giá
 								</Link>
 							</li>
 							<li>
-								<Link href='#' className='hover:text-primary transition-colors'>
+								{/* REQ: BR-DATA-011, BR-DATA-002 — chính sách phải đọc được */}
+								<Link href='/privacy' className='hover:text-primary transition-colors'>
 									Chính sách bảo mật
 								</Link>
 							</li>
@@ -47,22 +48,22 @@ const Footer = () => {
 						<h4 className='mb-3 text-sm font-semibold text-foreground uppercase tracking-wider'>Hỗ trợ</h4>
 						<ul className='space-y-1.5 text-xs sm:text-sm text-muted-foreground'>
 							<li>
-								<Link href='#' className='hover:text-primary transition-colors'>
-									Câu hỏi thường gặp
+								<Link href='/post' className='hover:text-primary transition-colors'>
+									Đăng tin cho thuê
 								</Link>
 							</li>
 							<li>
-								<Link href='#' className='hover:text-primary transition-colors'>
-									Hướng dẫn đăng tin
+								<Link href='/profile' className='hover:text-primary transition-colors'>
+									Trang cá nhân
 								</Link>
 							</li>
 							<li>
-								<Link href='#' className='hover:text-primary transition-colors'>
-									Quy định sử dụng
+								<Link href='/profile?tab=verification' className='hover:text-primary transition-colors'>
+									Xác minh tài khoản
 								</Link>
 							</li>
 							<li>
-								<Link href='#' className='hover:text-primary transition-colors'>
+								<Link href='/profile?tab=disputes' className='hover:text-primary transition-colors'>
 									Giải quyết khiếu nại
 								</Link>
 							</li>
