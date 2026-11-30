@@ -4,6 +4,25 @@ Mục mới nhất ở trên. Mẫu mục ở [update-rules.md](../../update-rul
 
 <!-- Thêm mục mới ngay dưới đây. -->
 
+### Sửa deploy Vercel và Render: `dist` của gói bị gitignore
+
+- Việc: `packages/*` khai `main: dist/index.js` nhưng **`dist/` bị gitignore**. Trên máy dev `dist` có sẵn nên mọi thứ xanh; deploy clone repo thì không có `dist`, nên cả hai nền tảng đều hỏng — và chỉ hỏng **sau khi deploy**:
+  - Vercel: `Module not found: Can't resolve '@phongtro/shared-types'` (4 file: `admin/reports`, `dashboard`, `layouts/header`, `layouts/mobile-menu-drawer`).
+  - Render: `TS2307: Cannot find module '@phongtro/money'` / `'@phongtro/shared-types'`.
+- Cách sửa (hai lỗi khác nhau, cùng gốc):
+  - `tools/build-packages.js`: build cả hai gói rồi **chép `dist` vào bản copy** trong `node_modules/@phongtro/*`. Chép là bắt buộc vì `frontend/.npmrc` đặt `install-links=true` (cần cho Windows — Turbopack Next 16 không đi theo junction) khiến npm **copy** gói lúc install, và bản copy không tự cập nhật khi build lại `packages/*/dist`. Gọi `tsc` bằng chính `node` đang chạy — Node ≥ 20 chặn `spawnSync` với `.cmd` trên Windows (`EINVAL`).
+  - `frontend/package.json`: `prebuild` → `npm run build` tự chạy bước trên. Vercel gọi `npm run build` nên `prebuild` cũng chạy.
+  - `backend/dockerfile`: build context phải là **gốc repo** (vì `file:../packages/...`); nâng Node 18 → 22 (Node 18 EOL 2025-04, NestJS 11 cần ≥ 20).
+- **Lỗi thứ hai chỉ tìm ra bằng Docker thật:** bản sửa đầu build gói **trước** rồi mới `COPY backend ./` và vẫn đỏ. Thêm bước debug in trạng thái file cho thấy: `TRUOC COPY: CO DIST` → `SAU COPY: KHONG CO` — `COPY backend ./` ghi đè `node_modules/@phongtro/*` và bỏ mất `dist`, vì `.dockerignore` của repo có `dist`. Đảo thứ tự: `COPY backend ./` trước, rồi mới build gói. Nếu chỉ đọc Dockerfile thì thứ tự cũ trông "hợp lý" và rất dễ kết luận sai là script hỏng.
+- Mã: `ENG-008`, `ADR-006`, `API-002`; `PIT-610`, `PIT-611`
+- File: `tools/build-packages.js` (mới), `frontend/package.json` (`prebuild`), `backend/dockerfile`, `frontend/src/app/(admin)/admin/reports/page.tsx` (sửa dòng import bị ghép)
+- Kiểm: **mô phỏng đúng môi trường deploy**, không kiểm khi `dist` còn trên máy —
+  - Vercel: xoá `packages/*/dist` + `node_modules/@phongtro/*/dist` → `npm install` (thành công nhưng bản copy **không có** `dist`, đúng trạng thái Vercel) → `npm run build` → `prebuild` build + chép `dist` → `next build` **Compiled successfully**; xác nhận `node_modules/@phongtro/*/dist` = true sau build.
+  - Render: `docker build -f backend/dockerfile .` → `naming to ... done`, không còn `error TS`; trong image có `dist/main.js`, `money/dist`, `shared-types/dist`; `require('@phongtro/money')` và `require('@phongtro/shared-types')` đều **OK**; `require('./dist/main.js')` → `LOADED OK` (sau đó Prisma báo `P1001` vì DATABASE_URL giả trong lệnh test).
+  - Web: `npx tsc --noEmit` đạt, `npm run lint` 0 lỗi.
+- Commit: `fix(build): sửa lỗi "Can't resolve @phongtro/shared-types" khi deploy Vercel` (`61eda5d`), `fix(docker): sửa lỗi build Render ...` (`ccc765c`)
+- Còn lại: **chưa chạy lại trên Vercel/Render thật** — máy này không có quyền deploy; bằng chứng là mô phỏng local + `docker build` thật. Trên Render cần đặt **Root Directory = gốc repo** (không phải `backend`) và **Dockerfile Path = `backend/dockerfile`**.
+
 ### `packages/money` được dùng thật, và kiểu phản hồi vào `shared-types` (`ENG-004`, `ENG-008`)
 
 - Việc: `packages/money` và `@phongtro/shared-types` **đã tồn tại từ trước nhưng `@phongtro/money` không được dùng ở đâu** — cả hai app đều link nhưng không file nào import. Gói có test riêng mà không ai gọi thì nó không phải "gói dùng chung", chỉ là mã chết.
