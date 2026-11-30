@@ -147,6 +147,47 @@ export const REVIEW_WEIGHTS = {
 export type FraudAction = 'approve' | 'flag' | 'reject';
 
 /**
+ * Đọc trọng số của **một luật** từ biến môi trường, có mặc định (`ENG-017`).
+ *
+ * **Vì sao cần:** ngưỡng quyết định (`FRAUD_FLAG_SCORE`, `FRAUD_REJECT_SCORE`) đã
+ * chỉnh được, nhưng trọng số từng luật thì vẫn là hằng số. Khi một luật gây báo
+ * oan hàng loạt (ví dụ đổi cách xử lý EXIF của điện thoại mới, làm `exifMissing`
+ * đúng cho phần lớn ảnh thật), cách duy nhất để bớt đau là **hạ trọng số của
+ * đúng luật đó** — mà hiện phải build lại và deploy.
+ *
+ * **Vì sao giữ hằng số làm mặc định:** giá trị trong `LISTING_WEIGHTS` /
+ * `REVIEW_WEIGHTS` là kết quả cân nhắc của `BR-FRAUD-009`. Biến môi trường chỉ
+ * để **chỉnh tạm** khi vận hành, không phải nơi khai trọng số chính thức.
+ *
+ * Biến sai hoặc ngoài dải thì **dùng mặc định**, không ném lỗi: cấu hình hỏng
+ * không được làm sập việc chấm gian lận.
+ */
+export function weightOf(name: string, fallback: number): number {
+  return envScore(name, fallback, 0, 100);
+}
+
+/**
+ * Trọng số đang dùng của một luật **tin đăng**.
+ *
+ * Tên biến môi trường: `FRAUD_W_<TÊN_LUẬT>` viết HOA và gạch dưới, ví dụ
+ * `FRAUD_W_PRICE_ANOMALY_TOO_CHEAP=10`.
+ */
+export function listingWeight(rule: keyof typeof LISTING_WEIGHTS): number {
+  const envName = `FRAUD_W_${String(rule)
+    .replace(/([A-Z])/g, '_$1')
+    .toUpperCase()}`;
+  return weightOf(envName, LISTING_WEIGHTS[rule]);
+}
+
+/** Trọng số đang dùng của một luật **đánh giá** (`FRAUD_W_<TÊN_LUẬT>`). */
+export function reviewWeight(rule: keyof typeof REVIEW_WEIGHTS): number {
+  const envName = `FRAUD_W_${String(rule)
+    .replace(/([A-Z])/g, '_$1')
+    .toUpperCase()}`;
+  return weightOf(envName, REVIEW_WEIGHTS[rule]);
+}
+
+/**
  * Chặn tổng điểm ở `max` rồi quy ra hành động.
  *
  * `ENG-017`: ngưỡng đọc từ `fraudThresholds()` nên đổi biến môi trường là có

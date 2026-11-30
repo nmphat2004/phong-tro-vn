@@ -4,7 +4,10 @@ import {
   REVIEW_WEIGHTS,
   clampScore,
   fraudThresholds,
+  listingWeight,
+  reviewWeight,
   scoreToAction,
+  weightOf,
 } from './fraud.config';
 
 /**
@@ -108,6 +111,64 @@ describe('fraud.config (ENG-017)', () => {
 
       const thresholds = fraudThresholds();
       expect(thresholds.flag).toBeLessThanOrEqual(thresholds.reject);
+    });
+  });
+
+  /**
+   * `ENG-017` phần còn lại: **trọng số từng luật** cũng đọc được từ biến môi
+   * trường. Ngưỡng đã chỉnh được, nhưng khi một luật gây báo oan hàng loạt thì
+   * cách duy nhất để bớt đau là hạ trọng số của đúng luật đó — trước đây phải
+   * build lại và deploy.
+   */
+  describe('trọng số từng luật từ env (ENG-017)', () => {
+    const touched: string[] = [];
+
+    function setEnv(name: string, value: string) {
+      process.env[name] = value;
+      touched.push(name);
+    }
+
+    afterEach(() => {
+      for (const name of touched.splice(0)) delete process.env[name];
+    });
+
+    it('AC-FRAUD-050: không có biến môi trường thì dùng hằng số', () => {
+      expect(weightOf('FRAUD_W_TEST', 25)).toBe(25);
+      expect(listingWeight('newAccountUnderDay')).toBe(
+        LISTING_WEIGHTS.newAccountUnderDay,
+      );
+    });
+
+    // Tên biến suy ra từ tên luật — phải đoán được, không phải tra tài liệu
+    it('AC-FRAUD-051: tên biến là FRAUD_W_<TÊN_LUẬT> viết HOA', () => {
+      setEnv('FRAUD_W_NEW_ACCOUNT_UNDER_DAY', '5');
+
+      expect(listingWeight('newAccountUnderDay')).toBe(5);
+    });
+
+    it('AC-FRAUD-052: đổi được trọng số luật đánh giá', () => {
+      setEnv('FRAUD_W_SELF_REVIEW', '10');
+
+      expect(reviewWeight('selfReview')).toBe(10);
+    });
+
+    // Cấu hình hỏng không được làm sập việc chấm gian lận
+    it('AC-FRAUD-053: giá trị sai hoặc ngoài dải thì dùng mặc định', () => {
+      setEnv('FRAUD_W_NO_IMAGES', 'khong-phai-so');
+      expect(listingWeight('noImages')).toBe(LISTING_WEIGHTS.noImages);
+
+      setEnv('FRAUD_W_NO_IMAGES', '9999');
+      expect(listingWeight('noImages')).toBe(LISTING_WEIGHTS.noImages);
+
+      setEnv('FRAUD_W_NO_IMAGES', '-5');
+      expect(listingWeight('noImages')).toBe(LISTING_WEIGHTS.noImages);
+    });
+
+    // Đặt 0 là hợp lệ: tắt hẳn một luật trong lúc điều tra báo oan
+    it('AC-FRAUD-054: đặt 0 để tắt hẳn một luật', () => {
+      setEnv('FRAUD_W_EXIF_MISSING', '0');
+
+      expect(listingWeight('exifMissing')).toBe(0);
     });
   });
 });

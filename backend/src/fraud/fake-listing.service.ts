@@ -4,9 +4,9 @@ import { PrismaService } from '../prisma/prisma.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import {
   FRAUD_THRESHOLDS,
-  LISTING_WEIGHTS,
   clampScore,
   scoreToAction,
+  listingWeight,
 } from './fraud.config';
 import { moneyToStatNumber } from '../common/money-stat';
 import { analyzePhotoSignals } from './photo-signals';
@@ -58,10 +58,10 @@ export class FakeListingService {
         new Date(room.owner.createdAt).getTime()) /
       86400000;
     if (accountAgeDays < 1) {
-      details.newAccount = LISTING_WEIGHTS.newAccountUnderDay;
+      details.newAccount = listingWeight('newAccountUnderDay');
       reasons.push('Tài khoản chủ trọ tạo trong vòng 24 giờ');
     } else if (accountAgeDays < 7) {
-      details.newAccount = LISTING_WEIGHTS.newAccountUnderWeek;
+      details.newAccount = listingWeight('newAccountUnderWeek');
       reasons.push('Tài khoản chủ trọ tạo trong vòng 7 ngày');
     } else {
       details.newAccount = 0; // Tài khoản tạo trên 7 ngày: không phạt điểm
@@ -78,23 +78,23 @@ export class FakeListingService {
     // ── Rule 3: Thiếu thông tin hoặc hình ảnh xác thực quan trọng (0–35 điểm; docs/business-rules.md mục 5) ──
     let missingScore = 0; // Biến tạm tính tổng điểm phạt thiếu thông tin
     if (!room.description || room.description.length < 50) {
-      missingScore += LISTING_WEIGHTS.shortDescription;
+      missingScore += listingWeight('shortDescription');
       reasons.push('Mô tả quá ngắn hoặc không có');
     }
     // Kiểm tra số lượng ảnh đăng tải của phòng trọ
     if (room.images.length === 0) {
-      missingScore += LISTING_WEIGHTS.noImages;
+      missingScore += listingWeight('noImages');
       reasons.push('Không có ảnh đính kèm');
     } else if (room.images.length === 1) {
-      missingScore += LISTING_WEIGHTS.oneImage;
+      missingScore += listingWeight('oneImage');
       reasons.push('Chỉ có 1 ảnh đính kèm (nghi ngờ tin đăng ảo)');
     } else if (room.images.length === 2) {
-      missingScore += LISTING_WEIGHTS.twoImages;
+      missingScore += listingWeight('twoImages');
       reasons.push('Chỉ có 2 ảnh đính kèm (ít thông tin xác thực)');
     }
     // Kiểm tra xem tin đăng có tọa độ địa điểm (lat/lng) trên bản đồ hay không
     if (!room.lat || !room.lng) {
-      missingScore += LISTING_WEIGHTS.missingCoords;
+      missingScore += listingWeight('missingCoords');
       reasons.push('Không có tọa độ địa chỉ');
     }
     details.missingInfo = missingScore; // Lưu tổng điểm phạt thiếu thông tin của Rule 3
@@ -114,7 +114,7 @@ export class FakeListingService {
       room.title.toLowerCase().includes(k),
     );
     if (hasSpam) {
-      details.spamTitle = LISTING_WEIGHTS.spamTitle;
+      details.spamTitle = listingWeight('spamTitle');
       reasons.push('Tiêu đề chứa từ khóa clickbait');
     } else {
       details.spamTitle = 0; // Tiêu đề bình thường: không phạt
@@ -133,10 +133,10 @@ export class FakeListingService {
       },
     });
     if (ownerRoomCount > 10) {
-      details.bulkPosting = LISTING_WEIGHTS.bulkPostingHeavy;
+      details.bulkPosting = listingWeight('bulkPostingHeavy');
       reasons.push(`Đăng ${ownerRoomCount} phòng trong 7 ngày (bất thường)`);
     } else if (ownerRoomCount > 5) {
-      details.bulkPosting = LISTING_WEIGHTS.bulkPostingLight;
+      details.bulkPosting = listingWeight('bulkPostingLight');
       reasons.push(`Đăng ${ownerRoomCount} phòng trong 7 ngày`);
     } else {
       details.bulkPosting = 0; // Đăng dưới hoặc bằng 5 tin: không phạt điểm
@@ -192,17 +192,17 @@ export class FakeListingService {
         );
 
         if (hasDifferentOwnerDuplicate) {
-          duplicateScore = LISTING_WEIGHTS.duplicateOtherOwner;
+          duplicateScore = listingWeight('duplicateOtherOwner');
           reasons.push(
             `Phát hiện trùng lặp ${duplicateCount} ảnh từ phòng của chủ trọ khác (nghi ngờ giả mạo tin đăng)`,
           );
         } else if (duplicateCount >= 3) {
-          duplicateScore = LISTING_WEIGHTS.duplicateSelfMany;
+          duplicateScore = listingWeight('duplicateSelfMany');
           reasons.push(
             `${duplicateCount} ảnh trùng lặp với ${uniqueRooms.size} tin đăng khác của bạn`,
           );
         } else {
-          duplicateScore = LISTING_WEIGHTS.duplicateSelfFew;
+          duplicateScore = listingWeight('duplicateSelfFew');
           reasons.push(
             `${duplicateCount} ảnh trùng lặp với ${uniqueRooms.size} tin đăng khác của bạn`,
           );
@@ -352,14 +352,14 @@ export class FakeListingService {
     // Nếu giá phòng hiện tại quá rẻ (thấp hơn giá trung bình khu vực trên 50%)
     if (diff < -0.5) {
       return {
-        score: LISTING_WEIGHTS.priceAnomalyTooCheap,
+        score: listingWeight('priceAnomalyTooCheap'),
         reason: `Giá thấp hơn thị trường ${Math.round(Math.abs(diff) * 100)}% (quá bất thường)`,
       };
     }
     // Nếu giá phòng hiện tại quá đắt (cao hơn giá trung bình khu vực trên 100% - tức đắt gấp đôi trở lên)
     if (diff > 1.0) {
       return {
-        score: LISTING_WEIGHTS.priceAnomalyTooExpensive,
+        score: listingWeight('priceAnomalyTooExpensive'),
         reason: `Giá cao hơn thị trường ${Math.round(diff * 100)}%`,
       };
     }

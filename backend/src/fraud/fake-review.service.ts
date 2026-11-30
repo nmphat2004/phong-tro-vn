@@ -2,9 +2,9 @@ import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import {
   FRAUD_THRESHOLDS,
-  REVIEW_WEIGHTS,
   clampScore,
   scoreToAction,
+  reviewWeight,
 } from './fraud.config';
 
 // Định nghĩa Interface đại diện cho kết quả phân tích mức độ nghi ngờ của một đánh giá (review)
@@ -73,10 +73,10 @@ export class FakeReviewService {
     const ageDays =
       (referenceTime - new Date(reviewer.createdAt).getTime()) / 86400000; // Chia cho 86,400,000 ms để đổi sang đơn vị ngày
     if (ageDays < 1) {
-      details.accountAge = REVIEW_WEIGHTS.accountUnderDay; // Tài khoản tạo chưa đầy 24 giờ: phạt tối đa
+      details.accountAge = reviewWeight('accountUnderDay'); // Tài khoản tạo chưa đầy 24 giờ: phạt tối đa
       reasons.push('Tài khoản tạo trong 24 giờ'); // Ghi nhận lý do
     } else if (ageDays < 7) {
-      details.accountAge = REVIEW_WEIGHTS.accountUnderWeek; // Tài khoản tạo chưa đầy 7 ngày
+      details.accountAge = reviewWeight('accountUnderWeek'); // Tài khoản tạo chưa đầy 7 ngày
       reasons.push('Tài khoản tạo trong 7 ngày'); // Ghi nhận lý do
     } else {
       details.accountAge = 0; // Tài khoản trên 7 ngày: không phạt điểm
@@ -88,10 +88,10 @@ export class FakeReviewService {
     const hoursSinceReg =
       (referenceTime - new Date(reviewer.createdAt).getTime()) / 3600000; // Chia cho 3,600,000 ms để đổi sang đơn vị giờ
     if (hoursSinceReg < 1) {
-      details.reviewTooSoon = REVIEW_WEIGHTS.reviewWithinHour; // Viết đánh giá trong vòng 1 giờ đầu tiên
+      details.reviewTooSoon = reviewWeight('reviewWithinHour'); // Viết đánh giá trong vòng 1 giờ đầu tiên
       reasons.push('Review ngay sau khi tạo tài khoản (< 1 giờ)'); // Ghi nhận lý do
     } else if (hoursSinceReg < 6) {
-      details.reviewTooSoon = REVIEW_WEIGHTS.reviewWithinSixHours; // Viết đánh giá trong vòng 6 giờ đầu tiên
+      details.reviewTooSoon = reviewWeight('reviewWithinSixHours'); // Viết đánh giá trong vòng 6 giờ đầu tiên
       reasons.push('Review trong vòng 6 giờ đầu sau đăng ký'); // Ghi nhận lý do
     } else {
       details.reviewTooSoon = 0; // Sau 6 giờ: không phạt điểm
@@ -105,10 +105,10 @@ export class FakeReviewService {
       return diff >= 0 && diff < 86400000; // Trả về true nếu nằm trong khoảng từ 0 đến 24 giờ (86,400,000 ms)
     }).length; // Đếm tổng số đánh giá thỏa mãn điều kiện trên
     if (last24h >= 5) {
-      details.reviewSpeed = REVIEW_WEIGHTS.speedHeavy; // Từ 5 đánh giá trở lên trong 24 giờ
+      details.reviewSpeed = reviewWeight('speedHeavy'); // Từ 5 đánh giá trở lên trong 24 giờ
       reasons.push(`${last24h} review trong 24 giờ (bất thường)`); // Ghi nhận lý do kèm số lượng
     } else if (last24h >= 3) {
-      details.reviewSpeed = REVIEW_WEIGHTS.speedLight; // Từ 3 đến 4 đánh giá trong 24 giờ
+      details.reviewSpeed = reviewWeight('speedLight'); // Từ 3 đến 4 đánh giá trong 24 giờ
       reasons.push(`${last24h} review trong 24 giờ`); // Ghi nhận lý do kèm số lượng
     } else {
       details.reviewSpeed = 0; // Dưới 3 đánh giá trong ngày: bình thường, không phạt điểm
@@ -122,7 +122,7 @@ export class FakeReviewService {
       const allFive =
         reviewHistory.every((r) => r.rating === 5) && rating === 5;
       if (allFive) {
-        details.allFiveStar = REVIEW_WEIGHTS.allFiveStar; // Toàn bộ đánh giá đạt 5 sao
+        details.allFiveStar = reviewWeight('allFiveStar'); // Toàn bộ đánh giá đạt 5 sao
         reasons.push('Tất cả review đều 5 sao (bất thường)'); // Ghi nhận lý do
       } else {
         details.allFiveStar = 0; // Có sự đan xen điểm số khác: không phạt điểm
@@ -133,10 +133,10 @@ export class FakeReviewService {
     // ── Rule 5: Nội dung đánh giá quá ngắn hoặc để trống (0–15 điểm) ─────────────────
     // REQ: BR-FRAUD-006 (ENG-014)
     if (!comment || comment.trim().length === 0) {
-      details.shortComment = REVIEW_WEIGHTS.emptyComment; // Đánh giá trống hoặc chỉ có khoảng trắng
+      details.shortComment = reviewWeight('emptyComment'); // Đánh giá trống hoặc chỉ có khoảng trắng
       reasons.push('Không có nội dung nhận xét'); // Ghi nhận lý do
     } else if (comment.trim().length < 15) {
-      details.shortComment = REVIEW_WEIGHTS.shortComment; // Nội dung dưới 15 ký tự
+      details.shortComment = reviewWeight('shortComment'); // Nội dung dưới 15 ký tự
       reasons.push('Nhận xét quá ngắn (dưới 15 ký tự)'); // Ghi nhận lý do
     } else {
       details.shortComment = 0; // Nội dung đủ dài: không phạt điểm
@@ -158,7 +158,7 @@ export class FakeReviewService {
       rating === 5 &&
       spamKeywords.some((k) => comment?.toLowerCase().includes(k)); // Chuyển chữ thường để so khớp chính xác
     if (hasSpam) {
-      details.spamKeyword = REVIEW_WEIGHTS.spamKeyword; // Nội dung chứa từ khoá seeding ở đánh giá 5 sao
+      details.spamKeyword = reviewWeight('spamKeyword'); // Nội dung chứa từ khoá seeding ở đánh giá 5 sao
       reasons.push('Nội dung chứa từ khóa đánh giá ảo'); // Ghi nhận lý do
     } else {
       details.spamKeyword = 0; // Không chứa từ khóa spam: không phạt điểm
@@ -168,7 +168,7 @@ export class FakeReviewService {
     // ── Rule 7: Chủ phòng trọ tự đánh giá phòng của mình (0–50 điểm) ─────────────────────
     // So sánh ID người sở hữu phòng trọ với ID của tài khoản đang viết đánh giá
     if (room.ownerId === reviewerId) {
-      details.selfReview = REVIEW_WEIGHTS.selfReview; // Chủ trọ tự đánh giá phòng mình
+      details.selfReview = reviewWeight('selfReview'); // Chủ trọ tự đánh giá phòng mình
       reasons.push('Chủ trọ tự đánh giá phòng của mình'); // Ghi nhận lý do
     } else {
       details.selfReview = 0; // Người dùng khác đánh giá: không phạt điểm
@@ -186,12 +186,12 @@ export class FakeReviewService {
       );
 
       if (uniqueReviewers.size >= 3) {
-        details.ipSharing = REVIEW_WEIGHTS.ipSharingHeavy; // Từ 3 tài khoản khác trở lên dùng chung IP
+        details.ipSharing = reviewWeight('ipSharingHeavy'); // Từ 3 tài khoản khác trở lên dùng chung IP
         reasons.push(
           `Phát hiện ${uniqueReviewers.size} tài khoản khác đánh giá từ cùng địa chỉ IP trong 24 giờ`, // Ghi nhận lý do kèm số lượng tài khoản trùng IP
         );
       } else if (uniqueReviewers.size >= 2) {
-        details.ipSharing = REVIEW_WEIGHTS.ipSharingLight; // Đúng 2 tài khoản khác dùng chung IP
+        details.ipSharing = reviewWeight('ipSharingLight'); // Đúng 2 tài khoản khác dùng chung IP
         reasons.push(
           `Phát hiện ${uniqueReviewers.size} tài khoản khác đánh giá từ cùng địa chỉ IP trong 24 giờ`, // Ghi nhận lý do
         );

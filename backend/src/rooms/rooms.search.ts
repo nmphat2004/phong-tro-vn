@@ -17,6 +17,17 @@ import {
  * REQ: BR-ROOM-001 (chỉ trả phòng AVAILABLE), BR-ROOM-006 (lọc giá/diện tích)
  */
 export async function searchRooms(prisma: PrismaService, dto: SearchRoomDto) {
+  /**
+   * `PIT-108`/`ENG-011`: **mặc định chỉ khai ở DTO**, không khai lại ở đây.
+   *
+   * Trước đây cả `SearchRoomDto` và hàm này đều đặt `page = 1`, `limit = 10`,
+   * `sortBy = 'newest'`. Hệ quả: sửa mặc định ở DTO **không có tác dụng** — một
+   * cái bẫy im lặng, vì cả hai chỗ đều ra cùng một số nên không ai thấy sai.
+   *
+   * `??` vẫn giữ làm lưới an toàn cho đường gọi trực tiếp service (job, test)
+   * không qua `ValidationPipe`; nhưng đó là giá trị dự phòng, không phải mặc định
+   * thứ hai của nghiệp vụ.
+   */
   const {
     keyword,
     minPrice,
@@ -27,10 +38,11 @@ export async function searchRooms(prisma: PrismaService, dto: SearchRoomDto) {
     selectedDistrict,
     amenities,
     roomType,
-    page = 1,
-    limit = 10,
-    sortBy = 'newest',
   } = dto;
+
+  const page = dto.page ?? 1;
+  const limit = dto.limit ?? 10;
+  const sortBy = dto.sortBy ?? 'newest';
 
   const buildSearchCondition = (term: string) => {
     const lower = term.toLowerCase();

@@ -4,6 +4,20 @@ Mới nhất ở trên. Mẫu mục ở [update-rules.md](../../update-rules.md)
 
 <!-- Thêm mục mới ngay dưới dòng này. -->
 
+### Trọng số từng luật đọc được từ biến môi trường (`ENG-017`)
+
+- Việc: ngưỡng quyết định (`FRAUD_FLAG_SCORE`, `FRAUD_REJECT_SCORE`) đã chỉnh được, nhưng **trọng số từng luật thì vẫn là hằng số**. Khi một luật gây báo oan hàng loạt (ví dụ điện thoại mới xoá EXIF làm `exifMissing` đúng cho phần lớn ảnh thật), cách duy nhất để bớt đau là **hạ trọng số của đúng luật đó** — trước đây phải build lại và deploy.
+- Làm gì (`fraud/fraud.config.ts`):
+  - `listingWeight(rule)` / `reviewWeight(rule)`: đọc `FRAUD_W_<TÊN_LUẬT>` (tên suy ra từ tên luật: camelCase → `UPPER_SNAKE`), mặc định là hằng số trong `LISTING_WEIGHTS`/`REVIEW_WEIGHTS`.
+  - Giá trị sai hoặc ngoài dải `0…100` thì **dùng mặc định**, không ném lỗi — cấu hình hỏng không được làm sập việc chấm gian lận. Đặt **`0` là hợp lệ**: tắt hẳn một luật trong lúc điều tra báo oan.
+  - Thay 17 chỗ dùng hằng số trong `fake-listing.service.ts` và `fake-review.service.ts`.
+- **Vì sao giữ hằng số làm mặc định:** giá trị trong `LISTING_WEIGHTS`/`REVIEW_WEIGHTS` là kết quả cân nhắc của `BR-FRAUD-009`. Biến môi trường chỉ để **chỉnh tạm** khi vận hành, không phải nơi khai trọng số chính thức.
+- Mã: `ENG-017`, `BR-FRAUD-009`; `AC-FRAUD-050…054`
+- File: `backend/src/fraud/{fraud.config.ts,fraud.config.spec.ts,fake-listing.service.ts,fake-review.service.ts}`
+- Kiểm: `npx tsc --noEmit` đạt; `npx eslint src --max-warnings=0` đạt; `npm test` **745 test** đạt; `npx nest build` đạt
+- Commit: `feat(fraud): trọng số từng luật đọc được từ biến môi trường`
+- Lỗi tự gây: lần đầu tôi `write` đè `fraud.config.spec.ts` và **mất 88 dòng test cũ**. Phát hiện qua `git diff --stat` (`41 insertions, 88 deletions`), khôi phục bằng `git checkout` rồi **thêm** phần mới vào cuối thay vì thay cả file.
+
 ### Đọc ngưỡng gian lận từ biến môi trường (DeepSeek Harness)
 
 - Việc: `ENG-017`. Thêm `fraudThresholds()` đọc `FRAUD_REJECT_SCORE` (mặc định 80) và `FRAUD_FLAG_SCORE` (mặc định 60) từ biến môi trường, đọc lại mỗi lần gọi nên đổi biến có hiệu lực ngay không cần deploy. Giá trị sai hoặc ngoài dải thì **dùng mặc định, không ném** (cấu hình hỏng không được làm sập việc chấm); `flag` bị kẹp ≤ `reject` để không có vùng chồng lấn. `scoreToAction`/`clampScore` dùng hàm này thay hằng số.
