@@ -1,4 +1,8 @@
-import type { RoomStatus, Role } from '@phongtro/shared-types';
+import type {
+	RoomResponse,
+	RoomStatus,
+	Role,
+} from '@phongtro/shared-types';
 
 /** Dùng kiểu vai trò/trạng thái từ gói chung (`ENG-008`). */
 export type { Role, RoomStatus };
@@ -13,32 +17,22 @@ export interface User {
 	createdAt?: string;
 }
 
-export interface Room {
-	id: string;
-	title: string;
-	/**
-	 * Tiền trả ra API là chuỗi thập phân (`BR-MONEY-002`, `ENG-004`).
-	 * Hiển thị qua `formatMoney`, không `Number()` rồi tính.
-	 */
-	price: string;
-	electricityCost: string;
-	waterCost: string;
-	/** Đơn vị của `waterCost`: `PER_M3` = đ/m³, `PER_MONTH` = đ/tháng. */
-	waterChargeType?: 'PER_M3' | 'PER_MONTH';
-	deposit: string;
+/**
+ * Tin đăng như API trả ra.
+ *
+ * `ENG-008`: phần **lõi** (id, giá, trạng thái, toạ độ, điểm đánh giá…) lấy từ
+ * `RoomResponse` của `@phongtro/shared-types` — cùng định nghĩa với backend, nên
+ * đổi tên một trường ở backend là `tsc` báo ngay thay vì vỡ lúc chạy.
+ *
+ * Phần khai thêm dưới đây là những trường **chỉ web dùng** hoặc chỉ có ở một số
+ * endpoint (`minStay`, `viewCount`, quan hệ `owner`/`images`/`amenities`). Chúng
+ * chưa vào gói vì backend chưa trả nhất quán ở mọi route — đưa vào gói lúc này
+ * sẽ là khai man.
+ */
+export interface Room extends RoomResponse {
 	minStay: string;
-	description?: string;
-	address: string;
-	lat?: number;
-	lng?: number;
-	area?: number;
-	floor?: number;
 	type: string;
 	rule?: string;
-	ownerId: string;
-	status: RoomStatus;
-	avgRating: number;
-	reviewCount: number;
 	viewCount: number;
 	createdAt: string;
 	_count?: {

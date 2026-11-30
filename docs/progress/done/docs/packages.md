@@ -4,6 +4,20 @@ Mục mới nhất ở trên. Mẫu mục ở [update-rules.md](../../update-rul
 
 <!-- Thêm mục mới ngay dưới đây. -->
 
+### `packages/money` được dùng thật, và kiểu phản hồi vào `shared-types` (`ENG-004`, `ENG-008`)
+
+- Việc: `packages/money` và `@phongtro/shared-types` **đã tồn tại từ trước nhưng `@phongtro/money` không được dùng ở đâu** — cả hai app đều link nhưng không file nào import. Gói có test riêng mà không ai gọi thì nó không phải "gói dùng chung", chỉ là mã chết.
+  - `lease/lease.settlement.ts` `computeSettlement()`: đổi phép cộng/trừ tiền từ `Prisma.Decimal` sang `toDong`/`fromDong` (bigint đồng). **Vì sao:** `Decimal` là kiểu **lưu trữ** của CSDL, không phải kiểu tính toán nghiệp vụ — dùng nó ở đây khoá luật tiền vào Prisma, không dùng lại được ở web hay job, và đổi ORM là phải viết lại. `Decimal.toFixed(2)` chỉ còn để chuyển kiểu ở biên, không tham gia phép tính. 106 test của `lease` vẫn xanh → hành vi không đổi.
+  - `packages/shared-types/src/responses.ts` (mới): `RoomResponse` (phần lõi tin đăng, tiền là chuỗi, ngày là chuỗi ISO — kiểu **đã serialize**, vì gói không được import Prisma) và `ReviewResponseCore` + `RENTAL_VERIFICATIONS`.
+  - `frontend/src/types/index.ts`: `Room extends RoomResponse`. Phần khai thêm (`minStay`, `viewCount`, `owner`, `images`…) là trường **chỉ web dùng** hoặc backend chưa trả nhất quán ở mọi route — đưa vào gói lúc này sẽ là khai man.
+- **Bẫy đã gặp:** `file:` dependency **copy** `dist/` lúc `npm install`, không symlink. Build gói xong mà không cài lại thì hai app vẫn đọc `dist` cũ và `RoomResponse` "không tồn tại" dù file đã có. Phải `npm install @phongtro/shared-types@file:../packages/shared-types` sau khi build gói.
+- **Cố ý không chuyển:** `lease.invoice.ts` `sumInvoice()` vẫn dùng `Decimal`. Ở đó có phép **nhân `Decimal × Decimal`** (đơn giá × sản lượng có phần lẻ); chuyển sang bigint đồng sẽ **đổi hành vi làm tròn** ở giữa phép tính. Đó là việc cần quyết riêng, không gộp vào lần này.
+- Mã: `ENG-004`, `ENG-008`, `BR-MONEY-001/002/006`
+- File: `packages/shared-types/src/{responses.ts,index.ts}`, `packages/money/src/index.ts` (đã có), `backend/src/lease/lease.settlement.ts`, `frontend/src/types/index.ts`
+- Kiểm: `tsc -p tsconfig.json` đạt cho cả hai gói; `node dist/index.test.js` đạt cho cả hai gói; `npx tsc --noEmit` đạt (hai app); `npx eslint src --max-warnings=0` đạt; `npm test` backend **745 test** đạt; `npm run lint` web 0 lỗi; `npm run build` web đạt
+- Commit: `refactor(money): dùng packages/money khi tính tất toán, kiểu phản hồi vào shared-types`
+- Còn lại: `Conversation` chưa vào gói; `RoomResponse` chưa dùng ở backend (backend vẫn dựng object tay — cần đổi service mới có ràng buộc hai chiều)
+
 ### Đính chính: bỏ đơn giá điện/nước khỏi tổng, thêm `usageCost` (DeepSeek Harness)
 
 - Việc: chủ dự án xác nhận `room.electricityCost` là **đơn giá `đ/kWh`** và `room.waterCost` **lưỡng tính** (có chủ ghi `đ/m³`, có chủ ghi phí tháng). Vì vậy hàm `firstMonthTotal` ở mục dưới là **sai**: nó cộng thẳng hai đơn giá khác đơn vị vào tổng tháng (`BR-MONEY-005`). Đã thay bằng `moveInTotal({ price, deposit, waterCost, waterChargeType })` — tiền thuê + cọc, cộng thêm tiền nước **chỉ khi** `waterChargeType = 'PER_MONTH'` — và thêm `usageCost(unitPrice, quantity)` để tính tiền điện/nước khi biết sản lượng (chỉ nhận sản lượng nguyên). Cột lưỡng tính đã được xử lý ở migration `20261128000007` (`Room.waterChargeType`).

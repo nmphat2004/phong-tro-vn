@@ -4,6 +4,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
+import { fromDong, toDong } from '@phongtro/money';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { CAPABILITIES, can } from '../auth/capabilities';
 import { assertCanDeductDeposit } from './lease.move-in';
@@ -61,22 +62,37 @@ export function computeSettlement(input: {
   unpaidUtilities: Prisma.Decimal;
   damages: { amount: Prisma.Decimal }[];
 }): SettlementMath {
+  /**
+   * `ENG-004`: dùng `@phongtro/money` (bigint đồng) thay vì `Prisma.Decimal` để
+   * làm phép cộng/trừ tiền.
+   *
+   * **Vì sao:** `Decimal` là kiểu **lưu trữ** của CSDL, không phải kiểu tính
+   * toán nghiệp vụ. Dùng nó ở đây khiến luật tiền bị khoá vào Prisma: cùng phép
+   * tính ấy không dùng lại được ở web hay ở job, và mỗi lần đổi ORM là phải viết
+   * lại. `@phongtro/money` là hàm thuần, có test riêng, và cùng bộ luật làm tròn
+   * (`BR-MONEY-006`: nửa lên về đồng).
+   *
+   * Đầu vào/ra vẫn là chuỗi thập phân — `Decimal.toFixed(2)` chỉ để chuyển kiểu
+   * ở biên, không tham gia phép tính.
+   */
+  const deposit = toDong(input.depositHeld.toFixed(2));
+  const unpaid = toDong(input.unpaidUtilities.toFixed(2));
   const damageTotal = input.damages.reduce(
-    (total, damage) => total.plus(damage.amount),
-    new Prisma.Decimal(0),
+    (total, damage) => total + toDong(damage.amount.toFixed(2)),
+    0n,
   );
 
-  const deductions = input.unpaidUtilities.plus(damageTotal);
-  const rawRefund = input.depositHeld.minus(deductions);
-  const exceedsDeposit = rawRefund.isNegative();
+  const deductions = unpaid + damageTotal;
+  const rawRefund = deposit - deductions;
+  const exceedsDeposit = rawRefund < 0n;
 
   return {
-    depositHeld: input.depositHeld.toFixed(2),
-    unpaidUtilities: input.unpaidUtilities.toFixed(2),
-    damageTotal: damageTotal.toFixed(2),
-    refundAmount: exceedsDeposit ? '0.00' : rawRefund.toFixed(2),
+    depositHeld: fromDong(deposit),
+    unpaidUtilities: fromDong(unpaid),
+    damageTotal: fromDong(damageTotal),
+    refundAmount: exceedsDeposit ? '0.00' : fromDong(rawRefund),
     exceedsDeposit,
-    outstandingAmount: exceedsDeposit ? rawRefund.abs().toFixed(2) : '0.00',
+    outstandingAmount: exceedsDeposit ? fromDong(-rawRefund) : '0.00',
   };
 }
 
