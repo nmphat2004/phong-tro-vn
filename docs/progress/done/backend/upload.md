@@ -4,6 +4,18 @@ Mục mới nhất ở trên. Mẫu mục ở [update-rules.md](../../update-rul
 
 <!-- Thêm mục mới ngay dưới đây. -->
 
+### `POST /upload/images` thiếu xác thực và trả 500 khi thiếu file (`ENG-041`)
+
+- Việc: route tải ảnh **không có `JwtGuard`** — bất kỳ ai trên Internet cũng đẩy được ảnh lên CDN của dự án mà không cần tài khoản. Đó là băng thông và tiền CDN của mình bị người khác dùng, và là chỗ đẩy nội dung bất kỳ lên tên miền của mình.
+  - **Phát hiện khi viết test** `AC-UPLOAD-021` (dự định kiểm "chưa đăng nhập thì 401"), không phải khi đọc code — tôi đã đọc file này vài lần mà không thấy.
+  - Đã thêm `@UseGuards(JwtGuard)` + `@ApiBearerAuth()`, và siết `@Throttle` riêng **20/phút** (chặt hơn mức chung 100/phút) vì upload tốn băng thông và tiền CDN.
+- Lỗi thứ hai cùng file: không gửi file nào thì `files` là `undefined` → `uploadMultipleImages(undefined)` ném `TypeError` → **`500`**. Người dùng gửi form thiếu ảnh nhận "lỗi máy chủ" và tưởng hệ thống hỏng. Nay trả `400` kèm thông điệp rõ.
+- Mã: `ENG-041`, `FR-UPLOAD-007`, `API-008`; `AC-UPLOAD-020…022`
+- File: `backend/src/upload/upload.controller.ts`, `backend/test/upload-notify-admin.e2e-spec.ts`
+- Kiểm: `npx tsc --noEmit` đạt; `npx eslint src --max-warnings=0` đạt; `npm test` **745 test** đạt; `npm run test:e2e` **130/130** đạt; `npx nest build` đạt
+- Commit: `fix(upload): bắt buộc đăng nhập và trả 400 khi thiếu ảnh`
+- Còn lại: chưa giới hạn số ảnh theo **tài khoản** mỗi ngày (chỉ theo request)
+
 ### Nối tín hiệu EXIF vào điểm gian lận, bịt lỗ rò GPS (`ENG-024`)
 
 - Việc: phần còn lại của `ENG-024`. `readExif()` và `isPhotoFarFromRoom()` đã được viết từ trước nhưng **không nối vào điểm**, nên cả `FR-UPLOAD-007` là code chết: ảnh chụp màn hình và ảnh lấy từ tỉnh khác đều qua máy như ảnh thật.
