@@ -130,3 +130,39 @@ export const moderateQa = async (
 			: `/answers/${id}/moderate`;
 	await api.put(path, { status });
 };
+
+/** Một đánh giá đang chờ chủ phòng xác nhận đã thuê (`ENG-020`). */
+export interface PendingRentalConfirmation {
+	reviewId: string;
+	roomId: string;
+	roomTitle: string;
+	rating: number;
+	comment: string | null;
+	createdAt: string;
+	reviewer: { id: string; fullName: string };
+	landlordConfirmed: boolean;
+}
+
+/**
+ * Đánh giá trên tin của tôi đang chờ xác nhận đã thuê (`SCR-DASH-01`).
+ *
+ * Endpoint `confirm-rental` đã có từ trước, nhưng chủ phòng **không có cách nào
+ * biết** đánh giá nào đang chờ — nên mọi đánh giá nằm ở `CONTACTED` vĩnh viễn và
+ * huy hiệu "đã thuê" (`BR-TRUST-002`) gần như không bao giờ xuất hiện.
+ */
+export const getPendingRentalConfirmations = async (): Promise<
+	PendingRentalConfirmation[]
+> => {
+	const res = await api.get<PendingRentalConfirmation[]>(
+		'/reviews/rental-pending'
+	);
+	return res.data;
+};
+
+/** Chủ phòng xác nhận người đánh giá đã thuê thật (`BR-TRUST-002`). */
+export const confirmRental = async (
+	roomId: string,
+	reviewId: string
+): Promise<void> => {
+	await api.post(`/rooms/${roomId}/reviews/${reviewId}/confirm-rental`);
+};

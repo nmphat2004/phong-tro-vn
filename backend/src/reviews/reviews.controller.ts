@@ -14,8 +14,15 @@ import {
 import { ReviewsService } from './reviews.service';
 import { CreateReviewDto, UpdateReviewDto } from './dto/review.dto';
 import { RevokeRentalDto } from './dto/revoke-rental.dto';
-import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import {
+  ApiBearerAuth,
+  ApiOperation,
+  ApiQuery,
+  ApiTags,
+} from '@nestjs/swagger';
 import { JwtGuard } from 'src/auth/guards/jwt.guard';
+import { PrismaService } from 'src/prisma/prisma.service';
+import { listPendingRentalConfirmations } from './reviews.rental-pending';
 
 @ApiTags('Reviews')
 @Controller('rooms/:roomId/reviews')
@@ -94,5 +101,36 @@ export class ReviewsController {
     @Body() dto: RevokeRentalDto,
   ) {
     return this.reviewsService.revokeRental(id, req.user, dto.reason);
+  }
+}
+
+/**
+ * Đánh giá đang chờ **chủ phòng** xác nhận đã thuê (`ENG-020`, `SCR-DASH-01`).
+ *
+ * **Vì sao cần route riêng:** `POST /rooms/:roomId/reviews/:id/confirm-rental` đã
+ * có, nhưng chủ phòng không có cách nào biết đánh giá nào đang chờ mình — nên
+ * mọi đánh giá nằm ở `CONTACTED` vĩnh viễn và huy hiệu "đã thuê"
+ * (`BR-TRUST-002`) gần như không bao giờ xuất hiện.
+ *
+ * Đặt ở controller không có prefix `:roomId` vì câu hỏi là "trên **mọi** tin của
+ * tôi, cái nào đang chờ" — không phải của một tin cụ thể.
+ */
+@ApiTags('Reviews')
+@ApiBearerAuth()
+@UseGuards(JwtGuard)
+@Controller('reviews/rental-pending')
+export class PendingRentalController {
+  constructor(private prisma: PrismaService) {}
+
+  @Get()
+  @ApiOperation({
+    summary: 'Reviews on my rooms waiting for rental confirmation',
+  })
+  @ApiQuery({ name: 'limit', required: false, example: 10 })
+  list(@Req() req: any, @Query('limit') limit?: string) {
+    const parsed = Number(limit);
+    return listPendingRentalConfirmations(this.prisma, req.user, {
+      limit: Number.isFinite(parsed) && parsed > 0 ? parsed : undefined,
+    });
   }
 }

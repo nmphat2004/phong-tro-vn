@@ -29,6 +29,7 @@ import { PriceTag } from '@/components/room/price-tag';
 import { MeterReadingPanel } from '@/components/room/meter-reading-panel';
 import { LeaseCreatePanel } from '@/components/room/lease-create-panel';
 import { TicketQueueBlock } from '@/components/room/ticket-queue-block';
+import { RentalConfirmBlock } from '@/components/room/rental-confirm-block';
 import { LEASE_CREATE_MESSAGES } from '@/lib/messages/lease-create';
 import {
 	DropdownMenu,
@@ -178,6 +179,11 @@ const DashboardPage = () => {
 					{/* REQ: FR-LEASE-004, SCR-DASH-02 — phiếu sửa chữa đang chờ
 					    chủ phòng, gom về một chỗ thay vì phải mở từng hợp đồng */}
 					<TicketQueueBlock />
+
+					{/* REQ: ENG-020, SCR-DASH-01 — đánh giá chờ chủ phòng xác nhận
+					    "đã thuê"; thiếu khối này thì huy hiệu "đã thuê" không bao
+					    giờ xuất hiện (BR-TRUST-002) */}
+					<RentalConfirmBlock />
 
 					<div className='grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4'>
 						{stats.map((stat) => (

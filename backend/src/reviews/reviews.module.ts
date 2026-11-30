@@ -1,6 +1,9 @@
 import { Module } from '@nestjs/common';
 import { ReviewsService } from './reviews.service';
-import { ReviewsController } from './reviews.controller';
+import {
+  ReviewsController,
+  PendingRentalController,
+} from './reviews.controller';
 import {
   ReviewAnswerController,
   ReviewQaController,
@@ -11,7 +14,12 @@ import { NotificationsModule } from '../notifications/notifications.module';
 
 @Module({
   imports: [FraudModule, AnalyticsModule, NotificationsModule],
-  controllers: [ReviewsController, ReviewQaController, ReviewAnswerController],
+  controllers: [
+    ReviewsController,
+    ReviewQaController,
+    ReviewAnswerController,
+    PendingRentalController,
+  ],
   providers: [ReviewsService],
   exports: [ReviewsService],
 })
