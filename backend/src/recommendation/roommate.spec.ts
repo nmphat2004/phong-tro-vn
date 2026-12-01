@@ -400,3 +400,57 @@ describe('roommate (FR-REC-007)', () => {
     });
   });
 });
+
+/**
+ * `ENG-036` — người chọn `OTHER` không bị lọc thành danh sách rỗng.
+ *
+ * "Chỉ cùng giới" với nhãn `OTHER` nghĩa là chỉ còn người cũng chọn `OTHER` —
+ * nhóm rất nhỏ. Bật lên gần như chỉ còn danh sách rỗng, và trả rỗng im lặng là lỗi
+ * khó hiểu nhất: người dùng tưởng không ai phù hợp.
+ */
+describe('lọc giới tính với nhãn OTHER (ENG-036)', () => {
+  function makePrisma(mineGender: string) {
+    return {
+      roommateProfile: {
+        findUnique: jest.fn().mockResolvedValue({
+          userId: 'me',
+          gender: mineGender,
+          budgetMin: 1,
+          budgetMax: 2,
+          districts: [],
+        }),
+        findMany: jest.fn().mockResolvedValue([]),
+      },
+      roommateInterest: { findMany: jest.fn().mockResolvedValue([]) },
+      userBlock: { findMany: jest.fn().mockResolvedValue([]) },
+    } as unknown as PrismaService;
+  }
+
+  it('AC-REC-070: OTHER + sameGenderOnly thì KHÔNG lọc theo giới', async () => {
+    const prisma = makePrisma('OTHER');
+
+    await listSuggestions(prisma, 'me', { sameGenderOnly: true });
+
+    const where = (
+      prisma as unknown as { roommateProfile: { findMany: jest.Mock } }
+    ).roommateProfile.findMany.mock.calls[0][0].where as Record<
+      string,
+      unknown
+    >;
+    expect(where.gender).toBeUndefined();
+  });
+
+  it('AC-REC-071: MALE + sameGenderOnly thì lọc theo MALE', async () => {
+    const prisma = makePrisma('MALE');
+
+    await listSuggestions(prisma, 'me', { sameGenderOnly: true });
+
+    const where = (
+      prisma as unknown as { roommateProfile: { findMany: jest.Mock } }
+    ).roommateProfile.findMany.mock.calls[0][0].where as Record<
+      string,
+      unknown
+    >;
+    expect(where.gender).toBe('MALE');
+  });
+});

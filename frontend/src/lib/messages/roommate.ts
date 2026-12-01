@@ -51,6 +51,14 @@ export const ROOMMATE_MESSAGES = {
 	blocksEmpty: 'Bạn chưa chặn ai.',
 	// Lọc giới tính: lựa chọn an toàn của người dùng, không phải mặc định
 	sameGenderOnly: 'Chỉ gợi ý người cùng giới với tôi',
+	/**
+	 * `ENG-036`: hiện thêm chú thích khi người dùng chọn giới tính "Khác".
+	 *
+	 * Nói rõ là bộ lọc **không áp dụng** thay vì im lặng bỏ qua — người dùng bật ô
+	 * tích mà không thấy gì thay đổi sẽ tưởng tính năng hỏng.
+	 */
+	sameGenderOnlyIgnoredOther:
+		'Chọn "Khác" nên bộ lọc này không áp dụng — vẫn gợi ý mọi giới.',
 	sameGenderHint:
 		'Bật nếu bạn chỉ muốn ở ghép với người cùng giới. Mặc định hiện mọi giới.',
 	// `ENG-036`: mở chat sau khi ghép

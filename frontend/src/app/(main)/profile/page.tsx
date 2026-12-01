@@ -8,6 +8,7 @@ import SavedRooms from '@/components/profiles/saved-rooms';
 import SavedSearches from '@/components/profiles/saved-searches';
 import { MyDisputes } from '@/components/profiles/my-disputes';
 import { VerificationPanel } from '@/components/profiles/verification';
+import { TrustSummary } from '@/components/profiles/trust-summary';
 import { useSearchParams } from 'next/navigation';
 import { useAuthStore } from '@/stores/auth.store';
 import { AUTH_MESSAGES } from '@/lib/messages/auth';
@@ -20,7 +21,9 @@ type Tab =
 	| 'saved'
 	| 'searches'
 	| 'verification'
-	| 'disputes';
+	| 'disputes'
+	// `ENG-022`: tổng hợp uy tín của chính mình
+	| 'trust';
 
 const ProfileContent = () => {
 	const router = useRouter();
@@ -39,6 +42,8 @@ const ProfileContent = () => {
 		{ id: 'verification' as Tab, label: AUTH_MESSAGES.tabVerification },
 		// REQ: FR-TRUST-001 (`SCR-USER-03`) — người dùng tự mở và theo dõi khiếu nại
 		{ id: 'disputes' as Tab, label: AUTH_MESSAGES.tabDisputes },
+		// REQ: FR-TRUST-003 (`SCR-USER-02`) — tự xem điểm uy tín của mình (`ENG-022`)
+		{ id: 'trust' as Tab, label: AUTH_MESSAGES.tabTrust },
 	];
 
 	useEffect(() => {
@@ -90,6 +95,9 @@ const ProfileContent = () => {
 
 						{/* REQ: ENG-039 — xác minh tài khoản để nâng hạn mức tin */}
 						{activeTab === 'verification' && <VerificationPanel />}
+
+						{/* REQ: ENG-022 — tự xem điểm uy tín, biết thành phần nào còn yếu */}
+						{activeTab === 'trust' && <TrustSummary />}
 					</div>
 				</div>
 			</div>

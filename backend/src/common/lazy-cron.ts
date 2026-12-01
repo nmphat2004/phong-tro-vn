@@ -93,33 +93,98 @@ export async function markNightlyFinished(
 ): Promise<void> {
   await prisma.systemState.upsert({
     where: { key: NIGHTLY_KEY },
-    update: { lastRunAt: now, runningSince: null },
+    update: { lastRunAt: now, runningSince: null, consecutiveFailures: 0 },
     create: { key: NIGHTLY_KEY, lastRunAt: now, runningSince: null },
   });
 }
 
 /**
- * Xoá cờ "đang chạy" khi job **lỗi** — nhưng **không** cập nhật `lastRunAt`.
+ * Số lần lỗi **liên tiếp** thì báo admin (`ENG-043`).
  *
- * Vì sao không cập nhật `lastRunAt` khi lỗi: job lỗi thì dữ liệu vẫn cũ, nên phải
- * để lần ping sau thử lại. Nếu ghi `lastRunAt` thì job sẽ im lặng bỏ qua 20 giờ.
- * Đổi lại, một job lỗi liên tục sẽ được thử lại mỗi 10 phút — chấp nhận được vì
- * lỗi được ghi log và có timeout `RUNNING_TIMEOUT_MINUTES` bảo vệ.
+ * Vì sao 3: job lỗi một lần rồi lần sau tự khỏi là chuyện bình thường (mạng chập,
+ * Gemini trả 429). Báo ngay lần đầu thì admin học cách bỏ qua thông báo — đúng
+ * thứ cần tránh.
  */
-export async function markNightlyFailed(prisma: PrismaService): Promise<void> {
+export const FAILURE_ALERT_THRESHOLD = 3;
+
+/**
+ * Ghi nhận một lần chạy **lỗi** (`ENG-043`).
+ *
+ * Tăng `consecutiveFailures`, xoá cờ đang chạy, và **không** cập nhật `lastRunAt`
+ * — dữ liệu vẫn cũ nên phải để lần ping sau thử lại. Nếu ghi `lastRunAt` thì job
+ * sẽ im lặng bỏ qua 20 giờ tiếp theo.
+ *
+ * Trả về số lần lỗi liên tiếp để chỗ gọi biết có cần báo admin không.
+ */
+export async function markNightlyFailed(
+  prisma: PrismaService,
+): Promise<number> {
+  try {
+    const updated = await prisma.systemState.update({
+      where: { key: NIGHTLY_KEY },
+      data: { runningSince: null, consecutiveFailures: { increment: 1 } },
+      select: { consecutiveFailures: true },
+    });
+    return updated.consecutiveFailures;
+  } catch {
+    return 0;
+  }
+}
+
+/**
+ * Ghi nhận **đã báo** admin về lỗi liên tiếp — chặn dội thông báo mỗi 10 phút.
+ *
+ * Không có mốc này thì khi đã vượt ngưỡng, **mỗi lần ping** lại gửi một thông báo
+ * (vì job vẫn lỗi, vẫn quá hạn, vẫn gọi `markNightlyFailed`) — admin nhận hàng
+ * trăm thông báo trong một ngày.
+ */
+export async function markFailureAlerted(
+  prisma: PrismaService,
+  now: Date = new Date(),
+): Promise<void> {
   await prisma.systemState
-    .update({ where: { key: NIGHTLY_KEY }, data: { runningSince: null } })
+    .update({
+      where: { key: NIGHTLY_KEY },
+      data: { lastFailureAlertAt: now },
+    })
     .catch(() => undefined);
+}
+
+/**
+ * Có nên báo admin về lỗi không: đã vượt ngưỡng **và** chưa báo trong 20 giờ.
+ *
+ * Cửa sổ 20 giờ khớp nhịp job: mỗi ngày một lần nhắc là đủ để admin biết, không
+ * đủ để làm phiền.
+ */
+export function shouldAlertFailure(
+  state: {
+    consecutiveFailures: number;
+    lastFailureAlertAt: Date | null;
+  },
+  now: Date = new Date(),
+): boolean {
+  if (state.consecutiveFailures < FAILURE_ALERT_THRESHOLD) return false;
+  if (!state.lastFailureAlertAt) return true;
+  const hours =
+    (now.getTime() - state.lastFailureAlertAt.getTime()) / 3_600_000;
+  return hours >= NIGHTLY_INTERVAL_HOURS;
 }
 
 /** Trạng thái job để hiển thị ở `/health` và để debug trên hosting. */
 export async function nightlyStatus(prisma: PrismaService) {
   const state = await prisma.systemState.findUnique({
     where: { key: NIGHTLY_KEY },
-    select: { lastRunAt: true, runningSince: true },
+    select: {
+      lastRunAt: true,
+      runningSince: true,
+      consecutiveFailures: true,
+      lastFailureAlertAt: true,
+    },
   });
   return {
     lastRunAt: state?.lastRunAt ?? null,
     runningSince: state?.runningSince ?? null,
+    consecutiveFailures: state?.consecutiveFailures ?? 0,
+    lastFailureAlertAt: state?.lastFailureAlertAt ?? null,
   };
 }

@@ -112,6 +112,10 @@ export const getQaQueue = async (filter?: {
 	roomId?: string;
 	/** `ENG-037`: chỉ xem hỏi đáp của tin trong quận. */
 	district?: string;
+	/** `ENG-037`: từ ngày (YYYY-MM-DD), tính từ 00:00. */
+	from?: string;
+	/** `ENG-037`: đến hết ngày (YYYY-MM-DD), bao gồm cả ngày đó. */
+	to?: string;
 }): Promise<QaQueuePage> => {
 	const res = await api.get<QaQueuePage>('/reviews/queue', {
 		params: {
@@ -119,8 +123,37 @@ export const getQaQueue = async (filter?: {
 			...(filter?.page ? { page: filter.page } : {}),
 			...(filter?.roomId ? { roomId: filter.roomId } : {}),
 			...(filter?.district ? { district: filter.district } : {}),
+			...(filter?.from ? { from: filter.from } : {}),
+			...(filter?.to ? { to: filter.to } : {}),
 		},
 	});
+	return res.data;
+};
+
+/**
+ * Duyệt **hàng loạt** câu hỏi/đáp đang chờ (`ENG-037`).
+ *
+ * Chỉ duyệt trong phạm vi đã lọc — cùng bộ lọc với danh sách admin đang xem. Gọi
+ * không kèm bộ lọc sẽ duyệt **toàn bộ** hàng chờ, nên UI phải xác nhận trước.
+ */
+export const approveAllQa = async (filter?: {
+	roomId?: string;
+	district?: string;
+	from?: string;
+	to?: string;
+}): Promise<{ questions: number; answers: number }> => {
+	const res = await api.post<{ questions: number; answers: number }>(
+		'/reviews/queue/approve-all',
+		{},
+		{
+			params: {
+				...(filter?.roomId ? { roomId: filter.roomId } : {}),
+				...(filter?.district ? { district: filter.district } : {}),
+				...(filter?.from ? { from: filter.from } : {}),
+				...(filter?.to ? { to: filter.to } : {}),
+			},
+		}
+	);
 	return res.data;
 };
 

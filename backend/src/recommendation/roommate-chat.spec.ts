@@ -1,12 +1,18 @@
-import { BadRequestException, ForbiddenException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ForbiddenException,
+  NotFoundException,
+} from '@nestjs/common';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { toSuggestion } from './roommate';
 import {
   MAX_ROOMMATE_MESSAGE_LENGTH,
+  markRoommateConversationRead,
   openRoommateConversation,
   pairKeyOf,
   sendRoommateMessage,
 } from './roommate-chat';
+import type { NotificationsService } from '../notifications/notifications.service';
 
 /**
  * `ENG-036` — trò chuyện giữa hai người đã ghép ở ghép.
@@ -203,5 +209,154 @@ describe('roommate-chat (ENG-036)', () => {
 
       expect(suggestion.matched).toBe(true);
     });
+  });
+});
+
+/**
+ * `ENG-036` — đánh dấu đã đọc và thông báo tin mới.
+ *
+ * Vì sao cần: chat chính đã có mốc đọc, chat ở ghép thì chưa, nên hai chỗ cư xử
+ * khác nhau dù cùng là "nhắn tin". Người dùng không biết ai đang chờ trả lời.
+ */
+describe('đọc và thông báo chat ở ghép (ENG-036)', () => {
+  const userA = 'aaaaaaaa-1111-1111-1111-111111111111';
+  const userB = 'bbbbbbbb-2222-2222-2222-222222222222';
+  const conversationId = 'conv-1';
+
+  function makeConversation(overrides: Record<string, unknown> = {}) {
+    return {
+      userAId: userA,
+      userBId: userB,
+      lastReadAtA: null,
+      lastReadAtB: null,
+      messages: [],
+      ...overrides,
+    };
+  }
+
+  function makePrisma(conversation: unknown) {
+    return {
+      roommateConversation: {
+        findUnique: jest.fn().mockResolvedValue(conversation),
+        update: jest.fn().mockResolvedValue({}),
+        findMany: jest.fn().mockResolvedValue([]),
+      },
+      roommateMessage: {
+        count: jest.fn().mockResolvedValue(0),
+        create: jest.fn().mockResolvedValue({
+          id: 'm1',
+          senderId: userA,
+          content: 'xin chào',
+          sentAt: new Date('2026-12-01T10:00:00Z'),
+        }),
+      },
+    } as unknown as PrismaService;
+  }
+
+  function makeNotifications() {
+    return {
+      create: jest.fn().mockResolvedValue({}),
+    } as unknown as NotificationsService;
+  }
+
+  it('AC-REC-060: đánh dấu đã đọc ghi mốc theo tin MỚI NHẤT, không phải now()', async () => {
+    const sentAt = new Date('2026-12-01T09:00:00Z');
+    const prisma = makePrisma(makeConversation({ messages: [{ sentAt }] }));
+
+    const result = await markRoommateConversationRead(
+      prisma,
+      userA,
+      conversationId,
+    );
+
+    // Ghi now() sẽ làm tin đến đúng lúc đang mở bị coi là đã đọc dù chưa thấy
+    expect(result.readAt).toEqual(sentAt);
+    const update = (
+      prisma as unknown as { roommateConversation: { update: jest.Mock } }
+    ).roommateConversation.update.mock.calls[0][0] as {
+      data: Record<string, unknown>;
+    };
+    expect(update.data.lastReadAtA).toEqual(sentAt);
+    expect(update.data).not.toHaveProperty('lastReadAtB');
+  });
+
+  it('AC-REC-061: người ở bên B thì ghi lastReadAtB', async () => {
+    const prisma = makePrisma(makeConversation({ messages: [] }));
+
+    await markRoommateConversationRead(prisma, userB, conversationId);
+
+    const update = (
+      prisma as unknown as { roommateConversation: { update: jest.Mock } }
+    ).roommateConversation.update.mock.calls[0][0] as {
+      data: Record<string, unknown>;
+    };
+    expect(update.data.lastReadAtB).toBeInstanceOf(Date);
+    expect(update.data).not.toHaveProperty('lastReadAtA');
+  });
+
+  it('AC-REC-062: người ngoài cuộc không đánh dấu đọc được', async () => {
+    const prisma = makePrisma(makeConversation());
+
+    await expect(
+      markRoommateConversationRead(prisma, 'nguoi-la', conversationId),
+    ).rejects.toBeInstanceOf(ForbiddenException);
+  });
+
+  it('AC-REC-063: cuộc không tồn tại thì 404', async () => {
+    const prisma = makePrisma(null);
+
+    await expect(
+      markRoommateConversationRead(prisma, userA, 'khong-co'),
+    ).rejects.toBeInstanceOf(NotFoundException);
+  });
+
+  // Chỉ báo khi bên kia ĐANG chưa đọc; nếu họ vừa mở thì đang ngồi trong cuộc
+  it('AC-REC-064: bên kia chưa đọc thì gửi thông báo', async () => {
+    const prisma = makePrisma(makeConversation({ lastReadAtB: null }));
+    const notifications = makeNotifications();
+
+    await sendRoommateMessage(
+      prisma,
+      userA,
+      conversationId,
+      'xin chào',
+      notifications,
+    );
+
+    expect(
+      (notifications as unknown as { create: jest.Mock }).create,
+    ).toHaveBeenCalledTimes(1);
+    const call = (notifications as unknown as { create: jest.Mock }).create.mock
+      .calls[0][0] as { userId: string; type: string };
+    expect(call.userId).toBe(userB);
+    expect(call.type).toBe('NEW_MESSAGE');
+  });
+
+  it('AC-REC-065: bên kia đã đọc hết thì KHÔNG báo', async () => {
+    // Đã đọc sau tin cuối cùng hiện có => đang ở trong cuộc
+    const prisma = makePrisma(
+      makeConversation({ lastReadAtB: new Date('2026-12-02T00:00:00Z') }),
+    );
+    const notifications = makeNotifications();
+
+    await sendRoommateMessage(
+      prisma,
+      userA,
+      conversationId,
+      'xin chào',
+      notifications,
+    );
+
+    expect(
+      (notifications as unknown as { create: jest.Mock }).create,
+    ).not.toHaveBeenCalled();
+  });
+
+  it('AC-REC-066: không có dịch vụ thông báo thì vẫn gửi được tin', async () => {
+    const prisma = makePrisma(makeConversation());
+
+    await expect(
+      sendRoommateMessage(prisma, userA, conversationId, 'xin chào'),
+    ).resolves.toMatchObject({ id: 'm1' });
   });
 });

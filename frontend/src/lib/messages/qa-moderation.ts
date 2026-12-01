@@ -20,4 +20,12 @@ export const QA_MODERATION_MESSAGES = {
 	actionFailed: 'Không cập nhật được',
 	noReviewComment: 'Đánh giá không có nhận xét',
 	districtPlaceholder: 'Lọc theo quận, vd: Quận 1',
+	// `ENG-037`: lọc theo khoảng ngày để xử lý theo lô
+	fromPlaceholder: 'Từ ngày',
+	toPlaceholder: 'Đến ngày',
+	// `ENG-037`: duyệt hàng loạt trong phạm vi đang lọc
+	approveAll: 'Duyệt tất cả đang hiện',
+	approveAllConfirm:
+		'Duyệt tất cả nội dung đang chờ trong phạm vi bộ lọc hiện tại? Việc này không hoàn tác được.',
+	approveAllSuccess: 'Đã duyệt {questions} câu hỏi và {answers} câu trả lời',
 } as const;

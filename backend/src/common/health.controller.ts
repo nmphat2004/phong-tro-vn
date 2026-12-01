@@ -1,13 +1,18 @@
 import { Controller, Get, Logger } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { PrismaService } from 'src/prisma/prisma.service';
+import { NotificationsService } from '../notifications/notifications.service';
+import { CAPABILITIES, capabilitiesOf } from '../auth/capabilities';
 import { MaintenanceJob } from '../trust/maintenance.job';
 import {
+  NIGHTLY_KEY,
   isNightlyDue,
+  markFailureAlerted,
   markNightlyFailed,
   markNightlyFinished,
   markNightlyStarted,
   nightlyStatus,
+  shouldAlertFailure,
 } from './lazy-cron';
 
 /**
@@ -43,6 +48,7 @@ export class HealthController {
   constructor(
     private readonly prisma: PrismaService,
     private readonly maintenanceJob: MaintenanceJob,
+    private readonly notifications: NotificationsService,
   ) {}
 
   @Get()
@@ -55,6 +61,8 @@ export class HealthController {
     let job = {
       lastRunAt: null as Date | null,
       runningSince: null as Date | null,
+      consecutiveFailures: 0,
+      lastFailureAlertAt: null as Date | null,
     };
     let jobStarted = false;
 
@@ -82,7 +90,10 @@ export class HealthController {
               error instanceof Error ? error.message : String(error);
             this.logger.error(`Job đêm (kích hoạt bởi ping) LỖI: ${reason}`);
             // Không ghi `lastRunAt`: job lỗi thì dữ liệu vẫn cũ, phải thử lại
-            await markNightlyFailed(this.prisma);
+            const failures = await markNightlyFailed(this.prisma);
+            // `ENG-043`: chỉ báo admin khi lỗi **lặp lại** — job lỗi một lần rồi
+            // tự khỏi là chuyện bình thường, báo ngay thì admin học cách bỏ qua.
+            await this.alertAdminsIfNeeded(failures, reason);
           })
           .finally(() => {
             this.jobRunning = false;
@@ -107,7 +118,66 @@ export class HealthController {
         lastRunAt: job.lastRunAt,
         runningSince: job.runningSince,
         startedByThisPing: jobStarted,
+        // `ENG-043`: cho thấy job đang lỗi liên tiếp bao nhiêu lần — debug trên
+        // hosting mà không cần vào dashboard, và là bằng chứng khi báo admin.
+        consecutiveFailures: job.consecutiveFailures,
       },
     };
+  }
+
+  /**
+   * Báo admin khi job lỗi **liên tiếp** (`ENG-043`).
+   *
+   * **Vì sao cần:** job chạy ở nền, lỗi chỉ vào `logger.error` — không ai đọc log
+   * Render hằng ngày. Job lỗi 3 ngày liền thì điểm uy tín, huy hiệu giá, cảnh báo
+   * khiếu nại quá hạn đều đứng yên mà không ai biết.
+   *
+   * **Vì sao chỉ khi vượt ngưỡng:** lỗi một lần rồi tự khỏi là bình thường (mạng
+   * chập, Gemini 429). Báo mỗi lần thì admin học cách bỏ qua — đúng thứ cần tránh.
+   *
+   * **Vì sao không để lỗi báo cáo làm hỏng health:** đây là việc phụ; nếu gửi
+   * thông báo lỗi thì chỉ ghi log, không ném ra.
+   */
+  private async alertAdminsIfNeeded(
+    failures: number,
+    reason: string,
+  ): Promise<void> {
+    try {
+      const state = await nightlyStatus(this.prisma);
+      if (!shouldAlertFailure(state)) return;
+
+      const admins = await this.prisma.user.findMany({
+        where: { isDeleted: false, bannedAt: null },
+        select: { id: true, role: true, capabilities: true },
+      });
+      const recipients = admins
+        .filter((user) =>
+          capabilitiesOf(user).includes(CAPABILITIES.REVIEW_MODERATE),
+        )
+        .map((user) => user.id);
+
+      for (const userId of recipients) {
+        await this.notifications.create({
+          userId,
+          // Dùng lại loại "máy báo admin có việc" — cùng bản chất
+          type: 'ROOM_PENDING_FRAUD',
+          title: 'Job đêm lỗi liên tiếp',
+          content:
+            `[job đêm lỗi] ${NIGHTLY_KEY}\n` +
+            `Job bảo trì đã lỗi ${failures} lần liên tiếp. Lỗi gần nhất: ${reason}. ` +
+            'Điểm uy tín, huy hiệu giá và cảnh báo khiếu nại quá hạn có thể đang ' +
+            'đứng yên — hãy kiểm log và chạy tay.',
+          link: '/admin/dashboard',
+        });
+      }
+
+      await markFailureAlerted(this.prisma);
+      this.logger.warn(
+        `Đã báo ${recipients.length} admin: job đêm lỗi ${failures} lần liên tiếp`,
+      );
+    } catch (error) {
+      const cause = error instanceof Error ? error.message : String(error);
+      this.logger.warn(`Không báo được admin về job lỗi: ${cause}`);
+    }
   }
 }

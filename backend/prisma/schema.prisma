@@ -859,12 +859,16 @@ model RoommateInterest {
 /// cuộc** dù ai mở trước — không có `pairKey` thì hai người có thể tạo hai cuộc
 /// song song và mỗi người chỉ thấy một nửa câu chuyện.
 model RoommateConversation {
-  id        String   @id @default(uuid())
+  id          String    @id @default(uuid())
   /// Hai người, sắp xếp tăng dần theo `id` rồi nối `:` — xem `pairKeyOf()`.
-  pairKey   String   @unique
-  userAId   String
-  userBId   String
-  createdAt DateTime @default(now())
+  pairKey     String    @unique
+  userAId     String
+  userBId     String
+  createdAt   DateTime  @default(now())
+  /// `ENG-036`: mốc đọc cuối của từng bên, để biết ai còn tin chưa đọc.
+  /// Không cần bảng đánh dấu từng tin: chỉ cần mốc thời gian gần nhất.
+  lastReadAtA DateTime?
+  lastReadAtB DateTime?
 
   userA    User              @relation("RoommateConversationA", fields: [userAId], references: [id], onDelete: Cascade)
   userB    User              @relation("RoommateConversationB", fields: [userBId], references: [id], onDelete: Cascade)
@@ -1253,12 +1257,18 @@ model PasswordResetCode {
 /// gần nhất; thêm job khác sau này thì thêm khoá, không thêm bảng.
 model SystemState {
   /// Tên mốc, ví dụ `nightly_maintenance`.
-  key          String    @id
+  key                 String    @id
   /// Lần chạy **thành công** gần nhất. `null` = chưa từng chạy.
-  lastRunAt    DateTime?
+  lastRunAt           DateTime?
   /// Lần **bắt đầu** gần nhất, kể cả lần đang chạy dở — để chặn chạy trùng.
-  runningSince DateTime?
-  updatedAt    DateTime  @updatedAt
+  runningSince        DateTime?
+  /// `ENG-043`: số lần chạy **lỗi liên tiếp**. Về 0 khi chạy thành công.
+  /// Cần cột này để chỉ báo admin khi lỗi **lặp lại**, không báo mỗi lần —
+  /// job lỗi một lần rồi tự khỏi là chuyện bình thường.
+  consecutiveFailures Int       @default(0)
+  /// Lần báo admin gần nhất về lỗi liên tiếp, để không dội thông báo.
+  lastFailureAlertAt  DateTime?
+  updatedAt           DateTime  @updatedAt
 
   @@map("system_state")
 }

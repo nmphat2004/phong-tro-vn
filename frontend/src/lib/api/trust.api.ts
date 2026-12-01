@@ -42,3 +42,31 @@ export const getLandlordTrust = async (
 	const res = await api.get<LandlordTrust>(`/users/${landlordId}/trust`);
 	return res.data;
 };
+
+/** Một mốc điểm đã lưu, để xem điểm lên/xuống (`ENG-022`). */
+export interface TrustHistoryEntry {
+	computedAt: string;
+	score: number | null;
+	modelVersion: string;
+}
+
+/**
+ * Điểm uy tín của **chính mình** (`ENG-022`).
+ *
+ * Backend lấy `userId` từ token qua `/users/me`, nên hàm này không có tham số —
+ * không thể đọc điểm của người khác bằng cách sửa URL.
+ */
+export const getTrustScore = async (): Promise<LandlordTrust & { landlordId: string }> => {
+	const me = await api.get<{ id: string }>('/users/me');
+	const res = await api.get<LandlordTrust>(`/users/${me.data.id}/trust`);
+	return { ...res.data, landlordId: me.data.id };
+};
+
+/** Lịch sử điểm của chính mình — mới nhất trước (`ENG-022`). */
+export const getTrustHistory = async (): Promise<TrustHistoryEntry[]> => {
+	const me = await api.get<{ id: string }>('/users/me');
+	const res = await api.get<TrustHistoryEntry[]>(
+		`/users/${me.data.id}/trust/history`
+	);
+	return res.data;
+};

@@ -12,6 +12,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { ImageUploader } from '@/components/common/image-uploader';
+import { ImageLightbox } from '@/components/common/image-lightbox';
 import { formatDateTime } from '@/lib/time-format';
 import {
 	changeTicketStatus,
@@ -54,6 +55,18 @@ export function TicketList({ leaseId, isLandlord }: TicketListProps) {
 	const [description, setDescription] = useState('');
 	// Ảnh hiện trạng (`BR-LEASE-009`) — tải trực tiếp, không bắt dán link
 	const [imageUrls, setImageUrls] = useState<string[]>([]);
+	/**
+	 * `WEB-009`: ảnh đang xem phóng to.
+	 *
+	 * Giữ **cả danh sách ảnh và vị trí** chứ không chỉ một URL: người dùng đang so
+	 * sánh ảnh trước/sau thì phải đi tiếp được giữa các ảnh của **cùng** phiếu, nên
+	 * lightbox cần biết cả bộ. Đặt ở đây (không trong từng phiếu) để chỉ có một
+	 * lightbox mở tại một thời điểm.
+	 */
+	const [lightbox, setLightbox] = useState<{
+		urls: string[];
+		index: number;
+	} | null>(null);
 	const [severity, setSeverity] = useState<TicketSeverity>('NORMAL');
 	const queryClient = useQueryClient();
 
@@ -103,7 +116,8 @@ export function TicketList({ leaseId, isLandlord }: TicketListProps) {
 	if (isLoading) return null;
 
 	return (
-		<section className='p-5 rounded-2xl border border-border bg-card'>
+		<>
+			<section className='p-5 rounded-2xl border border-border bg-card'>
 			<div className='flex items-center justify-between gap-3 mb-3'>
 				<h2 className='font-bold flex items-center gap-2'>
 					<Wrench className='w-4 h-4' />
@@ -201,11 +215,24 @@ export function TicketList({ leaseId, isLandlord }: TicketListProps) {
 								statusMutation.mutate({ id: ticket.id, status })
 							}
 							busy={statusMutation.isPending}
+							onOpenImage={(index) =>
+								setLightbox({ urls: ticket.imageUrls ?? [], index })
+							}
 						/>
 					))}
 				</ul>
 			)}
-		</section>
+			</section>
+
+			{/* `WEB-009`: một lightbox cho cả danh sách, không phải mỗi phiếu một cái */}
+			{lightbox && (
+				<ImageLightbox
+					urls={lightbox.urls}
+					initialIndex={lightbox.index}
+					onClose={() => setLightbox(null)}
+				/>
+			)}
+		</>
 	);
 }
 
@@ -215,10 +242,12 @@ function TicketRow({
 	isLandlord,
 	onChange,
 	busy,
+	onOpenImage,
 }: {
 	ticket: MaintenanceTicket;
 	isLandlord: boolean;
 	onChange: (status: TicketStatus) => void;
+	onOpenImage: (index: number) => void;
 	busy: boolean;
 }) {
 	return (
@@ -236,13 +265,17 @@ function TicketRow({
 			    hiện số lượng nên hai bên vẫn phải mở link ra xem. */}
 			{ticket.imageUrls && ticket.imageUrls.length > 0 && (
 				<ul className='flex flex-wrap gap-1.5 pt-1'>
-					{ticket.imageUrls.map((url) => (
+					{ticket.imageUrls.map((url, index) => (
 						<li key={url}>
-							<a
-								href={url}
-								target='_blank'
-								rel='noopener noreferrer'
-								className='block'>
+							{/*
+							 * `WEB-009`: mở lightbox tại chỗ thay vì tab mới. Ảnh này là
+							 * **bằng chứng** khi tranh chấp "sửa rồi hay chưa"; mở tab mới
+							 * thì mất ngữ cảnh đúng lúc đang cần đối chiếu nhiều ảnh.
+							 */}
+							<button
+								type='button'
+								onClick={() => onOpenImage(index)}
+								className='block cursor-zoom-in'>
 								<Image
 									src={url}
 									width={64}
@@ -250,7 +283,7 @@ function TicketRow({
 									alt={M.ticketPhotoAlt}
 									className='w-16 h-16 object-cover rounded-lg border border-border'
 								/>
-							</a>
+							</button>
 						</li>
 					))}
 				</ul>

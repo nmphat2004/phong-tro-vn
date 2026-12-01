@@ -1,6 +1,10 @@
 import { ForbiddenException } from '@nestjs/common';
 import { PrismaService } from 'src/prisma/prisma.service';
-import { QA_PAGE_SIZE, listQaForAdmin } from './review-qa.admin';
+import {
+  QA_PAGE_SIZE,
+  approveAllPendingQa,
+  listQaForAdmin,
+} from './review-qa.admin';
 
 /**
  * `BR-ADMIN-007` / `BR-REVIEW-013` — hàng duyệt câu hỏi/đáp.
@@ -171,5 +175,111 @@ describe('listQaForAdmin (BR-ADMIN-007)', () => {
     ).reviewQuestion.findMany;
     const where = findMany.mock.calls[0][0].where as Record<string, unknown>;
     expect(where.review).toBeUndefined();
+  });
+});
+
+/**
+ * `ENG-037` — lọc theo khoảng ngày và duyệt hàng loạt.
+ *
+ * Vì sao cần: khi tồn nhiều câu hỏi, admin xử lý **theo lô** ("câu hỏi của tuần
+ * trước") chứ không duyệt rải rác. Không lọc được theo ngày thì phải cuộn tay để
+ * tìm mốc, và không kiểm được hàng chờ có cũ hay không.
+ */
+describe('lọc ngày và duyệt hàng loạt (ENG-037)', () => {
+  const admin = { id: 'admin1', role: 'ADMIN' };
+  const renter = { id: 'u1', role: 'RENTER' };
+
+  function makePrisma() {
+    return {
+      reviewQuestion: {
+        findMany: jest.fn().mockResolvedValue([]),
+        updateMany: jest.fn().mockResolvedValue({ count: 3 }),
+      },
+      reviewAnswer: {
+        findMany: jest.fn().mockResolvedValue([]),
+        updateMany: jest.fn().mockResolvedValue({ count: 2 }),
+      },
+    } as unknown as PrismaService;
+  }
+
+  it('AC-QA-040: from/to đổi thành khoảng createdAt ở tầng CSDL', async () => {
+    const prisma = makePrisma();
+
+    await listQaForAdmin(prisma, admin, {
+      from: '2026-11-01',
+      to: '2026-11-30',
+    });
+
+    const where = (
+      prisma as unknown as { reviewQuestion: { findMany: jest.Mock } }
+    ).reviewQuestion.findMany.mock.calls[0][0].where as {
+      createdAt: { gte: Date; lt: Date };
+    };
+    expect(where.createdAt.gte.toISOString()).toBe('2026-11-01T00:00:00.000Z');
+    /**
+     * "đến 30/11" phải BAO GỒM ngày 30/11, nên dùng `lt` mốc 00:00 ngày 1/12 —
+     * nếu dùng `lte` mốc 00:00 ngày 30 thì mất toàn bộ bản ghi trong ngày 30.
+     */
+    expect(where.createdAt.lt.toISOString()).toBe('2026-12-01T00:00:00.000Z');
+  });
+
+  it('AC-QA-041: không truyền ngày thì không lọc createdAt', async () => {
+    const prisma = makePrisma();
+
+    await listQaForAdmin(prisma, admin);
+
+    const where = (
+      prisma as unknown as { reviewQuestion: { findMany: jest.Mock } }
+    ).reviewQuestion.findMany.mock.calls[0][0].where as Record<string, unknown>;
+    expect(where.createdAt).toBeUndefined();
+  });
+
+  // Ngày sai không được làm hỏng cả trang duyệt
+  it('AC-QA-042: ngày không hợp lệ thì bỏ qua, không ném lỗi', async () => {
+    const prisma = makePrisma();
+
+    await expect(
+      listQaForAdmin(prisma, admin, { from: 'khong-phai-ngay' }),
+    ).resolves.toBeDefined();
+
+    const where = (
+      prisma as unknown as { reviewQuestion: { findMany: jest.Mock } }
+    ).reviewQuestion.findMany.mock.calls[0][0].where as Record<string, unknown>;
+    expect(where.createdAt).toBeUndefined();
+  });
+
+  it('AC-QA-043: duyệt tất cả trả số bản ghi thật đã duyệt', async () => {
+    const prisma = makePrisma();
+
+    const result = await approveAllPendingQa(prisma, admin);
+
+    expect(result).toEqual({ questions: 3, answers: 2 });
+  });
+
+  /**
+   * Chỉ duyệt trong phạm vi đã lọc. Duyệt cả bảng thì một cú bấm sai xoá mất việc
+   * cần làm của người khác — không lấy lại được.
+   */
+  it('AC-QA-044: duyệt tất cả CHỈ trong phạm vi lọc roomId', async () => {
+    const prisma = makePrisma();
+
+    await approveAllPendingQa(prisma, admin, { roomId: 'room-1' });
+
+    const where = (
+      prisma as unknown as { reviewQuestion: { updateMany: jest.Mock } }
+    ).reviewQuestion.updateMany.mock.calls[0][0].where as Record<
+      string,
+      unknown
+    >;
+    expect(where.status).toBe('PENDING');
+    expect(where.review).toEqual({ room: { id: 'room-1' } });
+  });
+
+  it('AC-QA-045: người không có quyền duyệt thì bị chặn', async () => {
+    const prisma = makePrisma();
+
+    await expect(approveAllPendingQa(prisma, renter)).rejects.toBeInstanceOf(
+      ForbiddenException,
+    );
   });
 });

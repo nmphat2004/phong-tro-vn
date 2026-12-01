@@ -12,6 +12,7 @@ import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { formatDateTime } from '@/lib/time-format';
 import {
+	approveAllQa,
 	getQaQueue,
 	moderateQa,
 	type QaQueueItem,
@@ -42,14 +43,44 @@ export default function AdminQaModerationPage() {
 	);
 	/** `ENG-037`: lọc theo quận — admin thường xử lý theo khu vực. */
 	const [district, setDistrict] = useState('');
+	/** `ENG-037`: lọc theo khoảng ngày — admin xử lý theo lô ("câu hỏi tuần trước"). */
+	const [from, setFrom] = useState('');
+	const [to, setTo] = useState('');
 
 	const { data, isLoading, isError } = useQuery({
-		queryKey: ['qa-queue', status, district],
+		queryKey: ['qa-queue', status, district, from, to],
 		queryFn: () =>
 			getQaQueue({
 				status,
 				...(district.trim() ? { district: district.trim() } : {}),
+				...(from ? { from } : {}),
+				...(to ? { to } : {}),
 			}),
+	});
+
+	/**
+	 * `ENG-037`: duyệt hàng loạt **trong phạm vi đang lọc**.
+	 *
+	 * Cố ý không có nút "duyệt tất cả toàn hệ thống": một cú bấm sai sẽ duyệt những
+	 * câu hỏi cần đọc kỹ — và không lấy lại được. Nút này chỉ duyệt đúng những gì
+	 * admin đang nhìn thấy trên màn hình.
+	 */
+	const approveAllMutation = useMutation({
+		mutationFn: () =>
+			approveAllQa({
+				...(district.trim() ? { district: district.trim() } : {}),
+				...(from ? { from } : {}),
+				...(to ? { to } : {}),
+			}),
+		onSuccess: (result) => {
+			queryClient.invalidateQueries({ queryKey: ['qa-queue'] });
+			toast.success(
+				M.approveAllSuccess
+					.replace('{questions}', String(result.questions))
+					.replace('{answers}', String(result.answers))
+			);
+		},
+		onError: () => toast.error(M.actionFailed),
 	});
 
 	const mutation = useMutation({
@@ -101,6 +132,40 @@ export default function AdminQaModerationPage() {
 					placeholder={M.districtPlaceholder}
 					className='w-48 h-8 text-sm'
 				/>
+
+				{/* ENG-037: khoảng ngày — xử lý theo lô thay vì duyệt rải rác */}
+				<Input
+					type='date'
+					value={from}
+					onChange={(event) => setFrom(event.target.value)}
+					aria-label={M.fromPlaceholder}
+					className='w-40 h-8 text-sm'
+				/>
+				<span className='text-sm text-muted-foreground'>—</span>
+				<Input
+					type='date'
+					value={to}
+					onChange={(event) => setTo(event.target.value)}
+					aria-label={M.toPlaceholder}
+					className='w-40 h-8 text-sm'
+				/>
+
+				{status === 'PENDING' && rows.length > 0 && (
+					<Button
+						size='sm'
+						variant='outline'
+						disabled={approveAllMutation.isPending}
+						onClick={() => {
+							if (window.confirm(M.approveAllConfirm)) {
+								approveAllMutation.mutate();
+							}
+						}}>
+						{approveAllMutation.isPending && (
+							<Loader2 className='w-4 h-4 mr-1 animate-spin' />
+						)}
+						{M.approveAll}
+					</Button>
+				)}
 			</div>
 
 			{isLoading ? (

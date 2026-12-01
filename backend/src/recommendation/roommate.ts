@@ -332,6 +332,19 @@ export async function listSuggestions(
 
   const blockedIds = await blockedUserIds(prisma, userId);
 
+  /**
+   * Lọc theo giới tính (`ENG-036`).
+   *
+   * **Vì sao `OTHER` không lọc:** người chọn `OTHER` mà bật "chỉ cùng giới" thì chỉ
+   * còn những người cũng chọn `OTHER` — nhóm này rất nhỏ, nên bật lên gần như chỉ
+   * còn danh sách rỗng. Đó không phải điều họ muốn: họ chọn "chỉ cùng giới" để
+   * tránh ghép với giới mình không thoải mái, chứ không phải để lọc đúng nhãn
+   * `OTHER`. Với nhãn này, "cùng giới" không có nghĩa xác định nên **bỏ qua bộ
+   * lọc** thay vì trả danh sách rỗng — im lặng trả rỗng là lỗi khó hiểu nhất.
+   */
+  const applyGenderFilter =
+    Boolean(options.sameGenderOnly) && mine.gender !== 'OTHER';
+
   const candidates = await prisma.roommateProfile.findMany({
     where: {
       // REQ: BR-REC-002 — ẩn cả hai chiều chặn, và tài khoản bị khoá/đã xoá.
@@ -344,7 +357,7 @@ export async function listSuggestions(
       // Lọc giới tính ở tầng CSDL vì cùng lý do: lọc sau sẽ ăn vào `take`.
       // Chỉ lọc khi người dùng **chủ động** chọn — mặc định vẫn hiện mọi giới,
       // vì áp đặt "phải cùng giới" là quyết định thay người dùng.
-      ...(options.sameGenderOnly ? { gender: mine.gender } : {}),
+      ...(applyGenderFilter ? { gender: mine.gender } : {}),
     },
     include: {
       user: { select: { id: true, fullName: true, avatarUrl: true } },

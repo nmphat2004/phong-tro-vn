@@ -1,9 +1,11 @@
 import {
   BadRequestException,
   ForbiddenException,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
 import type { PrismaService } from 'src/prisma/prisma.service';
+import type { NotificationsService } from '../notifications/notifications.service';
 
 /**
  * Trò chuyện giữa hai người **đã ghép ở ghép** (`ENG-036`, `FR-REC-007`).
@@ -30,6 +32,8 @@ export const ROOMMATE_PAGE_SIZE = 50;
  * UNIQUE trên cột đó bảo đảm một cặp chỉ có **một** cuộc. Thiếu nó thì hai
  * người tạo hai cuộc song song và mỗi người chỉ thấy một nửa câu chuyện.
  */
+const logger = new Logger('RoommateChat');
+
 export function pairKeyOf(userId1: string, userId2: string): string {
   return [userId1, userId2].sort().join(':');
 }
@@ -113,6 +117,9 @@ export async function listRoommateConversations(
       userAId: true,
       userBId: true,
       createdAt: true,
+      // `ENG-036`: mốc đọc của từng bên để tính tin chưa đọc
+      lastReadAtA: true,
+      lastReadAtB: true,
       messages: {
         orderBy: { sentAt: 'desc' },
         take: 1,
@@ -121,8 +128,30 @@ export async function listRoommateConversations(
     },
   });
 
+  /**
+   * `ENG-036`: đếm tin **chưa đọc** của người đang xem.
+   *
+   * Chỉ đếm tin của **bên kia** — tin mình gửi không bao giờ là "chưa đọc" với
+   * chính mình. Chưa có mốc đọc thì coi mọi tin của bên kia là chưa đọc.
+   */
+  const unreadCounts = await Promise.all(
+    conversations.map((conversation) => {
+      const isUserA = conversation.userAId === actorId;
+      const lastReadAt = isUserA
+        ? conversation.lastReadAtA
+        : conversation.lastReadAtB;
+      return prisma.roommateMessage.count({
+        where: {
+          conversationId: conversation.id,
+          senderId: { not: actorId },
+          ...(lastReadAt ? { sentAt: { gt: lastReadAt } } : {}),
+        },
+      });
+    }),
+  );
+
   return conversations
-    .map((conversation) => {
+    .map((conversation, index) => {
       const otherId =
         conversation.userAId === actorId
           ? conversation.userBId
@@ -132,6 +161,7 @@ export async function listRoommateConversations(
         otherUserId: otherId,
         createdAt: conversation.createdAt,
         lastMessage: conversation.messages[0] ?? null,
+        unreadCount: unreadCounts[index],
       };
     })
     .sort((a, b) => {
@@ -139,6 +169,49 @@ export async function listRoommateConversations(
       const right = b.lastMessage?.sentAt ?? b.createdAt;
       return right.getTime() - left.getTime();
     });
+}
+
+/**
+ * Đánh dấu **đã đọc** một cuộc ở ghép (`ENG-036`).
+ *
+ * Ghi mốc thời gian của tin **mới nhất hiện có**, không phải `now()`: nếu ghi
+ * `now()` thì một tin đến đúng lúc đang mở cũng bị coi là đã đọc dù người dùng
+ * chưa thấy — tin đó biến mất khỏi bộ đếm chưa đọc mà không ai đọc.
+ */
+export async function markRoommateConversationRead(
+  prisma: PrismaService,
+  actorId: string,
+  conversationId: string,
+): Promise<{ readAt: Date }> {
+  const conversation = await prisma.roommateConversation.findUnique({
+    where: { id: conversationId },
+    select: {
+      userAId: true,
+      userBId: true,
+      messages: {
+        orderBy: { sentAt: 'desc' },
+        take: 1,
+        select: { sentAt: true },
+      },
+    },
+  });
+
+  if (!conversation) {
+    throw new NotFoundException('Không tìm thấy cuộc trò chuyện');
+  }
+  if (conversation.userAId !== actorId && conversation.userBId !== actorId) {
+    throw new ForbiddenException('Bạn không ở trong cuộc trò chuyện này');
+  }
+
+  const readAt = conversation.messages[0]?.sentAt ?? new Date();
+  const isUserA = conversation.userAId === actorId;
+
+  await prisma.roommateConversation.update({
+    where: { id: conversationId },
+    data: isUserA ? { lastReadAtA: readAt } : { lastReadAtB: readAt },
+  });
+
+  return { readAt };
 }
 
 /**
@@ -200,6 +273,13 @@ export async function sendRoommateMessage(
   actorId: string,
   conversationId: string,
   content: string,
+  /**
+   * `ENG-036`: tuỳ chọn — có thì gửi thông báo cho bên kia.
+   *
+   * Tuỳ chọn để chữ ký cũ (và test hiện có) vẫn chạy; thiếu thì chỉ không thông
+   * báo, việc gửi tin vẫn đúng.
+   */
+  notifications?: NotificationsService | null,
 ) {
   const trimmed = content.trim();
 
@@ -214,7 +294,12 @@ export async function sendRoommateMessage(
 
   const conversation = await prisma.roommateConversation.findUnique({
     where: { id: conversationId },
-    select: { userAId: true, userBId: true },
+    select: {
+      userAId: true,
+      userBId: true,
+      lastReadAtA: true,
+      lastReadAtB: true,
+    },
   });
 
   if (!conversation)
@@ -226,8 +311,42 @@ export async function sendRoommateMessage(
     );
   }
 
-  return prisma.roommateMessage.create({
+  const message = await prisma.roommateMessage.create({
     data: { conversationId, senderId: actorId, content: trimmed },
     select: { id: true, senderId: true, content: true, sentAt: true },
   });
+
+  /**
+   * `ENG-036`: báo bên kia **nếu họ chưa đọc** cuộc này.
+   *
+   * Chỉ báo khi bên kia đang thực sự chưa đọc: nếu họ vừa mở (mốc đọc = tin cuối)
+   * thì đang ngồi trong cuộc, thông báo chỉ làm phiền. Không chặn việc gửi tin nếu
+   * thông báo lỗi — đây là việc phụ.
+   */
+  if (notifications) {
+    try {
+      const isSenderA = conversation.userAId === actorId;
+      const otherId = isSenderA ? conversation.userBId : conversation.userAId;
+      const otherLastRead = isSenderA
+        ? conversation.lastReadAtB
+        : conversation.lastReadAtA;
+      const hasUnreadSince = !otherLastRead || otherLastRead < message.sentAt;
+
+      if (hasUnreadSince) {
+        await notifications.create({
+          userId: otherId,
+          // Dùng `NEW_MESSAGE` (đã có) vì đúng bản chất: có tin nhắn mới chờ đọc
+          type: 'NEW_MESSAGE',
+          title: 'Tin nhắn mới từ người ghép ở',
+          content: 'Bạn có tin nhắn mới trong mục tìm người ở ghép.',
+          link: '/roommates',
+        });
+      }
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : String(error);
+      logger.warn(`Không gửi được thông báo tin nhắn ở ghép: ${reason}`);
+    }
+  }
+
+  return message;
 }

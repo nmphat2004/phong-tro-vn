@@ -70,7 +70,14 @@ export class RoomsService {
 
   // REQ: BR-ROOM-005 (chủ phòng đổi trạng thái theo bảng chuyển đã chốt)
   async changeStatus(id: string, ownerId: string, status: RoomStatus) {
-    return changeOwnerRoomStatus(this.prisma, id, ownerId, status);
+    // `ENG-030`: truyền `notifications` để báo người đã lưu tin khi tin hết
+    return changeOwnerRoomStatus(
+      this.prisma,
+      id,
+      ownerId,
+      status,
+      this.notifications,
+    );
   }
 
   // REQ: FR-LEASE-003 (chủ phòng ghi chỉ số điện/nước theo tháng)

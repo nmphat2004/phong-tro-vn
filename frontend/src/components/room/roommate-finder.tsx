@@ -151,6 +151,16 @@ export function RoommateFinder() {
 							/>
 							{M.sameGenderOnly}
 						</label>
+						{/*
+						 * `ENG-036`: nói rõ bộ lọc không áp dụng khi giới tính là "Khác".
+						 * Backend bỏ qua bộ lọc trong trường hợp này (xem `listSuggestions`);
+						 * im lặng thì người dùng tưởng tính năng hỏng.
+						 */}
+						{sameGenderOnly && profile?.gender === 'OTHER' && (
+							<p className='text-[11px] text-muted-foreground'>
+								{M.sameGenderOnlyIgnoredOther}
+							</p>
+						)}
 					</div>
 					{loadingSuggestions ? (
 						<Skeleton className='h-24 w-full' />

@@ -4,6 +4,7 @@ import {
   Delete,
   Get,
   Param,
+  Patch,
   Post,
   Put,
   Query,
@@ -40,10 +41,12 @@ import {
   upsertProfile,
 } from './roommate';
 import { blockUser, listMyBlocks, unblockUser } from './roommate-block';
+import { NotificationsService } from '../notifications/notifications.service';
 import {
   listRoommateConversations,
   listRoommateMessages,
   MAX_ROOMMATE_MESSAGE_LENGTH,
+  markRoommateConversationRead,
   openRoommateConversation,
   sendRoommateMessage,
 } from './roommate-chat';
@@ -148,7 +151,11 @@ export class SuggestQueryDto {
 @UseGuards(JwtGuard)
 @Controller('roommates')
 export class RoommateController {
-  constructor(private prisma: PrismaService) {}
+  constructor(
+    private prisma: PrismaService,
+    // ENG-036: báo bên kia khi có tin nhắn mới ở ghép
+    private notifications: NotificationsService,
+  ) {}
 
   @Get('profile')
   @ApiOperation({ summary: 'My roommate profile' })
@@ -213,6 +220,19 @@ export class RoommateController {
     return listRoommateMessages(this.prisma, req.user.id, id, { cursor });
   }
 
+  /**
+   * Đánh dấu đã đọc (`ENG-036`).
+   *
+   * Dùng `PATCH` vì chỉ cập nhật một phần trạng thái của cuộc, không thay cả tài
+   * nguyên. Ghi mốc là **thời gian tin mới nhất**, không phải `now()` — xem chú
+   * thích trong `markRoommateConversationRead`.
+   */
+  @Patch('conversations/:id/read')
+  @ApiOperation({ summary: 'Mark a roommate conversation as read' })
+  markRead(@Req() req: any, @Param('id') id: string) {
+    return markRoommateConversationRead(this.prisma, req.user.id, id);
+  }
+
   @Post('conversations/:id/messages')
   @ApiOperation({ summary: 'Send a message in a roommate conversation' })
   send(
@@ -220,7 +240,13 @@ export class RoommateController {
     @Param('id') id: string,
     @Body() dto: SendRoommateMessageDto,
   ) {
-    return sendRoommateMessage(this.prisma, req.user.id, id, dto.content);
+    return sendRoommateMessage(
+      this.prisma,
+      req.user.id,
+      id,
+      dto.content,
+      this.notifications,
+    );
   }
 
   // REQ: BR-REC-002 (chặn người dùng — gợi ý ẩn cả hai chiều chặn)

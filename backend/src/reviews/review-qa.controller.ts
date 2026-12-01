@@ -34,7 +34,7 @@ import {
   moderateAnswer,
   moderateQuestion,
 } from './review-qa';
-import { listQaForAdmin } from './review-qa.admin';
+import { approveAllPendingQa, listQaForAdmin } from './review-qa.admin';
 
 export class QaContentDto {
   // REQ: BR-REVIEW-013 (câu hỏi/đáp qua kiểm duyệt)
@@ -106,12 +106,24 @@ export class ReviewQaController {
     required: false,
     description: 'Chỉ xem hỏi đáp của tin trong quận (khớp một phần địa chỉ)',
   })
+  @ApiQuery({
+    name: 'from',
+    required: false,
+    description: 'Từ ngày (YYYY-MM-DD), tính từ 00:00',
+  })
+  @ApiQuery({
+    name: 'to',
+    required: false,
+    description: 'Đến hết ngày (YYYY-MM-DD), bao gồm cả ngày đó',
+  })
   queue(
     @Req() req: any,
     @Query('status') status?: 'PENDING' | 'APPROVED' | 'REJECTED',
     @Query('page') page?: string,
     @Query('roomId') roomId?: string,
     @Query('district') district?: string,
+    @Query('from') from?: string,
+    @Query('to') to?: string,
   ) {
     const parsed = Number(page);
     return listQaForAdmin(this.prisma, req.user, {
@@ -119,6 +131,40 @@ export class ReviewQaController {
       page: Number.isFinite(parsed) && parsed > 0 ? parsed : 1,
       roomId: roomId || undefined,
       district: district || undefined,
+      from: from || undefined,
+      to: to || undefined,
+    });
+  }
+
+  /**
+   * Duyệt **hàng loạt** (`ENG-037`).
+   *
+   * Dùng `POST` vì đây là thao tác ghi. Chỉ duyệt trong **phạm vi đã lọc** — cùng
+   * `roomId`/`district`/khoảng ngày với danh sách admin đang xem. Duyệt cả bảng thì
+   * một cú bấm sai xoá mất việc của người khác, không lấy lại được.
+   */
+  @Post('queue/approve-all')
+  @ApiBearerAuth()
+  // Thiếu dòng này thì `req.user` là `undefined` và `can()` ném TypeError (500),
+  // không phải 401/403 — đã gặp đúng lỗi này khi thử endpoint.
+  @UseGuards(JwtGuard)
+  @ApiOperation({ summary: 'Approve all pending Q&A in the current filter' })
+  @ApiQuery({ name: 'roomId', required: false })
+  @ApiQuery({ name: 'district', required: false })
+  @ApiQuery({ name: 'from', required: false })
+  @ApiQuery({ name: 'to', required: false })
+  approveAll(
+    @Req() req: any,
+    @Query('roomId') roomId?: string,
+    @Query('district') district?: string,
+    @Query('from') from?: string,
+    @Query('to') to?: string,
+  ) {
+    return approveAllPendingQa(this.prisma, req.user, {
+      roomId: roomId || undefined,
+      district: district || undefined,
+      from: from || undefined,
+      to: to || undefined,
     });
   }
 }

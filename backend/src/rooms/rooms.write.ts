@@ -8,13 +8,14 @@ import { RoomStatus, Prisma } from '@prisma/client';
 import { ROOM_STATUS_LABELS } from '@phongtro/shared-types';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { PUBLIC_ROOM_IMAGES } from './rooms.image-select';
+import { notifySavedRoomRented } from './rooms.rented-notify';
 import { CreateRoomDto, UpdateRoomDto } from './dto/room.dto';
 import { FakeListingService } from '../fraud/fake-listing.service';
 import { canOwnerChangeStatus } from './room-status';
 import { assertCanCreateRoom } from './rooms.quota';
 import { notifyPriceDrop } from './rooms.price-alert';
-import { CAPABILITIES, can } from '../auth/capabilities';
 import type { NotificationsService } from '../notifications/notifications.service';
+import { CAPABILITIES, can } from '../auth/capabilities';
 
 const logger = new Logger('RoomsWrite');
 
@@ -277,6 +278,13 @@ export async function changeOwnerRoomStatus(
   id: string,
   ownerId: string,
   nextStatus: RoomStatus,
+  /**
+   * `ENG-030`: để báo người đã lưu tin khi tin chuyển sang ĐÃ CHO THUÊ.
+   *
+   * Tuỳ chọn để không phá chữ ký cũ (test và chỗ gọi khác vẫn chạy); khi không có
+   * thì chỉ bỏ qua việc thông báo, việc đổi trạng thái vẫn đúng.
+   */
+  notifications?: NotificationsService | null,
 ) {
   const room = await prisma.room.findUnique({ where: { id } });
   if (!room) throw new NotFoundException('Room not found');
@@ -290,7 +298,7 @@ export async function changeOwnerRoomStatus(
     );
   }
 
-  return prisma.room.update({
+  const updated = await prisma.room.update({
     where: { id },
     data: { status: nextStatus },
     include: {
@@ -298,4 +306,20 @@ export async function changeOwnerRoomStatus(
       amenities: { include: { amenity: true } },
     },
   });
+
+  /**
+   * `ENG-030`: tin vừa hết, báo cho người đang cân nhắc.
+   *
+   * Chờ gửi xong mới trả về: nếu để chạy nền thì lỗi gửi không bao giờ được thấy
+   * trong log của request này. Việc gửi đã tự nuốt lỗi bên trong nên không làm
+   * hỏng việc đổi trạng thái.
+   */
+  if (nextStatus === 'RENTED') {
+    await notifySavedRoomRented(prisma, notifications ?? null, {
+      id: updated.id,
+      title: updated.title,
+    });
+  }
+
+  return updated;
 }

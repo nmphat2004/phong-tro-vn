@@ -3,14 +3,17 @@ import { PrismaService } from 'src/prisma/prisma.service';
 import { CronController } from './cron.controller';
 import { HealthController } from './health.controller';
 import {
+  FAILURE_ALERT_THRESHOLD,
   NIGHTLY_INTERVAL_HOURS,
   RUNNING_TIMEOUT_MINUTES,
   isNightlyDue,
   markNightlyFailed,
   markNightlyFinished,
   markNightlyStarted,
+  shouldAlertFailure,
 } from './lazy-cron';
 import type { MaintenanceJob } from '../trust/maintenance.job';
+import type { NotificationsService } from '../notifications/notifications.service';
 
 /**
  * `ENG-042`/`ENG-043` — `/health` kiêm chạy job đến hạn, `/internal/cron/daily`
@@ -48,6 +51,12 @@ describe('Health, lazy cron và cron từ ngoài (ENG-042, ENG-043)', () => {
       runNightly: jest.fn().mockResolvedValue(undefined),
       runNightlyBody: jest.fn().mockResolvedValue(undefined),
     } as unknown as MaintenanceJob;
+  }
+
+  function makeNotifications() {
+    return {
+      create: jest.fn().mockResolvedValue({}),
+    } as unknown as NotificationsService;
   }
 
   const hoursAgo = (hours: number) => new Date(Date.now() - hours * 3_600_000);
@@ -134,8 +143,12 @@ describe('Health, lazy cron và cron từ ngoài (ENG-042, ENG-043)', () => {
      * Job lỗi thì dữ liệu vẫn cũ → KHÔNG được ghi `lastRunAt`, nếu không job sẽ
      * im lặng bỏ qua 20 giờ tiếp theo.
      */
-    it('AC-CRON-018: lỗi thì chỉ xoá runningSince, không ghi lastRunAt', async () => {
-      const prisma = makePrisma();
+    it('AC-CRON-018: lỗi thì tăng bộ đếm, không ghi lastRunAt', async () => {
+      const prisma = {
+        systemState: {
+          update: jest.fn().mockResolvedValue({ consecutiveFailures: 1 }),
+        },
+      } as unknown as PrismaService;
 
       await markNightlyFailed(prisma);
 
@@ -144,13 +157,73 @@ describe('Health, lazy cron và cron từ ngoài (ENG-042, ENG-043)', () => {
         data: Record<string, unknown>;
       };
       expect(call.data.runningSince).toBeNull();
+      expect(call.data.consecutiveFailures).toEqual({ increment: 1 });
       expect(call.data).not.toHaveProperty('lastRunAt');
+    });
+
+    it('AC-CRON-019: xong thì đặt lại bộ đếm lỗi về 0', async () => {
+      const prisma = makePrisma();
+
+      await markNightlyFinished(prisma);
+
+      const call = (prisma as unknown as { systemState: { upsert: jest.Mock } })
+        .systemState.upsert.mock.calls[0][0] as {
+        update: Record<string, unknown>;
+      };
+      expect(call.update.consecutiveFailures).toBe(0);
+    });
+  });
+
+  /**
+   * `ENG-043`: chỉ báo admin khi lỗi **lặp lại**. Job lỗi một lần rồi tự khỏi là
+   * bình thường (mạng chập, Gemini 429); báo mỗi lần thì admin học cách bỏ qua.
+   */
+  describe('cảnh báo lỗi liên tiếp', () => {
+    it('AC-CRON-020: dưới ngưỡng thì KHÔNG báo', () => {
+      expect(
+        shouldAlertFailure({
+          consecutiveFailures: 2,
+          lastFailureAlertAt: null,
+        }),
+      ).toBe(false);
+    });
+
+    it('AC-CRON-021: đạt ngưỡng và chưa từng báo thì BÁO', () => {
+      expect(
+        shouldAlertFailure({
+          consecutiveFailures: FAILURE_ALERT_THRESHOLD,
+          lastFailureAlertAt: null,
+        }),
+      ).toBe(true);
+    });
+
+    // Không có mốc này thì mỗi lần ping lại gửi một thông báo
+    it('AC-CRON-022: vừa báo xong thì KHÔNG báo lại', () => {
+      expect(
+        shouldAlertFailure({
+          consecutiveFailures: FAILURE_ALERT_THRESHOLD,
+          lastFailureAlertAt: new Date(),
+        }),
+      ).toBe(false);
+    });
+
+    it('AC-CRON-023: báo cách đây hơn 20 giờ thì báo lại', () => {
+      expect(
+        shouldAlertFailure({
+          consecutiveFailures: FAILURE_ALERT_THRESHOLD,
+          lastFailureAlertAt: new Date(Date.now() - 21 * 3_600_000),
+        }),
+      ).toBe(true);
     });
   });
 
   describe('HealthController', () => {
     it('AC-HEALTH-001: /health trả ok và trạng thái job', async () => {
-      const controller = new HealthController(makePrisma(), makeJob());
+      const controller = new HealthController(
+        makePrisma(),
+        makeJob(),
+        makeNotifications(),
+      );
 
       const result = await controller.check();
 
@@ -163,7 +236,7 @@ describe('Health, lazy cron và cron từ ngoài (ENG-042, ENG-043)', () => {
     it('AC-HEALTH-003: job quá hạn thì ping khởi động job ở nền', async () => {
       const prisma = makePrisma(); // chưa từng chạy → đến hạn
       const job = makeJob();
-      const controller = new HealthController(prisma, job);
+      const controller = new HealthController(prisma, job, makeNotifications());
 
       const result = await controller.check();
 
@@ -177,7 +250,7 @@ describe('Health, lazy cron và cron từ ngoài (ENG-042, ENG-043)', () => {
     it('AC-HEALTH-004: job chưa đến hạn thì ping KHÔNG chạy job', async () => {
       const prisma = makePrisma({ lastRunAt: hoursAgo(1) });
       const job = makeJob();
-      const controller = new HealthController(prisma, job);
+      const controller = new HealthController(prisma, job, makeNotifications());
 
       const result = await controller.check();
 
@@ -197,7 +270,11 @@ describe('Health, lazy cron và cron từ ngoài (ENG-042, ENG-043)', () => {
           findUnique: jest.fn().mockRejectedValue(new Error('CSDL lỗi')),
         },
       } as unknown as PrismaService;
-      const controller = new HealthController(prisma, makeJob());
+      const controller = new HealthController(
+        prisma,
+        makeJob(),
+        makeNotifications(),
+      );
 
       const result = await controller.check();
 
