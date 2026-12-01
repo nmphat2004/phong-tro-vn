@@ -64,3 +64,12 @@ Cách ghi trạng thái và chốt: [README.md](README.md). Câu hỏi nghiệp 
 - **Ảnh hưởng:** `ENG-004` (phần còn lại). Không chặn việc gì.
 - **Trạng thái:** đã chốt — **giữ `Decimal`**, có lý do ở trên.
 - **Kết luận:** `sumInvoice()` giữ `Prisma.Decimal` vì có phép nhân thập phân; `ENG-004` coi như đóng ở phần này.
+
+## LC-014 — Dòng todo đã xong: xoá hay giữ và đánh dấu
+
+- **Hoàn cảnh:** `docs/progress/update-rules.md` mục 4 (bước 2) từng ghi *"xoá dòng của việc vừa xong"*. Thực tế phiên này lại gạch đầu dòng `~~…~~` và thêm `**Đã đóng**`, để nguyên dòng — nên `todo/backend.md` thành 41/41 dòng đã đóng.
+- **Vấn đề thật:** luật và thực tế lệch nhau thì **luật thắng** — phiên agent sau đọc luật sẽ xoá các dòng đó, mất công tra cứu mà chủ dự án muốn giữ. Ngược lại, giữ lại hết thì file todo không còn trả lời được câu "còn việc gì?" nếu chỉ nhìn số dòng.
+- **Đề xuất (chủ dự án đã chọn a):** giữ dòng, gạch đầu dòng + `**Đã đóng**`; chi tiết đặt ở `done/` và dẫn link. Việc còn phần **ngoài phạm vi repo** hoặc **chờ quyết định sản phẩm** thì ghi rõ nhóm đó trong dòng. "Còn việc gì" đọc bằng **lọc dòng chưa có `**Đã đóng**`**, không đọc bằng số dòng.
+- **Ảnh hưởng:** `docs/progress/update-rules.md` mục 4 bước 2 + khối tóm tắt đầu file. Mọi agent ghi tiến độ.
+- **Trạng thái:** đã chốt.
+- **Kết luận:** giữ dòng todo đã xong kèm `**Đã đóng**`; không xoá.

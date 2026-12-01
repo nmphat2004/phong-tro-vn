@@ -1,6 +1,6 @@
 # Luật cập nhật tiến độ cho mọi agent
 
-> **Tóm tắt:** Quy trình bắt buộc trước và sau mỗi việc: ghi `(đang làm: <agent>)` vào dòng todo, khi xong thêm mục ở đầu `done/`, xóa dòng todo, đưa câu hỏi sang `pending/`. Không ghi ngày tháng; mã việc `<TIỀN TỐ>-NNN` với `ENG`, `WEB`, `DOC`, `API`.
+> **Tóm tắt:** Quy trình bắt buộc trước và sau mỗi việc: ghi `(đang làm: <agent>)` vào dòng todo, khi xong thêm mục ở đầu `done/` và **giữ dòng todo, gạch đầu dòng + `**Đã đóng**`** (không xoá — xem `LC-014`), đưa câu hỏi sang `pending/`. Không ghi ngày tháng; mã việc `<TIỀN TỐ>-NNN` với `ENG`, `WEB`, `DOC`, `API`.
 > **Đọc khi:** Mở phiên mới sắp sửa code hoặc tài liệu; trước khi báo xong; trước khi commit.
 > **Không cần đọc nếu:** Chỉ đọc code để trả lời câu hỏi, không sửa gì.
 
@@ -33,7 +33,9 @@ Ba thư mục cần giữ đúng: [todo/](todo/README.md) (cần làm), [done/](
 ## 4. Khi xong một việc (trước khi báo xong và trước khi commit)
 
 1. **done:** thêm một mục ở **đầu** file `done/<khu vực>/<module>.md` của module hoặc màn vừa làm (`done/backend/rooms.md`, `done/frontend/chat.md`; tạo file nếu chưa có, theo khuôn và bảng đặt tên ở [done/README.md](done/README.md)), theo mẫu ở mục 6.
-2. **todo:** xóa dòng của việc vừa xong. Mới xong một phần thì bỏ chữ "đang làm" và ghi phần còn lại. Việc phát sinh, việc dở, lỗi phát hiện mà chưa sửa: thêm dòng mới có mã và điều kiện bắt đầu.
+2. **todo:** **giữ dòng** của việc vừa xong, gạch đầu dòng bằng `~~…~~` và thêm `**Đã đóng**`; phần chi tiết (mã `AC-`/`BR-`, lệnh kiểm, commit) đặt ở `done/` và dẫn link từ dòng đó. Mới xong một phần thì bỏ chữ "đang làm", thêm `**Đã đóng**` cho phần đã xong và ghi rõ phần còn lại. Việc phát sinh, việc dở, lỗi phát hiện mà chưa sửa: thêm dòng mới có mã và điều kiện bắt đầu.
+   - **Vì sao giữ dòng thay vì xoá** (`LC-014`): dòng đã đóng còn giá trị tra cứu — nó cho biết việc đó **đã từng được xét** và đã làm, nên phiên sau không mở lại cùng câu hỏi. Việc đã xong hoàn toàn mà không còn gì để làm tiếp thì ghi `**Đã đóng**`; việc còn phần **ngoài phạm vi repo** (cấu hình hosting, ≥2 instance thật, dữ liệu thật) hoặc **chờ quyết định sản phẩm** (`LC-NNN`) thì ghi rõ nhóm đó để không bị hiểu là còn việc code.
+   - Hệ quả cần biết: file todo sẽ có nhiều dòng đã đóng, nên **"còn việc gì" đọc bằng cách lọc dòng chưa có `**Đã đóng**`**, không đọc bằng cách nhìn số dòng.
 3. **pending:** câu hỏi cần chủ dự án quyết (nghiệp vụ, công nghệ, thêm thư viện, pháp lý) ghi vào file đúng loại trong [pending/](pending/README.md) với mã `LC-NNN` và một đề xuất. Không tự quyết thay chủ dự án.
 4. **File theo khu vực:**
    - Màn web: cập nhật dòng của màn trong [screen-map.md](../frontend/screen-map.md) (cột ghi chú, không đổi mã `SCR-…` đã cấp).
