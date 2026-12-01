@@ -15,6 +15,8 @@ import {
 	sendRoommateMessage,
 } from '@/lib/api/room.api';
 import { ROOMMATE_CHAT_MESSAGES as M } from '@/lib/messages/roommate-chat';
+import { useRoommateSocket } from '@/hooks/useRoommateSocket';
+import { markRoommateConversationRead } from '@/lib/api/room.api';
 
 interface RoommateChatPanelProps {
 	conversationId: string;
@@ -28,7 +30,10 @@ interface RoommateChatPanelProps {
  * REQ: `ENG-036`. `Conversation` bắt buộc có `roomId` (người thuê hỏi về một
  * tin), nên chat ở ghép dùng bảng riêng — xem `backend/src/recommendation/roommate-chat.ts`.
  *
- * Khung này **không** dùng socket: hai người ghép ở ghép nhắn vài câu để quyết
+	 * **Đã chuyển sang socket** (`ENG-036`): trước đây polling 10 giây nên tin đến
+	 * trễ tới 10 giây, và người đang chờ trả lời không biết đối phương vừa nhắn.
+	 * Chat chính đã realtime; hai chỗ cùng là "nhắn tin" mà cư xử khác nhau thì
+	 * người dùng thấy một chỗ như hỏng.
  * có ở chung không, nên tải lại mỗi 10 giây là đủ. Dùng socket cho nó sẽ phải
  * mở thêm một kênh và một bộ trạng thái cho một việc dùng ngắn.
  */
@@ -45,9 +50,35 @@ export function RoommateChatPanel({
 	const { data, isLoading } = useQuery({
 		queryKey: ['roommate-messages', conversationId],
 		queryFn: () => getRoommateMessages(conversationId),
-		refetchInterval: 10_000,
+		// Socket lo realtime (ENG-036); polling thưa chỉ là lưới an toàn khi socket rớt
+		refetchInterval: 60_000,
 		retry: false,
 	});
+
+	/**
+	 * `ENG-036`: realtime + đánh dấu đã đọc. Người dùng đang mở khung thì tin
+	 * trong khung là đã đọc.
+	 */
+	const { join } = useRoommateSocket({
+		onMessage: (message) => {
+			if (message.conversationId !== conversationId) return;
+			queryClient.invalidateQueries({
+				queryKey: ['roommate-messages', conversationId],
+			});
+		},
+		onRead: () => {
+			queryClient.invalidateQueries({
+				queryKey: ['roommate-messages', conversationId],
+			});
+		},
+	});
+
+	useEffect(() => {
+		join(conversationId);
+		// Nuốt lỗi: chưa đánh dấu được chỉ là chưa đồng bộ trạng thái đọc,
+		// không nên làm phiền người dùng bằng thông báo lỗi.
+		void markRoommateConversationRead(conversationId).catch(() => undefined);
+	}, [conversationId, join]);
 
 	const mutation = useMutation({
 		mutationFn: (content: string) => sendRoommateMessage(conversationId, content),

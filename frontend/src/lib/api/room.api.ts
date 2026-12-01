@@ -594,8 +594,22 @@ export const sendRoommateMessage = async (
 	content: string
 ): Promise<RoommateMessage> => {
 	const res = await api.post<RoommateMessage>(
-		`/roommates/conversations/${conversationId}/messages`,
-		{ content }
+		`/roommates/conversations/${conversationId}/messages`,		{ content }
+	);
+	return res.data;
+};
+
+/**
+ * Đánh dấu đã đọc một cuộc ở ghép (`ENG-036`).
+ *
+ * Backend ghi mốc là **thời gian tin mới nhất**, không phải `now()` — nếu ghi
+ * `now()` thì tin đến đúng lúc đang mở cũng bị coi là đã đọc dù người dùng chưa thấy.
+ */
+export const markRoommateConversationRead = async (
+	conversationId: string
+): Promise<{ readAt: string }> => {
+	const res = await api.patch<{ readAt: string }>(
+		`/roommates/conversations/${conversationId}/read`
 	);
 	return res.data;
 };

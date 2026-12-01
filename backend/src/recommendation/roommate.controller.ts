@@ -42,6 +42,7 @@ import {
 } from './roommate';
 import { blockUser, listMyBlocks, unblockUser } from './roommate-block';
 import { NotificationsService } from '../notifications/notifications.service';
+import { RoommateChatGateway } from './roommate-chat.gateway';
 import {
   listRoommateConversations,
   listRoommateMessages,
@@ -155,6 +156,8 @@ export class RoommateController {
     private prisma: PrismaService,
     // ENG-036: báo bên kia khi có tin nhắn mới ở ghép
     private notifications: NotificationsService,
+    // ENG-036: phát realtime cho người đang mở cuộc
+    private readonly chatGateway: RoommateChatGateway,
   ) {}
 
   @Get('profile')
@@ -229,24 +232,40 @@ export class RoommateController {
    */
   @Patch('conversations/:id/read')
   @ApiOperation({ summary: 'Mark a roommate conversation as read' })
-  markRead(@Req() req: any, @Param('id') id: string) {
-    return markRoommateConversationRead(this.prisma, req.user.id, id);
+  async markRead(@Req() req: any, @Param('id') id: string) {
+    const result = await markRoommateConversationRead(
+      this.prisma,
+      req.user.id,
+      id,
+    );
+    // `ENG-036`: bên kia thấy "đã đọc" ngay, không phải tải lại
+    this.chatGateway.emitRead(id, req.user.id, result.readAt);
+    return result;
   }
 
   @Post('conversations/:id/messages')
   @ApiOperation({ summary: 'Send a message in a roommate conversation' })
-  send(
+  async send(
     @Req() req: any,
     @Param('id') id: string,
     @Body() dto: SendRoommateMessageDto,
   ) {
-    return sendRoommateMessage(
+    const message = await sendRoommateMessage(
       this.prisma,
       req.user.id,
       id,
       dto.content,
       this.notifications,
     );
+
+    /**
+     * `ENG-036`: phát **sau** khi ghi CSDL — phát trước mà ghi lỗi thì người nhận
+     * thấy tin không tồn tại khi tải lại. Không chờ kết quả và không để lỗi socket
+     * làm hỏng phản hồi HTTP.
+     */
+    this.chatGateway.emitNewMessage(id, message);
+
+    return message;
   }
 
   // REQ: BR-REC-002 (chặn người dùng — gợi ý ẩn cả hai chiều chặn)
