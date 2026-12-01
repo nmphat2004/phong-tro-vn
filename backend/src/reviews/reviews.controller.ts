@@ -23,11 +23,15 @@ import {
 import { JwtGuard } from 'src/auth/guards/jwt.guard';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { listPendingRentalConfirmations } from './reviews.rental-pending';
+import { getRentalLedger } from './rental-ledger';
 
 @ApiTags('Reviews')
 @Controller('rooms/:roomId/reviews')
 export class ReviewsController {
-  constructor(private reviewsService: ReviewsService) {}
+  constructor(
+    private reviewsService: ReviewsService,
+    private prisma: PrismaService,
+  ) {}
 
   @Get()
   @ApiOperation({ summary: 'Get reviews for a room' })
@@ -37,6 +41,19 @@ export class ReviewsController {
     @Query('limit') limit: number = 10,
   ) {
     return this.reviewsService.findByRoom(roomId, page, limit);
+  }
+
+  /**
+   * Sổ xác minh "đã thuê" của tin (`ENG-020`, `SCR-ROOM-07`).
+   *
+   * Công khai như danh sách đánh giá: người tìm phòng cần thấy tin này có bao nhiêu
+   * đánh giá **đã xác minh thật** trước khi liên hệ, và không phải đăng nhập mới
+   * xem được.
+   */
+  @Get('rental-ledger')
+  @ApiOperation({ summary: 'Rental verification ledger for a room' })
+  rentalLedger(@Param('roomId') roomId: string) {
+    return getRentalLedger(this.prisma, roomId);
   }
 
   @Get('eligibility')

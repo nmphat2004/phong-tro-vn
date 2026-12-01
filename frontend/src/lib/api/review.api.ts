@@ -205,3 +205,29 @@ export const confirmRental = async (
 ): Promise<void> => {
 	await api.post(`/rooms/${roomId}/reviews/${reviewId}/confirm-rental`);
 };
+
+/**
+ * Sổ xác minh "đã thuê" của một tin (`ENG-020`, `SCR-ROOM-07`).
+ *
+ * `verifiedReviews` **không** gồm mức `CONTACTED` — `BR-TRUST-002`: chỉ nhắn
+ * tin không phải đã thuê.
+ */
+export interface RentalLedger {
+	roomId: string;
+	totalReviews: number;
+	verifiedReviews: number;
+	landlordConfirmed: number;
+	bothConfirmed: number;
+	contactedOnly: number;
+	lastConfirmedAt: string | null;
+}
+
+/** Công khai — người chưa đăng nhập vẫn xem được trước khi liên hệ. */
+export const getRentalLedger = async (
+	roomId: string
+): Promise<RentalLedger> => {
+	const res = await api.get<RentalLedger>(
+		`/rooms/${roomId}/reviews/rental-ledger`
+	);
+	return res.data;
+};

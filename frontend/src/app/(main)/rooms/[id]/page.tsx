@@ -13,6 +13,7 @@ import { RoomOwnerCard } from "./_components/room-owner-card";
 import { RoomMobileActionBar } from "./_components/room-mobile-action-bar";
 import { RoomCostForm } from "@/components/room/room-cost-form";
 import { LandlordTrustBlock } from "@/components/room/landlord-trust-block";
+import { RentalLedgerBlock } from "@/components/room/rental-ledger-block";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Separator } from "@/components/ui/separator";
 import {
@@ -270,6 +271,13 @@ const RoomDetailPage = () => {
             ) : null}
 
             <Separator />
+
+            {/*
+              * REQ: ENG-020 (`SCR-ROOM-07`) — sổ xác minh "đã thuê" đặt NGAY TRƯỚC
+              * danh sách đánh giá: người đọc cần biết trong 10 đánh giá kia có bao
+              * nhiêu cái đã xác minh thật, rồi mới đọc từng cái.
+              */}
+            <RentalLedgerBlock roomId={room.id} />
 
             <RoomReviewsSection
               roomId={room.id}
