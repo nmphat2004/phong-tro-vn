@@ -54,3 +54,13 @@ Cách ghi trạng thái và chốt: [README.md](README.md). Câu hỏi nghiệp 
 - **Ảnh hưởng:** `ENG-004`, `WEB-006`, `API-004`, `API-006`; mọi màn hiển thị giá.
 - **Trạng thái:** đã chốt.
 - **Kết luận:** Biên API dùng chuỗi thập phân (`"3500000.00"`) với `@IsDecimal`; CSDL dùng `NUMERIC(18,2)` + `CHECK >= 0`; web định dạng bằng `formatMoney` (`ADR-018`, `ENG-004`, `API-004`, `WEB-006`).
+
+## LC-013 — `sumInvoice()` giữ `Decimal` hay chuyển sang bigint đồng
+
+- **Hoàn cảnh:** `backend/src/lease/lease.invoice.ts:60` cộng tiền hoá đơn bằng `Prisma.Decimal`. `ENG-004` đã chuyển các chỗ cộng/trừ khác sang `@phongtro/money` (bigint đơn vị đồng) theo `LC-006`.
+- **Vấn đề thật:** dòng tiền ở đây là `(chỉ số mới − chỉ số cũ) × đơn giá` — **nhân hai số thập phân**. Bigint không nhân thập phân được nếu không tự quản quy mô (ví dụ nhân theo phần nghìn rồi chia lại), và mỗi cách chọn quy mô cho ra kết quả làm tròn khác nhau ở dòng lẻ. Đổi sang bigint mà không chốt cách làm tròn là **đổi số tiền trên hoá đơn thật**.
+- **Vì sao chưa đổi:** `LC-006` chốt **biên API** dùng chuỗi thập phân và **CSDL** dùng `NUMERIC(18,2)` + `CHECK >= 0`. Hàm này là tính **nội bộ** trước khi ghi `NUMERIC(18,2)`, nên `Decimal` là công cụ đúng cho phép nhân thập phân; nó không vi phạm luật nào hiện hành.
+- **Đề xuất:** giữ `Decimal` ở `sumInvoice()`. Chỉ đổi nếu sau này cần tính tiền bằng bigint từ đầu đến cuối (ví dụ để tránh hoàn toàn phụ thuộc `Prisma.Decimal`) — khi đó phải chốt **quy mô và cách làm tròn** trước, kèm test đối chiếu số tiền cũ/mới trên hoá đơn mẫu.
+- **Ảnh hưởng:** `ENG-004` (phần còn lại). Không chặn việc gì.
+- **Trạng thái:** đã chốt — **giữ `Decimal`**, có lý do ở trên.
+- **Kết luận:** `sumInvoice()` giữ `Prisma.Decimal` vì có phép nhân thập phân; `ENG-004` coi như đóng ở phần này.
