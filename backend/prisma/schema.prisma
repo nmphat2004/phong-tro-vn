@@ -108,6 +108,8 @@ model User {
   reviews                   Review[]
   reports                   Report[]
   savedRooms                SavedRoom[]
+  /// `ENG-041`: số ảnh đã tải lên theo ngày (hạn mức tài khoản)
+  uploadUsage               UploadUsage[]
   sentMessages              Message[]
   conversations             Conversation[]          @relation("RenterConversations")
   leasesAsLandlord          LeaseContract[]         @relation("LandlordLeases")
@@ -1271,4 +1273,25 @@ model SystemState {
   updatedAt           DateTime  @updatedAt
 
   @@map("system_state")
+}
+
+/// `ENG-041`: số ảnh một tài khoản đã tải lên trong **một ngày** (giờ Việt Nam).
+///
+/// Vì sao cần bảng này: `@Throttle` hiện chỉ giới hạn 20 request/phút **mỗi IP**,
+/// nên một tài khoản dùng nhiều IP (mạng di động đổi IP, VPN) vẫn đẩy được ảnh lên
+/// CDN trong nhiều giờ. Băng thông và dung lượng CDN là tiền thật.
+///
+/// Khoá chính là cặp `userId` + `day` chứ không phải id riêng: chỉ cần đếm theo
+/// ngày, và khoá ghép làm `upsert` + `increment` nguyên tử — hai request đồng
+/// thời không cùng đọc một con số rồi cùng ghi đè.
+model UploadUsage {
+  userId String
+  /// `YYYY-MM-DD` theo giờ **Việt Nam**, không phải UTC (xem `vnDayKey()`).
+  day    String
+  count  Int    @default(0)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, day])
+  @@map("upload_usage")
 }

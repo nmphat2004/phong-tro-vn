@@ -1,7 +1,9 @@
 import {
   BadRequestException,
   Controller,
+  Get,
   Post,
+  Req,
   UploadedFiles,
   UseGuards,
   UseInterceptors,
@@ -17,6 +19,8 @@ import {
 import { FilesInterceptor } from '@nestjs/platform-express';
 import { Throttle } from '@nestjs/throttler';
 import { JwtGuard } from '../auth/guards/jwt.guard';
+import { PrismaService } from 'src/prisma/prisma.service';
+import { consumeUploadQuota, getUploadUsage } from './upload.quota';
 
 /**
  * Tải ảnh lên (`FR-UPLOAD-007`).
@@ -31,7 +35,10 @@ import { JwtGuard } from '../auth/guards/jwt.guard';
 @UseGuards(JwtGuard)
 @Controller('upload')
 export class UploadController {
-  constructor(private uploadService: UploadService) {}
+  constructor(
+    private uploadService: UploadService,
+    private prisma: PrismaService,
+  ) {}
 
   @Post('images')
   @ApiOperation({ summary: 'Upload multiple images' })
@@ -64,7 +71,10 @@ export class UploadController {
       },
     }),
   )
-  async uploadImage(@UploadedFiles() files: Express.Multer.File[]) {
+  async uploadImage(
+    @UploadedFiles() files: Express.Multer.File[],
+    @Req() req: any,
+  ) {
     /**
      * Không có file thì trả `400`, không phải `500`.
      *
@@ -74,6 +84,24 @@ export class UploadController {
      */
     if (!Array.isArray(files) || files.length === 0) {
       throw new BadRequestException('Chưa chọn ảnh nào để tải lên');
+    }
+
+    /**
+     * `ENG-041`: hạn mức **theo tài khoản mỗi ngày**.
+     *
+     * `@Throttle` ở trên chỉ giới hạn mỗi IP; một tài khoản đổi IP (mạng di động,
+     * VPN) vẫn đẩy được ảnh lên CDN trong nhiều giờ. Kiểm **trước** khi tải lên để
+     * không tốn băng thông cho ảnh chắc chắn bị từ chối.
+     */
+    const quota = await consumeUploadQuota(
+      this.prisma,
+      req.user.id,
+      files.length,
+    );
+    if (!quota.allowed) {
+      throw new BadRequestException(
+        `Mỗi ngày bạn được tải lên ${quota.limit} ảnh. Hôm nay đã dùng ${quota.used}. Vui lòng thử lại vào ngày mai.`,
+      );
     }
 
     const results = await this.uploadService.uploadMultipleImages(files);
@@ -88,5 +116,20 @@ export class UploadController {
       // hình hoặc tải về. Chỉ trả cờ, KHÔNG trả toạ độ GPS (`BR-UPLOAD-001`).
       exifMissing: results.map((r) => r.exifMissing),
     };
+  }
+
+  /**
+   * `ENG-041`: số ảnh đã dùng hôm nay + hạn mức.
+   *
+   * Cho web hiện "còn bao nhiêu" **trước** khi người dùng chọn ảnh. Không có nó thì
+   * người dùng chỉ biết đã vượt khi bấm tải lên và nhận lỗi — sau khi đã chờ upload
+   * xong.
+   *
+   * Không ghi gì nên gọi lại nhiều lần không ảnh hưởng hạn mức.
+   */
+  @Get('images/quota')
+  @ApiOperation({ summary: 'Daily image upload quota for the current user' })
+  quota(@Req() req: any) {
+    return getUploadUsage(this.prisma, req.user.id);
   }
 }

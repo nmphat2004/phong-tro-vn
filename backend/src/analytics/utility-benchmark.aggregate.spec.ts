@@ -21,11 +21,12 @@ describe('aggregateUtilityBenchmarks (ENG-031)', () => {
     address: string,
     kind: 'ELECTRICITY' | 'WATER',
     price = '3500.00',
+    waterChargeType: 'PER_M3' | 'PER_MONTH' = 'PER_M3',
   ) {
     return {
       kind,
       unitPrice: new Prisma.Decimal(price),
-      room: { address },
+      room: { address, waterChargeType },
     };
   }
 
@@ -184,5 +185,49 @@ describe('aggregateUtilityBenchmarks (ENG-031)', () => {
 
     expect(result.saved).toBe(0);
     expect(result.skipped).toBe(1);
+  });
+
+  /**
+   * `ENG-031`: bỏ giá nước **khoán theo tháng** khỏi rổ đ/m³.
+   *
+   * `MeterReading.unitPrice` là đơn giá chủ phòng nhập; khi thu nước theo tháng thì
+   * con số đó không phải đ/m³ thực (người thuê trả một cục). Trộn vào cùng rổ làm
+   * chuẩn công bố sai theo cả hai chiều — kéo lên nếu khoán cao, kéo xuống nếu thấp.
+   */
+  it('AC-BENCH-020: nước khoán theo tháng KHÔNG vào rổ đ/m³', async () => {
+    const address = '52 Nam Kỳ Khởi Nghĩa, Quận 1, TP.HCM';
+    // 29 hộ trả theo m³ + 5 hộ khoán tháng: nếu tính cả 34 thì đủ ngưỡng, chỉ tính
+    // 29 thì chưa đủ -> phải bị bỏ qua
+    const readings = [
+      ...Array.from({ length: 29 }, () => reading(address, 'WATER')),
+      ...Array.from({ length: 5 }, () =>
+        reading(address, 'WATER', '200000.00', 'PER_MONTH'),
+      ),
+    ];
+    const prisma = makePrisma(readings);
+    const benchmark = makeBenchmark(true);
+
+    const result = await aggregateUtilityBenchmarks(prisma, benchmark, { now });
+
+    const rebuild = (benchmark as unknown as { rebuild: jest.Mock }).rebuild;
+    expect(rebuild).not.toHaveBeenCalled();
+    expect(result.saved).toBe(0);
+    expect(result.skipped).toBe(1);
+  });
+
+  it('AC-BENCH-021: nước trả theo m³ vẫn được tính bình thường', async () => {
+    const address = '52 Nam Kỳ Khởi Nghĩa, Quận 1, TP.HCM';
+    const readings = Array.from({ length: MIN_BENCHMARK_SAMPLES }, () =>
+      reading(address, 'WATER', '25000.00', 'PER_M3'),
+    );
+    const prisma = makePrisma(readings);
+    const benchmark = makeBenchmark(true);
+
+    const result = await aggregateUtilityBenchmarks(prisma, benchmark, { now });
+
+    expect(result.saved).toBe(1);
+    const call = (benchmark as unknown as { rebuild: jest.Mock }).rebuild.mock
+      .calls[0][0] as { values: unknown[] };
+    expect(call.values).toHaveLength(MIN_BENCHMARK_SAMPLES);
   });
 });

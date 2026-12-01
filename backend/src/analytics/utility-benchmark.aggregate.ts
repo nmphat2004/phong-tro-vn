@@ -79,12 +79,18 @@ export async function aggregateUtilityBenchmarks(
   try {
     // Lấy **chỉ** đơn giá + thông tin cần để gom nhóm. `room` chỉ dùng để lấy
     // địa chỉ → quận; không đưa `roomId` vào kết quả tổng hợp.
+    //
+    // `ENG-031`: lấy thêm `waterChargeType` để **loại** giá nước tính theo tháng.
+    // `MeterReading.unitPrice` là đơn giá chủ phòng nhập; khi phòng thu nước
+    // **khoán theo tháng** thì con số đó là đ/m³ danh nghĩa không có nghĩa (người
+    // thuê trả một cục), đem trung bình với đ/m³ của phòng khác là trộn hai đại
+    // lượng khác nhau — chuẩn công bố sẽ sai.
     const readings = await prisma.meterReading.findMany({
       where: { period: { gte: from, lte: currentPeriod } },
       select: {
         kind: true,
         unitPrice: true,
-        room: { select: { address: true } },
+        room: { select: { address: true, waterChargeType: true } },
       },
     });
 
@@ -97,6 +103,20 @@ export async function aggregateUtilityBenchmarks(
     for (const reading of readings) {
       const district = extractDistrict(reading.room?.address ?? null);
       if (!district) continue;
+
+      /**
+       * `ENG-031`: bỏ giá nước **khoán theo tháng** khỏi rổ đ/m³.
+       *
+       * Phòng thu nước theo tháng thì `unitPrice` không phải đ/m³ thực — đem trung
+       * bình chung với đ/m³ thật làm chuẩn công bố sai theo cả hai chiều (kéo
+       * chuẩn lên nếu khoán cao, kéo xuống nếu khoán thấp).
+       */
+      if (
+        reading.kind === 'WATER' &&
+        reading.room?.waterChargeType === 'PER_MONTH'
+      ) {
+        continue;
+      }
 
       const normalized = normalizeDistrict(district);
       const key = `${normalized}::${reading.kind}`;
