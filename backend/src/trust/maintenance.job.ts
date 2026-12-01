@@ -41,17 +41,25 @@ export class MaintenanceJob {
   ) {}
 
   /**
-   * Chạy 02:00 UTC = **09:00 giờ Việt Nam** mỗi ngày (giờ máy chủ).
+   * Lịch tự chạy **mặc định TẮT** (`ENG-043`).
    *
-   * `CronExpression.EVERY_DAY_AT_2AM` không đặt `timeZone` nên chạy theo giờ máy
-   * chủ; container mặc định UTC. Điều này quan trọng khi đặt khung giờ ping giữ
-   * service thức: nếu khung thức không phủ 09:00 VN thì job **không chạy**.
+   * `@Cron` chạy trong tiến trình nên chỉ bắn khi process sống đúng giây phút đó.
+   * Trên Render free, instance ngủ sau 15 phút không có request và tự restart bất
+   * cứ lúc nào (deploy, thu hồi tài nguyên, maintenance). Ba ngày liền job 9:00
+   * sáng đều lỡ: hai lần vì dịch vụ ngủ, một lần vì Render restart lúc 10:16 —
+   * log cho thấy instance chỉ sống từ 03:16 UTC. Thư viện `cron` **không chạy bù**
+   * khung giờ bị lỡ.
    *
-   * `DISABLE_CRON=true` chỉ tắt **lịch tự chạy** này, không tắt khả năng chạy job
-   * — xem `runNightlyBody()` và `POST /internal/cron/daily`.
+   * Nay job do **ping `/health`** kích hoạt khi quá hạn (`lazy-cron.ts`). Lịch này
+   * chỉ hữu ích khi chạy trên nền tảng **luôn thức** (VPS, Fly with min machines).
+   * Đặt `ENABLE_INPROCESS_CRON=true` để bật lại — và khi đó nên **tắt** việc
+   * kích hoạt qua ping để không chạy hai lần trong một ngày.
    */
   @Cron(CronExpression.EVERY_DAY_AT_2AM)
   async runNightly(): Promise<void> {
+    if (process.env.ENABLE_INPROCESS_CRON !== 'true') {
+      return;
+    }
     if (process.env.DISABLE_CRON === 'true') {
       this.logger.log('Bỏ qua job đêm (DISABLE_CRON=true)');
       return;

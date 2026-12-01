@@ -1237,3 +1237,28 @@ model PasswordResetCode {
   @@index([email])
   @@map("password_reset_codes")
 }
+
+/// Trạng thái chạy job định kỳ (`ENG-043`).
+///
+/// Vì sao cần bảng này: `@Cron` chạy **trong tiến trình**, nên nó chỉ bắn khi
+/// process sống đúng giây phút đó. Trên Render free, instance ngủ sau 15 phút
+/// không có request và **tự restart bất cứ lúc nào** (deploy, thu hồi tài nguyên,
+/// maintenance). Ba ngày liền job 9:00 sáng đều lỡ: hai lần vì service ngủ, một
+/// lần vì Render restart lúc 10:16.
+///
+/// Không có bảng này thì không ai biết job đã chạy hôm nay chưa — phải đoán qua
+/// `computedAt` của một bảng khác.
+///
+/// Dùng **một dòng duy nhất** (`key` là khoá chính dạng chuỗi) để ghi mốc chạy
+/// gần nhất; thêm job khác sau này thì thêm khoá, không thêm bảng.
+model SystemState {
+  /// Tên mốc, ví dụ `nightly_maintenance`.
+  key          String    @id
+  /// Lần chạy **thành công** gần nhất. `null` = chưa từng chạy.
+  lastRunAt    DateTime?
+  /// Lần **bắt đầu** gần nhất, kể cả lần đang chạy dở — để chặn chạy trùng.
+  runningSince DateTime?
+  updatedAt    DateTime  @updatedAt
+
+  @@map("system_state")
+}

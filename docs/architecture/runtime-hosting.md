@@ -63,3 +63,52 @@ Cron 9:00 giờ Việt Nam nằm trong khung 7:00–23:00 nên **job tự chạy
 Nay yêu cầu `JwtGuard` + `AdminGuard` (`ADR-011`: năng lực `room.moderate`). Test `AC-TRUST-030/031` giữ cho nó không tái phát.
 
 **Bài học:** `@UseGuards()` rỗng trông như "đã có guard" khi đọc lướt. Kiểm bằng cách gọi endpoint mà không có token, không bằng cách đọc decorator.
+
+## 6. Bản sửa cuối: bỏ `@Cron`, dùng "lazy cron" (`ENG-043`)
+
+Ba ngày liền job 9:00 sáng đều lỡ. Nguyên nhân từng ngày một khác nhau, nhưng cùng gốc:
+
+| Ngày | Nguyên nhân | Bằng chứng |
+|---|---|---|
+| Hôm kia | Dịch vụ ngủ lúc 9:00 | `computedAt` không đổi |
+| Hôm qua | Dịch vụ ngủ lúc 9:00 | `503` từ 9:30, `uptime` tính ngược ra 10:16 |
+| Hôm nay | **Render tự restart** lúc 10:16 (không deploy) | Log instance chỉ sống từ 03:16 UTC, không có `Bắt đầu job đêm` |
+
+Kết luận: `@Cron` phụ thuộc **process sống đúng giây phút đó**, mà Render free không bảo đảm điều đó — và `cron` **không chạy bù** khung giờ bị lỡ.
+
+### Cách làm mới
+
+`GET /health` **kiêm chạy job khi quá hạn**:
+
+1. Bảng `system_state` ghi `lastRunAt` + `runningSince`
+2. Mỗi ping kiểm `isNightlyDue()`: quá **20 giờ** thì chạy job ở nền
+3. `runningSince` chặn chạy trùng; quá **30 phút** thì coi là đã chết và cho chạy lại
+4. `@Cron` **mặc định TẮT** (cần `ENABLE_INPROCESS_CRON=true` để bật, dùng cho VPS)
+
+**Vì sao 20 giờ chứ không 24:** nếu lần trước chạy 10:20 thì 24 giờ sau là 10:20 hôm sau — trượt ra ngoài khung dịch vụ thức (7:00–23:00) là mất một ngày. 20 giờ cho khoảng dư để lần sau rơi vào buổi sáng. Mọi việc trong job đều idempotent nên chạy sớm hơn không sao.
+
+**Vì sao không ghi `lastRunAt` khi job lỗi:** dữ liệu vẫn cũ, phải để lần ping sau thử lại. Nếu ghi thì job im lặng bỏ qua 20 giờ tiếp theo.
+
+**`/health` trả trạng thái job.** Đây là bằng chứng duy nhất cho biết job có chạy hay không, không cần vào dashboard hosting:
+
+```
+GET /health
+{
+  "status": "ok",
+  "uptimeSeconds": 546,
+  "job": { "lastRunAt": "2026-12-01T04:36:58.340Z", "runningSince": null,
+           "startedByThisPing": false }
+}
+```
+
+### Kiểm thật (local, mô phỏng đúng luồng)
+
+- Ping 1: `startedByThisPing: true` → job khởi động ở nền
+- Ping 2 (ngay sau): `startedByThisPing: false`, `runningSince` có giá trị → cờ chặn trùng hoạt động
+- Sau **546 giây**: `lastRunAt` có giá trị → job xong, ghi mốc
+- Ping sau đó: `startedByThisPing: false` → không chạy lại
+
+### Còn lại
+
+- Nếu job lỗi liên tục, nó sẽ được thử lại mỗi 10 phút (mỗi lần ping). Lỗi có ghi log và có timeout 30 phút bảo vệ, nhưng **chưa có cảnh báo** khi job lỗi nhiều lần liên tiếp.
+- `computedAt` của bảng uy tín chỉ là suy luận; nên xem `job.lastRunAt` ở `/health` là nguồn chính.
