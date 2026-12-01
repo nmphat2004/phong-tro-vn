@@ -1,41 +1,20 @@
 import api from '../axios';
+import type {
+	ChatMessageResponse,
+	ConversationResponse,
+} from '@phongtro/shared-types';
 
-export interface ChatMessage {
-	id: string;
-	conversationId: string;
-	senderId: string;
-	content: string;
-	sentAt: string;
-	sender: {
-		id: string;
-		fullName: string;
-		avatarUrl?: string;
-	};
-}
-
-export interface Conversation {
-	id: string;
-	roomId: string;
-	renterId: string;
-	ownerId: string;
-	room: {
-		id: string;
-		title: string;
-		price: number;
-		images?: { id: string; url: string; isPrimary: boolean }[];
-	};
-	renter: {
-		id: string;
-		fullName: string;
-		avatarUrl?: string;
-	};
-	owner: {
-		id: string;
-		fullName: string;
-		avatarUrl?: string;
-	};
-	messages: ChatMessage[];
-}
+/**
+ * `ENG-008`: hai kiểu dưới đây lấy từ gói dùng chung, không tự khai lại.
+ *
+ * Trước đây web tự khai `ChatMessage`/`Conversation`; backend đổi tên trường thì
+ * TypeScript không báo lỗi ở chỗ nào không có test, và giao diện im lặng hiện
+ * trống cho tới khi có người phát hiện.
+ *
+ * `price` trong gói là **chuỗi** — `BR-MONEY-002` cấm dùng số thực cho tiền.
+ */
+export type ChatMessage = ChatMessageResponse;
+export type Conversation = ConversationResponse;
 
 export const getConversations = async () => {
 	const res = await api.get<Conversation[]>('/chat/conversations');
