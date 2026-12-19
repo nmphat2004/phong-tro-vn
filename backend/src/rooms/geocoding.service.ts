@@ -1,8 +1,9 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import axios from 'axios';
 
 @Injectable()
 export class GeocodingService {
+  private readonly logger = new Logger(GeocodingService.name);
   private readonly NOMINATIM_URL = 'https://nominatim.openstreetmap.org/search';
 
   private geocodeCache = new Map<string, { lat: number; lng: number } | null>();
@@ -24,6 +25,7 @@ export class GeocodingService {
         headers: {
           'User-Agent': 'RoomMatchingApp/1.0',
         },
+        timeout: 8000,
       });
 
       if (response.data && response.data.length > 0) {
@@ -40,7 +42,7 @@ export class GeocodingService {
       this.geocodeCache.set(cleanAddress, fallback);
       return fallback;
     } catch (error) {
-      console.error('Geocoding Error:', error.message);
+      this.logger.warn(`Geocoding Error: ${error.message}`);
       return this.getFallbackCoords(address);
     }
   }

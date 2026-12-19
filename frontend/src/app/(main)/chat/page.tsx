@@ -16,14 +16,15 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuthStore } from '@/stores/auth.store';
 import useChatStore from '@/stores/chat.store';
 import useSocket from '@/hooks/useSocket';
-import { useSearchParams } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { toast } from 'sonner';
 import { CHAT_MESSAGES } from '@/lib/messages/chat';
 import { useNotificationStore } from '@/stores/notification.store';
 import { ChatArea } from './_components/chat-area';
 
 const ChatContent = () => {
-	const { user } = useAuthStore();
+	const { user, isLoading: isAuthLoading } = useAuthStore();
+	const router = useRouter();
 	const searchParams = useSearchParams();
 	const roomId = searchParams.get('roomId');
 	const conversationId = searchParams.get('conversationId');
@@ -52,6 +53,7 @@ const ChatContent = () => {
 		useQuery({
 			queryKey: ['chat-conversations'],
 			queryFn: getConversations,
+			enabled: Boolean(user),
 		});
 
 	const processedRoomIdRef = useRef<string | null>(null);
@@ -86,6 +88,12 @@ const ChatContent = () => {
 			getMessages(activeConversationId as string, { page: 1, limit: 50 }),
 		enabled: Boolean(activeConversationId),
 	});
+
+	useEffect(() => {
+		if (!isAuthLoading && !user) {
+			router.replace('/login');
+		}
+	}, [isAuthLoading, user, router]);
 
 	useEffect(() => {
 		if (isLoadingConversations) return;

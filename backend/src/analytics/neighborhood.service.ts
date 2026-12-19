@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 
 // Cấu hình trọng số (weight) và bán kính tối ưu (radius - đơn vị: mét) cho từng loại Địa điểm công cộng (POI)
 // Trọng số thể hiện mức độ quan trọng của tiện ích, bán kính là khoảng cách lý tưởng từ phòng trọ đến tiện ích đó.
@@ -15,6 +15,7 @@ const POI_CONFIG: Record<string, { weight: number; radius: number }> = {
 
 @Injectable()
 export class NeighborhoodService {
+  private readonly logger = new Logger(NeighborhoodService.name);
   // Hàm phân tích môi trường xung quanh (tiện ích, giao thông, an ninh, tiếng ồn) từ tọa độ GPS của phòng trọ
   async analyze(lat: number, lng: number) {
     // 1. Gọi API Overpass (OpenStreetMap) để tìm các địa điểm tiện ích (POI) trong bán kính tối đa 1000m
@@ -287,7 +288,7 @@ export class NeighborhoodService {
       // Trong trường hợp Overpass bị giới hạn lượt gọi (Rate-limit) hoặc trả về rỗng, chuyển qua cơ chế dự phòng Nominatim
       return this.fetchPOIsFromNominatim(lat, lng, radius);
     } catch (err) {
-      console.error('Overpass API error:', err);
+      this.logger.warn(`Overpass API error: ${(err as Error)?.message ?? err}`);
       // Gặp lỗi hệ thống cũng chuyển qua cơ chế dự phòng Nominatim API
       return this.fetchPOIsFromNominatim(lat, lng, radius);
     }
@@ -358,7 +359,9 @@ export class NeighborhoodService {
         .filter((p: any) => Number.isFinite(p.distance) && p.distance <= radius)
         .sort((a: any, b: any) => a.distance - b.distance);
     } catch (err) {
-      console.error('Nominatim POI fallback error:', err);
+      this.logger.warn(
+        `Nominatim POI fallback error: ${(err as Error)?.message ?? err}`,
+      );
       return [];
     }
   }

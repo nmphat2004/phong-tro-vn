@@ -1,8 +1,31 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import axios from 'axios';
+
+const ALLOWED_MAPS_HOSTS = new Set([
+  'maps.app.goo.gl',
+  'goo.gl',
+  'google.com',
+  'www.google.com',
+  'maps.google.com',
+  'google.com.vn',
+  'www.google.com.vn',
+]);
 
 @Injectable()
 export class GeocodingService {
+  private readonly logger = new Logger(GeocodingService.name);
+
+  private isAllowedGoogleMapsUrl(rawUrl: string): boolean {
+    try {
+      const parsed = new URL(rawUrl);
+      if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
+        return false;
+      }
+      return ALLOWED_MAPS_HOSTS.has(parsed.hostname.toLowerCase());
+    } catch {
+      return false;
+    }
+  }
   private extractCoordsFromText(
     text: string,
   ): { lat: number; lng: number } | null {
@@ -39,7 +62,12 @@ export class GeocodingService {
       const directResult = this.extractCoordsFromText(url);
       if (directResult) return directResult;
 
-      // Bước 2: Nếu là link rút gọn, follow redirect để lấy URL đầy đủ
+      // Bước 2: Chỉ follow redirect cho tên miền Google Maps hợp lệ (tránh SSRF)
+      if (!this.isAllowedGoogleMapsUrl(url)) {
+        this.logger.warn(`Từ chối resolve URL ngoài Google Maps: ${url}`);
+        return null;
+      }
+
       const response = await axios.get(url, {
         maxRedirects: 10,
         timeout: 10000,
@@ -68,7 +96,7 @@ export class GeocodingService {
 
       return null;
     } catch (error) {
-      console.error('Error resolving Google Maps URL:', error.message);
+      this.logger.warn(`Error resolving Google Maps URL: ${error.message}`);
       return null;
     }
   }
@@ -116,7 +144,7 @@ export class GeocodingService {
       this.geocodeCache.set(cleanAddress, fallback);
       return fallback;
     } catch (error) {
-      console.error('Geocoding error:', error.message);
+      this.logger.warn(`Geocoding error: ${error.message}`);
       // Khi gặp lỗi 503 hoặc kết nối thất bại, sử dụng tọa độ dự phòng theo khu vực
       return this.getFallbackCoords(address);
     }

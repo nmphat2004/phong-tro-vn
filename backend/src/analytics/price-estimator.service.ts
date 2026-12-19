@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { RoomType } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { AiService } from './ai.service';
@@ -29,6 +29,7 @@ export interface PriceEstimate {
 
 @Injectable()
 export class PriceEstimatorService {
+  private readonly logger = new Logger(PriceEstimatorService.name);
   // Bộ nhớ đệm (Cache) để lưu trữ kết quả phân tích giá từ AI nhằm tránh gọi trùng lặp API Gemini nhiều lần gây tốn tài nguyên
   private aiEstimateCache = new Map<
     string,
@@ -199,7 +200,9 @@ export class PriceEstimatorService {
         aiInsight = aiResult.insight;
       }
     } catch (err) {
-      console.error('AI price enhancement failed:', err);
+      this.logger.warn(
+        `AI price enhancement failed: ${(err as Error)?.message ?? err}`,
+      );
       // Gặp lỗi gọi AI: Giữ nguyên kết quả ước tính thuần từ OLS hoặc hệ số mặc định
     }
 
