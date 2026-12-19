@@ -49,6 +49,15 @@ export function RoomOwnerCard({
 		onToggleSaved();
 	};
 
+	const handleChat = () => {
+		if (!user) {
+			toast.error('Vui lòng đăng nhập để nhắn tin với chủ phòng');
+			router.push('/login');
+			return;
+		}
+		router.push(`/chat?roomId=${room.id}`);
+	};
+
 	return (
 		<div className='bg-card border border-border rounded-3xl p-8'>
 			<div className='flex flex-col items-center text-center space-y-4 mb-8'>
@@ -122,14 +131,13 @@ export function RoomOwnerCard({
 						</div>
 					</div>
 
-					<Link href={`/chat?roomId=${room.id}`} className='block'>
-						<Button
-							variant='default'
-							className='w-full h-12 rounded-xl text-sm font-bold hover:bg-primary/90 transition-all gap-1.5'>
-							<MessageCircle className='w-4 h-4' />
-							NHẮN TIN NGAY
-						</Button>
-					</Link>
+					<Button
+						variant='default'
+						onClick={handleChat}
+						className='w-full h-12 rounded-xl text-sm font-bold hover:bg-primary/90 transition-all gap-1.5'>
+						<MessageCircle className='w-4 h-4' />
+						NHẮN TIN NGAY
+					</Button>
 
 					<div className='pt-4 items-center justify-center flex gap-3'>
 						<Button

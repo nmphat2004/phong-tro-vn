@@ -11,6 +11,17 @@ import { getCostBreakdown } from '@/lib/api/room.api';
 import { ROOM_COST_MESSAGES as M } from '@/lib/messages/room-cost';
 import { UtilityBenchmarkLine } from '@/components/room/utility-benchmark-line';
 
+const MISSING_KIND_LABELS: Record<string, string> = {
+	RENT: M.kindRent,
+	ELECTRICITY: M.kindElectricity,
+	WATER: M.kindWater,
+	INTERNET: M.kindInternet,
+	PARKING: M.kindParking,
+	MANAGEMENT: M.kindManagement,
+	GARBAGE: M.kindGarbage,
+	OTHER: M.kindOther,
+};
+
 interface RoomCostBreakdownProps {
 	roomId: string;
 	/** Giá thuê từ tin, dùng khi chưa tải xong bảng chi phí. */
@@ -170,7 +181,11 @@ export function RoomCostBreakdown({
 				<p className='flex items-start gap-1.5 text-[11px] text-amber-600 mt-2'>
 					<AlertCircle className='w-3.5 h-3.5 shrink-0 mt-0.5' />
 					<span>
-						{M.missingPrefix} {data.missingKinds.join(', ')}. {M.missingSuffix}
+						{M.missingPrefix}{' '}
+						{data.missingKinds
+							.map((kind) => MISSING_KIND_LABELS[kind] ?? kind)
+							.join(', ')}
+						. {M.missingSuffix}
 					</span>
 				</p>
 			)}

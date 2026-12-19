@@ -45,6 +45,15 @@ export function RoomMobileActionBar({
 		onToggleSaved();
 	};
 
+	const handleChat = () => {
+		if (!isLoggedIn) {
+			toast.error('Vui lòng đăng nhập để nhắn tin với chủ phòng');
+			router.push('/login');
+			return;
+		}
+		router.push(`/chat?roomId=${room.id}`);
+	};
+
 	if (isOwner) {
 		return (
 			<div className='fixed bottom-0 left-0 right-0 z-40 bg-background/95 backdrop-blur-md border-t border-border p-3 flex gap-3 shadow-xl md:hidden'>
@@ -93,12 +102,12 @@ export function RoomMobileActionBar({
 					{phoneRevealed ? room.owner.phone : 'GỌI ĐIỆN'}
 				</Button>
 
-				<Link href={`/chat?roomId=${room.id}`} className='flex-1'>
-					<Button className='w-full h-11 rounded-xl text-xs font-bold bg-primary hover:bg-primary/90 text-white gap-1.5'>
-						<MessageCircle className='w-4 h-4 font-bold' />
-						NHẮN TIN
-					</Button>
-				</Link>
+				<Button
+					onClick={handleChat}
+					className='flex-1 h-11 rounded-xl text-xs font-bold bg-primary hover:bg-primary/90 text-white gap-1.5'>
+					<MessageCircle className='w-4 h-4 font-bold' />
+					NHẮN TIN
+				</Button>
 			</div>
 		</div>
 	);
