@@ -14,10 +14,10 @@ import { useAuthStore } from '@/stores/auth.store';
 import { useThemeStore } from '@/stores/theme.store';
 import useSocket from '@/hooks/useSocket';
 import { useNotificationStore } from '@/stores/notification.store';
+import { BrandLogo } from '@/components/common/brand-logo';
 import {
 	Bookmark,
 	ChevronDown,
-	Home,
 	LayoutDashboard,
 	LogOut,
 	Menu,
@@ -86,13 +86,8 @@ const Header = () => {
 			<header className='sticky top-0 z-50 h-16 bg-background/80 backdrop-blur-xl border-b border-border/50 shadow-xs flex items-center'>
 				<div className='flex w-full max-w-7xl mx-auto px-4 items-center justify-between'>
 				{/* Logo */}
-				<Link href='/' className='flex items-center gap-2.5 group'>
-					<div className='w-8.5 h-8.5 bg-linear-to-br from-primary to-indigo-600 rounded-xl flex items-center justify-center shadow-md group-hover:shadow-lg transition-all duration-300'>
-						<Home className='w-4.5 h-4.5 text-white' />
-					</div>
-					<span className='text-xl font-extrabold bg-linear-to-r from-primary to-indigo-600 bg-clip-text text-transparent tracking-tight'>
-						Phòng trọ VN
-					</span>
+				<Link href='/' className='flex items-center group'>
+					<BrandLogo className='transition-transform duration-200 group-hover:scale-[1.02]' />
 				</Link>
 
 				{/* Search Bar (Desktop) */}

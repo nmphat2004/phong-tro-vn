@@ -1,9 +1,9 @@
 // SCR-COMMON-02 — ngăn kéo menu trên điện thoại của header
 'use client';
 import Link from 'next/link';
+import { BrandLogo } from '@/components/common/brand-logo';
 import {
 	Bookmark,
-	Home,
 	LayoutDashboard,
 	LogOut,
 	PlusCircle,
@@ -79,13 +79,8 @@ export function MobileMenuDrawer({
 				<div>
 					{/* Header */}
 					<div className='flex items-center justify-between pb-4 border-b border-border'>
-						<Link href='/' className='flex items-center gap-2' onClick={onClose}>
-							<div className='w-7 h-7 bg-linear-to-br from-primary to-blue-600 rounded-lg flex items-center justify-center shadow-md'>
-								<Home className='w-3.5 h-3.5 text-white' />
-							</div>
-							<span className='text-lg font-bold bg-linear-to-r from-primary to-blue-600 bg-clip-text text-transparent'>
-								Phòng trọ VN
-							</span>
+						<Link href='/' className='flex items-center' onClick={onClose}>
+							<BrandLogo size='sm' />
 						</Link>
 						<Button
 							variant='ghost'

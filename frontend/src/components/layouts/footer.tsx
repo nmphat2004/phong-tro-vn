@@ -1,4 +1,5 @@
-import { Facebook, Home, Mail, Phone } from 'lucide-react';
+import { Facebook, Mail, Phone } from 'lucide-react';
+import { BrandLogo } from '@/components/common/brand-logo';
 import Link from 'next/link';
 
 const Footer = () => {
@@ -7,12 +8,7 @@ const Footer = () => {
 			<div className='max-w-7xl mx-auto px-4 py-12 sm:py-16'>
 				<div className='grid grid-cols-2 md:grid-cols-4 gap-8 md:gap-12'>
 					<div className='col-span-2 md:col-span-1 space-y-4'>
-						<div className='flex items-center gap-2.5 font-bold text-foreground'>
-							<div className='w-7.5 h-7.5 bg-linear-to-br from-primary to-indigo-600 rounded-lg flex items-center justify-center shadow-xs'>
-								<Home className='w-4 h-4 text-white' />
-							</div>
-							<span className='text-lg font-extrabold tracking-tight'>Phòng trọ VN</span>
-						</div>
+						<BrandLogo size='sm' />
 						<p className='text-xs sm:text-sm text-muted-foreground leading-relaxed'>
 							Nền tảng tìm kiếm và đánh giá phòng trọ minh bạch tại Việt Nam.
 						</p>
