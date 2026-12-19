@@ -12,15 +12,14 @@ Chỉ ghi mã và một dòng; chi tiết ở file khu vực. Xong thì xóa dò
 
 | Mã | Việc | Ai |
 |---|---|---|
-| ENG-004 | Tiền còn ép `Number()` ở ba service đọc để tính (analytics, fraud, recommendation) | chưa ai |
-| WEB-003 | Có kiểm tự động cho web (typecheck + Playwright cho luồng đăng nhập, tìm phòng, đăng tin) | chưa ai |
+| — | Không còn việc code mở. 46/46 dòng ở `backend.md` (41) và `frontend.md` (5) đã đóng theo `LC-014`; phần ghi chú còn lại là ngoài phạm vi repo (8 dòng) hoặc chờ quyết định sản phẩm (`LC-009`: SMS) | — |
 
 ## 2. Khu vực và file
 
 | File | Khu vực | Tiền tố | Việc đang có |
 |---|---|---|---|
-| [backend.md](backend.md) | `backend/src`, Prisma, Socket.io, Docker local | `ENG`, `API` | 17 (9 `ENG` + 8 `API`) |
-| [frontend.md](frontend.md) | `frontend/src`, route, component | `WEB` | 4 |
+| [backend.md](backend.md) | `backend/src`, Prisma, Socket.io, Docker local | `ENG`, `API` | 0 đang mở (41 đã đóng) |
+| [frontend.md](frontend.md) | `frontend/src`, route, component | `WEB` | 0 đang mở (5 đã đóng) |
 | [docs.md](docs.md) | `docs/`, `tools/` | `DOC` | 0 |
 
 ## 3. Liên quan

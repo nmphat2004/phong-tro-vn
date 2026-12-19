@@ -4,6 +4,14 @@ Mục mới nhất ở trên. Mẫu mục ở [update-rules.md](../../update-rul
 
 <!-- Thêm mục mới ngay dưới dòng này. -->
 
+### Sổ xác minh "đã thuê" trên trang chi tiết tin (`ENG-020`)
+
+- Việc: thêm `GET /rooms/:roomId/reviews/rental-ledger` (công khai) đếm đánh giá đã duyệt theo từng mức bằng một lượt `groupBy`, tách riêng `CONTACTED` (`BR-TRUST-002`) và không gộp điểm tổng hợp (`ADR-012`); web thêm `RentalLedgerBlock` ngay trước danh sách đánh giá ở `/rooms/[id]`.
+- Mã: `ENG-020`, `FR-TRUST-002`, `BR-TRUST-001…003`, `LC-007`, `ADR-012`, `SCR-ROOM-07`; `AC-TRUST-060…065`
+- File: `backend/src/reviews/{rental-ledger.ts,rental-ledger.spec.ts,reviews.controller.ts}`, `frontend/src/components/room/rental-ledger-block.tsx`, `frontend/src/app/(main)/rooms/[id]/page.tsx`, `frontend/src/lib/api/review.api.ts`, `frontend/src/lib/messages/rental-ledger.ts`
+- Kiểm: theo commit gốc: `tsc`, `eslint src --max-warnings=0`, `npm test` 828, `nest build`, web lint/build đạt; đã kiểm API và UI `/rooms/[id]`
+- Commit: `4eb0fb5` (bổ sung mục `done/` vì commit gốc chưa ghi)
+
 ### Thu hồi xác minh, hai bên tự xác nhận, xoá cột cũ (DeepSeek Harness)
 
 - Việc: đóng nốt ba phần còn lại của `FR-TRUST-002`. (1) **Thu hồi** (`BR-TRUST-003`): thêm `revokedAt` + `revokedReason`, `POST /rooms/:roomId/reviews/:id/revoke-rental` (cần năng lực `REVIEW_MODERATE`), **không xoá đánh giá** — chỉ ghi vết; `showsRentalBadge()` để mọi chỗ hiển thị hỏi đúng "còn huy hiệu không". (2) **Hai bên tự xác nhận**: `POST /rooms/:roomId/reviews/:id/confirm-rental`, `raiseVerification()` nâng mức khi chưa có hợp đồng (chủ phòng hoặc người viết xác nhận; một bên → mức 2, hai bên → mức 3), và **không tự nâng lại được nếu đã bị thu hồi** — nếu không thì hai bên "báo sai" xong tự xác nhận lại, vô hiệu hoá việc thu hồi. (3) **Xoá cột `rentalVerified`** cũ (migration `20261129000002`), đã grep xác nhận không còn code nào đọc.

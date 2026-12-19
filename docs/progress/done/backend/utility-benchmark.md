@@ -4,6 +4,14 @@ Mục mới nhất ở trên. Mẫu mục ở [update-rules.md](../../update-rul
 
 <!-- Thêm mục mới ngay dưới đây. -->
 
+### Loại giá nước khoán-theo-tháng khỏi rổ đ/m³ (`ENG-031`)
+
+- Việc: job tổng hợp chuẩn điện nước lấy thêm `waterChargeType` và bỏ qua dòng `WATER` của phòng thu nước khoán theo tháng (`PER_MONTH`) để không làm lệch trung vị/khoảng `p25–p75` đ/m³ thực.
+- Mã: `ENG-031`, `FR-MONEY-003`, `BR-MONEY-011`; `AC-BENCH-020/021`
+- File: `backend/src/analytics/{utility-benchmark.aggregate.ts,utility-benchmark.aggregate.spec.ts}`
+- Kiểm: theo commit gốc: `tsc`, `eslint src --max-warnings=0`, `npm test` 822, `nest build` đạt
+- Commit: `4e1406c` (bổ sung mục `done/` vì commit gốc chưa ghi)
+
 ### Job tổng hợp chuẩn điện nước theo quận (`ENG-031`)
 
 - Việc: `utility_benchmarks` là bảng **dẫn xuất** và **không có gì ghi vào nó**. Hệ quả: màn `/prices/[district]` và dòng so sánh trong khối chi phí luôn hiện "chưa đủ dữ liệu" — tính năng có API, có giao diện, mà không có số nào.

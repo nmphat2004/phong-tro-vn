@@ -4,6 +4,14 @@ Mục mới nhất ở trên. Mẫu mục ở [update-rules.md](../../update-rul
 
 <!-- Thêm mục mới ngay dưới đây. -->
 
+### Socket realtime cho chat ở ghép (`ENG-036`)
+
+- Việc: thay polling 10 giây của chat ở ghép bằng Socket.io trên namespace riêng `roommates` (`RoommateChatGateway`); kiểm quyền join ở tầng CSDL, phát `roommate_message` sau khi ghi CSDL và `roommate_read` khi đánh dấu đọc. Web dùng `useRoommateSocket` (giữ polling 60 giây làm lưới an toàn).
+- Mã: `ENG-036`, `BR-REC-001`, `BR-DATA-010`, `SCR-REC-03`
+- File: `backend/src/recommendation/{recommendation.module.ts,roommate-chat.gateway.ts,roommate.controller.ts}`, `frontend/src/hooks/useRoommateSocket.ts`, `frontend/src/components/room/roommate-chat-panel.tsx`, `frontend/src/lib/api/room.api.ts`
+- Kiểm: theo commit gốc: `tsc`, `eslint src --max-warnings=0`, `npm test` 828, `test:e2e` 138/138, `nest build`, web lint/unit/build đạt; đã kiểm socket thật 2 client (801 ms)
+- Commit: `c9a4b31` (bổ sung mục `done/` vì commit gốc chưa ghi)
+
 ### Trò chuyện giữa hai người đã ghép ở ghép (`ENG-036`)
 
 - Việc: `expressInterest()` trả `matched: true` khi cả hai cùng quan tâm, và comment ghi "giờ mới được xem hồ sơ nhau và **mở chat**" — nhưng **không có gì mở chat**. Hai người ghép được vẫn không có cách nào nói chuyện trong hệ thống, nên bước cuối của tính năng ghép ở ghép không tồn tại.

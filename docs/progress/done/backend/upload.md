@@ -4,6 +4,14 @@ Mục mới nhất ở trên. Mẫu mục ở [update-rules.md](../../update-rul
 
 <!-- Thêm mục mới ngay dưới đây. -->
 
+### Hạn mức ảnh theo tài khoản mỗi ngày (`ENG-041`)
+
+- Việc: thêm bảng `upload_usage` khoá `(userId, day)` với `upsert` + `increment` nguyên tử (`DAILY_UPLOAD_LIMIT = 100`), ngày tính theo giờ Việt Nam (`vnDayKey`), ghi nhận trước khi đẩy CDN, và thêm `GET /upload/images/quota`.
+- Mã: `ENG-041`, `FR-UPLOAD-007`, `API-008`; `AC-UPLOAD-050…060`
+- File: `backend/prisma/schema.prisma`, `backend/prisma/migrations/20261201000026_add_upload_usage/migration.sql`, `backend/src/upload/{upload.quota.ts,upload.quota.spec.ts,upload.controller.ts}`
+- Kiểm: theo commit gốc: `tsc`, `eslint src --max-warnings=0`, `npm test` 822, `nest build`, `prisma migrate deploy` đạt; đã kiểm quota và chặn 400 thật qua HTTP
+- Commit: `4e1406c` (bổ sung mục `done/` vì commit gốc chưa ghi)
+
 ### `POST /upload/images` thiếu xác thực và trả 500 khi thiếu file (`ENG-041`)
 
 - Việc: route tải ảnh **không có `JwtGuard`** — bất kỳ ai trên Internet cũng đẩy được ảnh lên CDN của dự án mà không cần tài khoản. Đó là băng thông và tiền CDN của mình bị người khác dùng, và là chỗ đẩy nội dung bất kỳ lên tên miền của mình.

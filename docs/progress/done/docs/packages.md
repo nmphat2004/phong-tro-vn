@@ -4,6 +4,14 @@ Mục mới nhất ở trên. Mẫu mục ở [update-rules.md](../../update-rul
 
 <!-- Thêm mục mới ngay dưới đây. -->
 
+### Kiểu chat dùng chung và E2E ràng buộc hai chiều (`ENG-008`)
+
+- Việc: thêm `packages/shared-types/src/chat.ts` (`ChatParticipant`, `ChatMessageResponse`, `ChatRoomSummary`, `ConversationResponse` với `price` dạng chuỗi theo `BR-MONEY-002`); web dùng lại `ConversationResponse` trong `chat.api.ts`. Thêm `frontend/e2e/contract-shared-types.spec.ts` kiểm phản hồi thật của `GET /rooms/:id` khớp `RoomResponse`.
+- Mã: `ENG-008`, `API-002`, `BR-MONEY-002`, `ADR-001`, `ADR-006`; `AC-API-070/071`
+- File: `packages/shared-types/src/{chat.ts,index.ts}`, `frontend/src/lib/api/chat.api.ts`, `frontend/e2e/contract-shared-types.spec.ts`
+- Kiểm: theo commit gốc: `node tools/build-packages.js`, `tsc`, web lint/build đạt, `test:e2e` web 19/19 (4 skip do thiếu tài khoản mẫu), `check-docs` 0 lỗi
+- Commit: `5b18fbc` (bổ sung mục `done/` vì commit gốc chưa ghi)
+
 ### Sửa deploy Vercel và Render: `dist` của gói bị gitignore
 
 - Việc: `packages/*` khai `main: dist/index.js` nhưng **`dist/` bị gitignore**. Trên máy dev `dist` có sẵn nên mọi thứ xanh; deploy clone repo thì không có `dist`, nên cả hai nền tảng đều hỏng — và chỉ hỏng **sau khi deploy**:
