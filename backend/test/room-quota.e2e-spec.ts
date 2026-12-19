@@ -15,7 +15,7 @@ describe('Hạn mức tin theo mức xác minh (FR-ROOM-011, e2e)', () => {
   let http: App;
 
   let token: string;
-  let roomIds: string[] = [];
+  const roomIds: string[] = [];
 
   const stamp = Date.now();
   const password = 'matkhau123';

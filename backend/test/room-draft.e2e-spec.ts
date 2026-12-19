@@ -74,7 +74,9 @@ describe('Soạn nháp tin từ ảnh (FR-ROOM-012, e2e)', () => {
     token = landlord.body.accessToken as string;
     ownerId = landlord.body.user?.id as string;
 
-    const res = await attachImage(request(http).post('/rooms/draft-from-images'))
+    const res = await attachImage(
+      request(http).post('/rooms/draft-from-images'),
+    )
       .set('Authorization', `Bearer ${token}`)
       .expect(201);
     draft = res.body as Record<string, unknown>;
@@ -124,9 +126,9 @@ describe('Soạn nháp tin từ ảnh (FR-ROOM-012, e2e)', () => {
   });
 
   it('chưa đăng nhập thì 401', async () => {
-    await attachImage(
-      request(http).post('/rooms/draft-from-images'),
-    ).expect(401);
+    await attachImage(request(http).post('/rooms/draft-from-images')).expect(
+      401,
+    );
   });
 
   it('người thuê không đăng tin thì 403', async () => {

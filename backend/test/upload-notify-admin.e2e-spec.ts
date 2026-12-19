@@ -98,7 +98,10 @@ describe('Upload, thông báo và thống kê admin (ENG-003, e2e)', () => {
       .expect(201);
     await prisma.user.update({
       where: { id: admin.body.user.id as string },
-      data: { role: 'ADMIN', capabilities: ['room.moderate', 'review.moderate'] },
+      data: {
+        role: 'ADMIN',
+        capabilities: ['room.moderate', 'review.moderate'],
+      },
     });
     const adminLogin = await request(http)
       .post('/auth/login')

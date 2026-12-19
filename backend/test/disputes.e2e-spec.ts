@@ -149,7 +149,8 @@ describe('Khiếu nại (FR-TRUST-001, e2e)', () => {
         roomId,
         againstUserId: openerId,
         category: 'OTHER',
-        description: 'Tự khiếu nại chính mình để kiểm tra luật chặn của hệ thống.',
+        description:
+          'Tự khiếu nại chính mình để kiểm tra luật chặn của hệ thống.',
         evidenceUrls: ['https://res.cloudinary.com/demo/x.jpg'],
       })
       .expect(400);
@@ -185,7 +186,10 @@ describe('Khiếu nại (FR-TRUST-001, e2e)', () => {
 
     const res = await request(http)
       .get('/disputes/mine')
-      .set('Authorization', `Bearer ${landlordLogin.body.accessToken as string}`)
+      .set(
+        'Authorization',
+        `Bearer ${landlordLogin.body.accessToken as string}`,
+      )
       .expect(200);
 
     const rows = res.body as { id: string }[];
@@ -273,7 +277,8 @@ describe('Khiếu nại (FR-TRUST-001, e2e)', () => {
         .send({
           outcome: 'RESOLVED',
           resolution: 'Đồng ý',
-          basis: 'Theo biên bản trả phòng hai bên đã ký và ảnh chụp hiện trạng.',
+          basis:
+            'Theo biên bản trả phòng hai bên đã ký và ảnh chụp hiện trạng.',
         })
         .expect(400);
     }, 30_000);
@@ -313,8 +318,7 @@ describe('Khiếu nại (FR-TRUST-001, e2e)', () => {
         .set('Authorization', `Bearer ${adminToken}`)
         .send({
           outcome: 'DISMISSED',
-          resolution:
-            'Bỏ qua khiếu nại này vì đã có kết luận trước đó rồi.',
+          resolution: 'Bỏ qua khiếu nại này vì đã có kết luận trước đó rồi.',
           basis: 'Khiếu nại đã được xử lý và đóng ở lần trước.',
         })
         .expect(400);

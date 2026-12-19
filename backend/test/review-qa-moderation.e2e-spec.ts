@@ -113,7 +113,10 @@ describe('Duyệt hỏi đáp đánh giá (BR-ADMIN-007, e2e)', () => {
       .expect(201);
     await prisma.user.update({
       where: { id: admin.body.user.id as string },
-      data: { role: 'ADMIN', capabilities: ['review.moderate', 'room.moderate'] },
+      data: {
+        role: 'ADMIN',
+        capabilities: ['review.moderate', 'room.moderate'],
+      },
     });
     const adminLogin = await request(http)
       .post('/auth/login')
@@ -151,7 +154,7 @@ describe('Duyệt hỏi đáp đánh giá (BR-ADMIN-007, e2e)', () => {
 
     expect(queue.body.meta.status).toBe('PENDING');
     const ids = (queue.body.data as { id: string; kind: string }[]).map(
-      (row) => row.id
+      (row) => row.id,
     );
     expect(ids).toContain(questionId);
   }, 30_000);

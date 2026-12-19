@@ -173,7 +173,9 @@ describe('Hợp đồng thuê (FR-LEASE-001, e2e)', () => {
     expect(res.headers['content-type']).toContain('application/pdf');
     expect(res.headers['content-disposition']).toContain('attachment');
     // PDF bắt đầu bằng %PDF-
-    expect(Buffer.isBuffer(res.body) || typeof res.body === 'object').toBe(true);
+    expect(Buffer.isBuffer(res.body) || typeof res.body === 'object').toBe(
+      true,
+    );
   }, 30_000);
 
   // REQ: BR-LEASE-004 (đổi hợp đồng đã ký thì làm phụ lục)

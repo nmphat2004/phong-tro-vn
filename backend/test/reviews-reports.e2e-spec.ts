@@ -230,18 +230,16 @@ describe('Đánh giá và báo cáo (ENG-003, e2e)', () => {
     // REQ: FR-TRUST-002 + BR-TRUST-003
     describe('xác minh đã thuê', () => {
       it('AC-TRUST-010 (e2e): đánh giá mới ở mức CONTACTED, chưa có huy hiệu', async () => {
-        const res = await request(http)
-          .get(`/rooms/${roomId}`)
-          .expect(200);
+        const res = await request(http).get(`/rooms/${roomId}`).expect(200);
 
         expect(res.body).toHaveProperty('id');
         // Mức xác minh lấy qua API đánh giá
         const reviews = await request(http)
           .get(`/rooms/${roomId}/reviews`)
           .expect(200);
-        const rows = (Array.isArray(reviews.body)
-          ? reviews.body
-          : reviews.body.data) as { rentalVerification?: string }[];
+        const rows = (
+          Array.isArray(reviews.body) ? reviews.body : reviews.body.data
+        ) as { rentalVerification?: string }[];
         for (const row of rows) {
           expect(row.rentalVerification).toBeDefined();
         }

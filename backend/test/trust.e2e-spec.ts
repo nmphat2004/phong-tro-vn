@@ -20,7 +20,6 @@ describe('Điểm uy tín chủ phòng (FR-TRUST-003, e2e)', () => {
   let landlordToken: string;
   let adminToken: string;
   let prisma: PrismaService;
-  let roomId: string;
 
   const stamp = Date.now();
   const password = 'matkhau123';
@@ -50,7 +49,7 @@ describe('Điểm uy tín chủ phòng (FR-TRUST-003, e2e)', () => {
     landlordId = landlord.body.user.id as string;
     landlordToken = landlord.body.accessToken as string;
 
-    const room = await request(http)
+    await request(http)
       .post('/rooms')
       .set('Authorization', `Bearer ${landlordToken}`)
       .send({
@@ -70,7 +69,6 @@ describe('Điểm uy tín chủ phòng (FR-TRUST-003, e2e)', () => {
         lng: 106.7,
       })
       .expect(201);
-    roomId = room.body.id as string;
 
     /**
      * `ENG-042`: `/trust/recompute/:id` trước đây dùng `@UseGuards()` **rỗng** —
@@ -88,7 +86,10 @@ describe('Điểm uy tín chủ phòng (FR-TRUST-003, e2e)', () => {
       .expect(201);
     await prisma.user.update({
       where: { id: admin.body.user.id as string },
-      data: { role: 'ADMIN', capabilities: ['review.moderate', 'room.moderate'] },
+      data: {
+        role: 'ADMIN',
+        capabilities: ['review.moderate', 'room.moderate'],
+      },
     });
     const adminLogin = await request(http)
       .post('/auth/login')
